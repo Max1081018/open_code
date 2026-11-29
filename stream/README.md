@@ -161,6 +161,28 @@ tests/        unit, db, fixtures, e2e
 - **Database (`npm run test:db`):** applies the migration to a real PostgreSQL with Supabase-equivalent `auth.uid()` and roles. Checks per-user isolation, spoofing rejection, anonymous denial, last-writer-wins and tombstones.
 - **E2E (`npm run test:e2e`):** real Chromium under CDP throttling and server-side fault injection, comparing this version, the previous version and stock players. Results are in **[tests/e2e/REPORT.md](tests/e2e/REPORT.md)**, with the real-server Jellyfin check in `tests/e2e/jellyfin-results.json`.
 
+## Measured results (v2 vs previous version)
+
+All numbers come from `tests/e2e/REPORT.md` and `tests/e2e/jellyfin-results.json`: single runs, real Chromium, network shaped by CDP, bytes counted by the server.
+
+| What | Previous version | This version |
+|---|---|---|
+| Jellyfin transcode on the real demo server, "very slow" target (0.32 Mb/s) | 1351 kb/s (the cap was ignored) | **374 kb/s** (480×360) |
+| Jellyfin, 0.5 / 0.8 Mb/s targets | 1351 kb/s | **509 / 749 kb/s** |
+| 300 KB/s link, Data saver vs Automatic | — | **4.0 MB vs 15.4 MB** per minute, 0 stalls |
+| Unstable Wi-Fi (300 ↔ 40 KB/s every 8 s) | 11.7 MB, first frame 2.3 s | **7.5 MB, first frame 1.05 s**, 0 stalls |
+| Packet loss (20 % of transfers cut + jitter) | 6.9 MB | **5.3 MB**, 0 stalls (first frame 3.6 s vs 2.7 s, slower) |
+| Low-end profile (4× CPU, 2 GB, 200 KB/s) | 8.7 MB, 6.5 % CPU | **4.6 MB, 4.8 % CPU**, 0 stalls |
+| Source fails mid-play (HTTP 503) | switched after errors | switches **before** the buffer runs out, same position, 0 stalls |
+| Startup at 100 KB/s, 4× CPU | — | 45 KB transferred, first paint 0.48 s, interactive 1.06 s |
+
+**Read these honestly:**
+
+- **The large byte savings come mostly from choosing lower renditions,** not from free compression.
+- **At 700 KB/s the test cap is screen-driven.** The emulated screen is 412 px at 1× density, so the engine capped at 480p. A real 1080×2400 phone gets up to 1080p.
+- **At 200 KB/s (1.6 Mb/s) this version stayed at 240p for the one-minute test, while the previous version and stock hls.js reached 480p.** The engine fills a deep buffer at the safe rung first. It used half the data. Nobody stalled, but quality was lower. Choose *High quality* if you prefer resolution over data.
+- **Unchanged:** single-source HLS startup matches stock hls.js. Verifying two sources on a 400 kb/s link still costs about 1.7 s of startup against a player that blindly trusts one URL.
+
 ## Known limits
 
 - **TMDB:** not exercised live here (no key was available). It's written to TMDB's documented v3 API.

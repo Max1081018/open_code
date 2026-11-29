@@ -111,46 +111,46 @@
       "mode": "engine",
       "stalls": 0,
       "stallMs": 0,
-      "played": 58.887719,
-      "wall": 60.182799999999816,
+      "played": 58.889165,
+      "wall": 60.17370000000019,
       "heights": [
         240
       ],
       "levelSwitches": 0,
       "failovers": [],
       "log": [
-        "12:41:05 PM Loading hls: hls via hls.js",
-        "12:41:05 PM HLS: 3 renditions, starting at 240p (profile balanced)",
-        "12:41:07 PM Quality → 240p",
-        "12:41:07 PM First frame after 1437 ms",
-        "12:41:26 PM Bitrate cap → 480p (estimate 1.62 Mb/s, buffer 60s)"
+        "1:06:29 PM Loading hls: hls via hls.js",
+        "1:06:29 PM HLS: 3 renditions, starting at 240p (profile balanced)",
+        "1:06:30 PM Quality → 240p",
+        "1:06:30 PM First frame after 1428 ms",
+        "1:06:50 PM Bitrate cap → 480p (estimate 1.62 Mb/s, buffer 60s)"
       ],
       "ranking": [
         {
           "id": "hls",
           "status": "ok",
-          "score": 0.3180952380952381
+          "score": 0.3212186779953917
         }
       ],
       "chosen": "hls",
-      "ttffMs": 1439.699999999255,
-      "bandwidthEstimate": 1618306.6752873333,
+      "ttffMs": 1429.6000000005588,
+      "bandwidthEstimate": 1616037.5117324623,
       "dropped": 0,
       "total": 0,
       "bytes": 5265284,
-      "bitsPerPlayedSec": 715298,
+      "bitsPerPlayedSec": 715281,
       "bufAvg": 50.8,
       "bufMin": 3.3,
       "cpuPct": 1.4,
       "heapMB": 5.6,
-      "heapStartMB": 3.8
+      "heapStartMB": 3.9
     },
     "before": {
       "mode": "engine",
       "stalls": 0,
       "stallMs": 0,
-      "played": 58.890396,
-      "wall": 60.1785,
+      "played": 58.89368,
+      "wall": 60.177399999999444,
       "heights": [
         240,
         480
@@ -158,29 +158,29 @@
       "levelSwitches": 1,
       "failovers": [],
       "log": [
-        "12:42:06 PM Loading hls: hls via hls.js",
-        "12:42:07 PM HLS: 3 renditions, starting at 240p",
-        "12:42:08 PM Quality → 240p",
-        "12:42:08 PM First frame after 1431 ms",
-        "12:42:16 PM Quality → 480p"
+        "1:07:30 PM Loading hls: hls via hls.js",
+        "1:07:30 PM HLS: 3 renditions, starting at 240p",
+        "1:07:32 PM Quality → 240p",
+        "1:07:32 PM First frame after 1427 ms",
+        "1:07:40 PM Quality → 480p"
       ],
       "ranking": [
         {
           "id": "hls",
           "status": "ok",
-          "score": 0.329672619047619
+          "score": 0.31319727891156457
         }
       ],
       "chosen": "hls",
-      "ttffMs": 1432.7000000001863,
-      "bandwidthEstimate": 1604751.8146206602,
+      "ttffMs": 1428,
+      "bandwidthEstimate": 1604696.3365909585,
       "dropped": 0,
       "total": 0,
       "bytes": 11376801,
-      "bitsPerPlayedSec": 1545488,
+      "bitsPerPlayedSec": 1545402,
       "bufAvg": 17,
       "bufMin": 3.3,
-      "cpuPct": 2,
+      "cpuPct": 2.1,
       "heapMB": 5.5,
       "heapStartMB": 3.8
     },
@@ -188,8 +188,8 @@
       "mode": "baseline",
       "stalls": 0,
       "stallMs": 0,
-      "played": 58.512899,
-      "wall": 60.00839999999944,
+      "played": 58.526182,
+      "wall": 60.008600000000555,
       "heights": [
         240,
         480
@@ -197,15 +197,15 @@
       "levelSwitches": 1,
       "failovers": [],
       "log": [],
-      "ttffMs": 1415.5999999996275,
+      "ttffMs": 1422.7000000001863,
       "dropped": 0,
       "total": 0,
       "bytes": 11376801,
-      "bitsPerPlayedSec": 1555459,
+      "bitsPerPlayedSec": 1555106,
       "bufAvg": 17.2,
       "bufMin": 3.5,
-      "cpuPct": 2,
-      "heapMB": 4.9,
+      "cpuPct": 2.1,
+      "heapMB": 5.7,
       "heapStartMB": 3.8
     }
   },
@@ -826,85 +826,84 @@
       "mode": "engine",
       "stalls": 0,
       "stallMs": 0,
-      "played": 57.699555,
-      "wall": 60.972,
+      "played": 56.741922,
+      "wall": 60.395600000000556,
       "heights": [
         240
       ],
       "levelSwitches": 0,
       "failovers": [],
       "log": [
-        "12:10:31 PM Loading hls: hls via hls.js",
-        "12:10:32 PM HLS: 3 renditions, starting at 240p (profile balanced)",
-        "12:10:35 PM First frame after 3191 ms",
-        "12:10:35 PM Quality → 240p",
-        "12:11:30 PM Segment error: fragLoadError"
+        "12:59:29 PM Loading hls: hls via hls.js",
+        "12:59:29 PM HLS: 3 renditions, starting at 240p (profile balanced)",
+        "12:59:32 PM First frame after 3612 ms",
+        "12:59:32 PM Quality → 240p",
+        "1:00:01 PM Segment error: fragLoadError"
       ],
       "ranking": [
         {
           "id": "hls",
           "status": "ok",
-          "score": 0.31319727891156457
+          "score": 0.31573070607553366
         }
       ],
       "chosen": "hls",
-      "ttffMs": 3192.899999999441,
-      "bandwidthEstimate": 1515663.6391115224,
+      "ttffMs": 3614.5,
+      "bandwidthEstimate": 1513854.4425444982,
       "dropped": 0,
       "total": 0,
-      "bytes": 4913536,
-      "bitsPerPlayedSec": 681258,
-      "bufAvg": 31.7,
-      "bufMin": 1.2,
-      "cpuPct": 1.2,
-      "heapMB": 5.6,
+      "bytes": 5265284,
+      "bitsPerPlayedSec": 742348,
+      "bufAvg": 36.6,
+      "bufMin": 2.7,
+      "cpuPct": 1.3,
+      "heapMB": 5.8,
       "heapStartMB": 3.9
     },
     "before": {
       "mode": "engine",
       "stalls": 0,
       "stallMs": 0,
-      "played": 57.437957,
-      "wall": 60.149799999999814,
+      "played": 58.314244,
+      "wall": 61.006699999999256,
       "heights": [
-        240,
-        480
+        240
       ],
-      "levelSwitches": 1,
+      "levelSwitches": 0,
       "failovers": [],
       "log": [
-        "12:11:33 PM Loading hls: hls via hls.js",
-        "12:11:33 PM HLS: 3 renditions, starting at 240p",
-        "12:11:35 PM First frame after 2670 ms",
-        "12:11:35 PM Quality → 240p",
-        "12:11:44 PM Quality → 480p"
+        "1:00:29 PM Loading hls: hls via hls.js",
+        "1:00:30 PM HLS: 3 renditions, starting at 240p",
+        "1:00:32 PM First frame after 2650 ms",
+        "1:00:32 PM Quality → 240p",
+        "1:01:18 PM Segment error: fragLoadError"
       ],
       "ranking": [
         {
           "id": "hls",
           "status": "ok",
-          "score": 0.30754578754578754
+          "score": 0.3212186779953917
         }
       ],
       "chosen": "hls",
-      "ttffMs": 2672,
-      "bandwidthEstimate": 1506035.441231281,
+      "ttffMs": 2652.5,
+      "bandwidthEstimate": 1504002.4748697134,
       "dropped": 0,
       "total": 0,
-      "bytes": 8224041,
-      "bitsPerPlayedSec": 1145450,
-      "bufAvg": 5.4,
-      "bufMin": 1.7,
-      "cpuPct": 1.7,
-      "heapMB": 4.9,
+      "bytes": 6852406,
+      "bitsPerPlayedSec": 940066,
+      "bufAvg": 34.4,
+      "bufMin": 2.7,
+      "cpuPct": 1.4,
+      "heapMB": 5.6,
       "heapStartMB": 3.8
     },
     "baseline": {
       "mode": "baseline",
       "stalls": 0,
       "stallMs": 0,
-      "played": 56.343922,
-      "wall": 60.00659999999963,
+      "played": 57.294591,
+      "wall": 60.00909999999963,
       "heights": [
         240,
         480
@@ -912,16 +911,16 @@
       "levelSwitches": 1,
       "failovers": [],
       "log": [],
-      "ttffMs": 3623.0999999996275,
+      "ttffMs": 2674.7000000001863,
       "dropped": 0,
       "total": 0,
-      "bytes": 8739349,
-      "bitsPerPlayedSec": 1240858,
-      "bufAvg": 7.8,
-      "bufMin": 2.7,
+      "bytes": 8875662,
+      "bitsPerPlayedSec": 1239302,
+      "bufAvg": 6.3,
+      "bufMin": 1.7,
       "cpuPct": 1.6,
-      "heapMB": 4.8,
-      "heapStartMB": 3.8
+      "heapMB": 5.3,
+      "heapStartMB": 3.9
     }
   },
   {
@@ -933,8 +932,8 @@
       "mode": "engine",
       "stalls": 0,
       "stallMs": 0,
-      "played": 69.257195,
-      "wall": 70.1435,
+      "played": 69.250194,
+      "wall": 70.15539999999945,
       "heights": [
         240,
         480,
@@ -943,40 +942,42 @@
       "levelSwitches": 2,
       "failovers": [],
       "log": [
-        "12:50:10 PM Loading hls: hls via hls.js",
-        "12:50:10 PM HLS: 3 renditions, starting at 240p (profile balanced)",
-        "12:50:11 PM Quality → 240p",
-        "12:50:11 PM First frame after 1029 ms",
-        "12:50:15 PM Quality → 480p",
-        "12:50:26 PM Bitrate cap → 240p (estimate 0.68 Mb/s, buffer 9s)",
-        "12:50:35 PM Quality → 240p"
+        "1:09:31 PM Loading hls: hls via hls.js",
+        "1:09:31 PM HLS: 3 renditions, starting at 240p (profile balanced)",
+        "1:09:32 PM Quality → 240p",
+        "1:09:32 PM First frame after 1047 ms",
+        "1:09:36 PM Quality → 480p",
+        "1:09:47 PM Bitrate cap → 240p (estimate 0.68 Mb/s, buffer 9s)",
+        "1:09:56 PM Quality → 240p",
+        "1:10:06 PM Bitrate cap → 480p (estimate 1.34 Mb/s, buffer 62s)",
+        "1:10:19 PM Bitrate cap → 240p (estimate 0.75 Mb/s, buffer 53s)"
       ],
       "ranking": [
         {
           "id": "hls",
           "status": "ok",
-          "score": 0.42083134343853823
+          "score": 0.40878082482993194
         }
       ],
       "chosen": "hls",
-      "ttffMs": 1030,
-      "bandwidthEstimate": 526686.7177301858,
+      "ttffMs": 1049.7000000001863,
+      "bandwidthEstimate": 622665.0972250601,
       "dropped": 0,
       "total": 0,
-      "bytes": 6993205,
-      "bitsPerPlayedSec": 807795,
-      "bufAvg": 42.3,
+      "bytes": 7532577,
+      "bitsPerPlayedSec": 870187,
+      "bufAvg": 42,
       "bufMin": 2.9,
-      "cpuPct": 1.4,
-      "heapMB": 5.7,
-      "heapStartMB": 3.9
+      "cpuPct": 1.5,
+      "heapMB": 5.4,
+      "heapStartMB": 3.8
     },
     "before": {
       "mode": "engine",
       "stalls": 0,
       "stallMs": 0,
-      "played": 67.80868,
-      "wall": 70.15339999999944,
+      "played": 67.802304,
+      "wall": 70.1455,
       "heights": [
         480,
         240,
@@ -986,40 +987,40 @@
       "levelSwitches": 3,
       "failovers": [],
       "log": [
-        "12:51:20 PM Loading hls: hls via hls.js",
-        "12:51:20 PM HLS: 3 renditions, starting at 480p",
-        "12:51:23 PM First frame after 2303 ms",
-        "12:51:23 PM Quality → 480p",
-        "12:51:47 PM Quality → 240p",
-        "12:52:03 PM Quality → 480p",
-        "12:52:19 PM Quality → 240p"
+        "1:10:42 PM Loading hls: hls via hls.js",
+        "1:10:42 PM HLS: 3 renditions, starting at 480p",
+        "1:10:44 PM First frame after 2302 ms",
+        "1:10:44 PM Quality → 480p",
+        "1:11:08 PM Quality → 240p",
+        "1:11:24 PM Quality → 480p",
+        "1:11:40 PM Quality → 240p"
       ],
       "ranking": [
         {
           "id": "hls",
           "status": "ok",
-          "score": 0.4540331177113702
+          "score": 0.45943005952380955
         }
       ],
       "chosen": "hls",
-      "ttffMs": 2305.2999999998137,
-      "bandwidthEstimate": 1076069.9844791412,
+      "ttffMs": 2303.5,
+      "bandwidthEstimate": 1067481.4947047315,
       "dropped": 0,
       "total": 0,
       "bytes": 11729489,
-      "bitsPerPlayedSec": 1383833,
+      "bitsPerPlayedSec": 1383963,
       "bufAvg": 34.9,
       "bufMin": 2.4,
-      "cpuPct": 1.8,
-      "heapMB": 5.4,
+      "cpuPct": 1.9,
+      "heapMB": 5.5,
       "heapStartMB": 3.8
     },
     "baseline": {
       "mode": "baseline",
       "stalls": 0,
       "stallMs": 0,
-      "played": 68.931916,
-      "wall": 70.0065,
+      "played": 68.936523,
+      "wall": 70.00679999999981,
       "heights": [
         240,
         480,
@@ -1030,16 +1031,16 @@
       "levelSwitches": 4,
       "failovers": [],
       "log": [],
-      "ttffMs": 1034.6000000005588,
+      "ttffMs": 1030.7999999998137,
       "dropped": 0,
       "total": 0,
       "bytes": 10650369,
-      "bitsPerPlayedSec": 1236045,
-      "bufAvg": 34.1,
+      "bitsPerPlayedSec": 1235962,
+      "bufAvg": 34.2,
       "bufMin": 3.1,
       "cpuPct": 1.7,
       "heapMB": 4.9,
-      "heapStartMB": 3.9
+      "heapStartMB": 3.8
     }
   },
   {
@@ -1732,37 +1733,37 @@
       "mode": "engine",
       "stalls": 0,
       "stallMs": 0,
-      "played": 43.594574,
-      "wall": 45.27,
+      "played": 43.59847,
+      "wall": 45.24240000000037,
       "heights": [
         240
       ],
       "levelSwitches": 0,
       "failovers": [],
       "log": [
-        "12:53:41 PM Loading hls: hls via hls.js",
-        "12:53:42 PM HLS: 3 renditions, starting at 240p (profile balanced)",
-        "12:53:43 PM First frame after 1627 ms",
-        "12:53:43 PM Quality → 240p",
-        "12:54:04 PM Bitrate cap → 480p (estimate 1.61 Mb/s, buffer 59s)"
+        "1:13:03 PM Loading hls: hls via hls.js",
+        "1:13:03 PM HLS: 3 renditions, starting at 240p (profile balanced)",
+        "1:13:04 PM First frame after 1561 ms",
+        "1:13:04 PM Quality → 240p",
+        "1:13:25 PM Bitrate cap → 480p (estimate 1.61 Mb/s, buffer 59s)"
       ],
       "ranking": [
         {
           "id": "hls",
           "status": "ok",
-          "score": 0.3212186779953917
+          "score": 0.34621454831932774
         }
       ],
       "chosen": "hls",
-      "ttffMs": 1637.6000000005588,
-      "bandwidthEstimate": 1612852.9856750648,
+      "ttffMs": 1569.4000000003725,
+      "bandwidthEstimate": 1613897.195589339,
       "dropped": 0,
       "total": 0,
       "bytes": 4566488,
-      "bitsPerPlayedSec": 837992,
-      "bufAvg": 46.8,
-      "bufMin": 3.7,
-      "cpuPct": 4.9,
+      "bitsPerPlayedSec": 837917,
+      "bufAvg": 47,
+      "bufMin": 3.6,
+      "cpuPct": 4.8,
       "heapMB": 5.6,
       "heapStartMB": 3.9
     },
@@ -1770,8 +1771,8 @@
       "mode": "engine",
       "stalls": 0,
       "stallMs": 0,
-      "played": 43.608014,
-      "wall": 45.30810000000056,
+      "played": 43.615224,
+      "wall": 45.26689999999944,
       "heights": [
         240,
         480
@@ -1779,38 +1780,38 @@
       "levelSwitches": 1,
       "failovers": [],
       "log": [
-        "12:54:27 PM Loading hls: hls via hls.js",
-        "12:54:28 PM HLS: 3 renditions, starting at 240p",
-        "12:54:29 PM First frame after 1637 ms",
-        "12:54:29 PM Quality → 240p",
-        "12:54:37 PM Quality → 480p"
+        "1:13:49 PM Loading hls: hls via hls.js",
+        "1:13:49 PM HLS: 3 renditions, starting at 240p",
+        "1:13:50 PM First frame after 1608 ms",
+        "1:13:50 PM Quality → 240p",
+        "1:13:58 PM Quality → 480p"
       ],
       "ranking": [
         {
           "id": "hls",
           "status": "ok",
-          "score": 0.3180952380952381
+          "score": 0.31573070607553366
         }
       ],
       "chosen": "hls",
-      "ttffMs": 1651,
-      "bandwidthEstimate": 1602832.8479589948,
+      "ttffMs": 1617.7999999998137,
+      "bandwidthEstimate": 1602707.498137889,
       "dropped": 0,
       "total": 0,
       "bytes": 8739349,
-      "bitsPerPlayedSec": 1603256,
+      "bitsPerPlayedSec": 1602991,
       "bufAvg": 13.4,
       "bufMin": 3.7,
-      "cpuPct": 6.9,
-      "heapMB": 4.9,
+      "cpuPct": 6.5,
+      "heapMB": 5.3,
       "heapStartMB": 3.8
     },
     "baseline": {
       "mode": "baseline",
       "stalls": 0,
       "stallMs": 0,
-      "played": 43.354248,
-      "wall": 45.05740000000037,
+      "played": 43.40814,
+      "wall": 45.03789999999944,
       "heights": [
         240,
         480
@@ -1818,14 +1819,14 @@
       "levelSwitches": 1,
       "failovers": [],
       "log": [],
-      "ttffMs": 1649.5,
+      "ttffMs": 1555.7999999998137,
       "dropped": 0,
       "total": 0,
       "bytes": 8224041,
-      "bitsPerPlayedSec": 1517552,
-      "bufAvg": 13.4,
-      "bufMin": 3.7,
-      "cpuPct": 6.3,
+      "bitsPerPlayedSec": 1515668,
+      "bufAvg": 13.5,
+      "bufMin": 3.6,
+      "cpuPct": 6.4,
       "heapMB": 5.2,
       "heapStartMB": 3.9
     }

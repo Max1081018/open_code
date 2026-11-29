@@ -49,7 +49,9 @@ export function bufferPlan(net: NetSnapshot, dev: DeviceProfile, profile: Profil
     backSec,
     maxBytes,
     bwFactor: Math.min(profile.safety + 0.1, unstable ? 0.7 : 0.85),
-    bwUpFactor: Math.min(profile.safety - 0.05, unstable ? 0.5 : 0.7),
+    // The governor (profiles.ts) already provides hysteresis, so on a stable link hls.js
+    // may step up at the profile's own safety factor.
+    bwUpFactor: unstable ? Math.min(profile.safety - 0.2, 0.55) : Math.min(profile.safety, 0.85),
     ttfbTimeoutMs: Math.max(4000, Math.min(15000, rtt * 6)),
     loadTimeoutMs: slow ? 25_000 : 15_000,
   };

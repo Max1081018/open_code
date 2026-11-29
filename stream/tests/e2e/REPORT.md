@@ -1,6 +1,6 @@
 # Network-condition benchmark report
 
-Generated 2026-11-29T12:55:58.941Z by `node tests/e2e/run.mjs`. Real Chromium (Playwright) playing ffmpeg-generated media; the network is shaped with Chrome DevTools Protocol throttling plus server-side fault injection. Fixture: 120 s, 24 fps test pattern; HLS ladder 240p (0.33 Mb/s) / 480p (1.05 Mb/s) / 720p (2.45 Mb/s); MP4 files at 240p and 480p.
+Generated 2026-11-29T13:15:20.209Z by `node tests/e2e/run.mjs`. Real Chromium (Playwright) playing ffmpeg-generated media; the network is shaped with Chrome DevTools Protocol throttling plus server-side fault injection. Fixture: 120 s, 24 fps test pattern; HLS ladder 240p (0.33 Mb/s) / 480p (1.05 Mb/s) / 720p (2.45 Mb/s); MP4 files at 240p and 480p.
 
 - **engine**: this version. **before**: the previous version (commit 6bf8d86) run through the same harness. **baseline**: stock `hls.js` defaults or a plain `<video src>`.
 - **Bytes** are counted by the media server, so they are ground truth. **Bits per played second** = bytes × 8 ÷ seconds of content actually played (it includes read-ahead buffer).
@@ -14,9 +14,9 @@ Generated 2026-11-29T12:55:58.941Z by `node tests/e2e/run.mjs`. Real Chromium (P
 | hls-100KBps | engine | 2370 ms | 0 | 0.0 s | 57.8 | 5.3 MB | 729 kb/s | 240 | 33.4 / 2.4 s | 1.5% | 5.1 |
 | hls-100KBps | before | 2317 ms | 0 | 0.0 s | 57.8 | 5.3 MB | 728 kb/s | 240 | 33.5 / 2.4 s | 1.4% | 5.3 |
 | hls-100KBps | baseline | 2299 ms | 0 | 0.0 s | 57.7 | 5.3 MB | 730 kb/s | 240 | 33.8 / 2.4 s | 1.3% | 5.4 |
-| hls-200KBps | engine | 1440 ms | 0 | 0.0 s | 58.9 | 5.3 MB | 715 kb/s | 240 | 50.8 / 3.3 s | 1.4% | 5.6 |
-| hls-200KBps | before | 1433 ms | 0 | 0.0 s | 58.9 | 11.4 MB | 1545 kb/s | 240→480 | 17.0 / 3.3 s | 2.0% | 5.5 |
-| hls-200KBps | baseline | 1416 ms | 0 | 0.0 s | 58.5 | 11.4 MB | 1555 kb/s | 240→480 | 17.2 / 3.5 s | 2.0% | 4.9 |
+| hls-200KBps | engine | 1430 ms | 0 | 0.0 s | 58.9 | 5.3 MB | 715 kb/s | 240 | 50.8 / 3.3 s | 1.4% | 5.6 |
+| hls-200KBps | before | 1428 ms | 0 | 0.0 s | 58.9 | 11.4 MB | 1545 kb/s | 240→480 | 17.0 / 3.3 s | 2.1% | 5.5 |
+| hls-200KBps | baseline | 1423 ms | 0 | 0.0 s | 58.5 | 11.4 MB | 1555 kb/s | 240→480 | 17.2 / 3.5 s | 2.1% | 5.7 |
 | hls-300KBps | engine | 1048 ms | 0 | 0.0 s | 59.2 | 15.4 MB | 2076 kb/s | 240→480 | 35.1 / 2.9 s | 2.6% | 5.3 |
 | hls-300KBps | before | 1049 ms | 0 | 0.0 s | 59.2 | 15.4 MB | 2076 kb/s | 240→480 | 35.1 / 2.9 s | 2.5% | 5.2 |
 | hls-300KBps | baseline | 1030 ms | 0 | 0.0 s | 58.9 | 15.4 MB | 2087 kb/s | 240→480 | 35.5 / 3.1 s | 2.4% | 4.8 |
@@ -39,12 +39,12 @@ Generated 2026-11-29T12:55:58.941Z by `node tests/e2e/run.mjs`. Real Chromium (P
 | high-latency | engine | 5179 ms | 0 | 0.0 s | 36.0 | 7.9 MB | 1749 kb/s | 480 | 12.0 / 2.2 s | 1.9% | 5.0 |
 | high-latency | before | 5181 ms | 0 | 0.0 s | 36.0 | 7.9 MB | 1750 kb/s | 480 | 12.0 / 2.2 s | 1.9% | 4.8 |
 | high-latency | baseline | 4158 ms | 0 | 0.0 s | 35.8 | 7.2 MB | 1601 kb/s | 240→480 | 11.6 / 3.2 s | 1.8% | 4.8 |
-| packet-loss | engine | 3193 ms | 0 | 0.0 s | 57.7 | 4.9 MB | 681 kb/s | 240 | 31.7 / 1.2 s | 1.2% | 5.6 |
-| packet-loss | before | 2672 ms | 0 | 0.0 s | 57.4 | 8.2 MB | 1145 kb/s | 240→480 | 5.4 / 1.7 s | 1.7% | 4.9 |
-| packet-loss | baseline | 3623 ms | 0 | 0.0 s | 56.3 | 8.7 MB | 1241 kb/s | 240→480 | 7.8 / 2.7 s | 1.6% | 4.8 |
-| unstable-wifi | engine | 1030 ms | 0 | 0.0 s | 69.3 | 7.0 MB | 808 kb/s | 240→480 | 42.3 / 2.9 s | 1.4% | 5.7 |
-| unstable-wifi | before | 2305 ms | 0 | 0.0 s | 67.8 | 11.7 MB | 1384 kb/s | 480→240 | 34.9 / 2.4 s | 1.8% | 5.4 |
-| unstable-wifi | baseline | 1035 ms | 0 | 0.0 s | 68.9 | 10.7 MB | 1236 kb/s | 240→480 | 34.1 / 3.1 s | 1.7% | 4.9 |
+| packet-loss | engine | 3615 ms | 0 | 0.0 s | 56.7 | 5.3 MB | 742 kb/s | 240 | 36.6 / 2.7 s | 1.3% | 5.8 |
+| packet-loss | before | 2653 ms | 0 | 0.0 s | 58.3 | 6.9 MB | 940 kb/s | 240 | 34.4 / 2.7 s | 1.4% | 5.6 |
+| packet-loss | baseline | 2675 ms | 0 | 0.0 s | 57.3 | 8.9 MB | 1239 kb/s | 240→480 | 6.3 / 1.7 s | 1.6% | 5.3 |
+| unstable-wifi | engine | 1050 ms | 0 | 0.0 s | 69.3 | 7.5 MB | 870 kb/s | 240→480 | 42.0 / 2.9 s | 1.5% | 5.4 |
+| unstable-wifi | before | 2304 ms | 0 | 0.0 s | 67.8 | 11.7 MB | 1384 kb/s | 480→240 | 34.9 / 2.4 s | 1.9% | 5.5 |
+| unstable-wifi | baseline | 1031 ms | 0 | 0.0 s | 68.9 | 10.7 MB | 1236 kb/s | 240→480 | 34.2 / 3.1 s | 1.7% | 4.9 |
 | bandwidth-drop | engine | 399 ms | 0 | 0.0 s | 59.6 | 13.0 MB | 1739 kb/s | 480 | 56.4 / 11.5 s | 1.9% | 5.2 |
 | bandwidth-drop | before | 704 ms | 0 | 0.0 s | 59.3 | 26.3 MB | 3546 kb/s | 720 | 50.5 / 3.8 s | 2.7% | 5.6 |
 | bandwidth-drop | baseline | 217 ms | 0 | 0.0 s | 59.8 | 35.1 MB | 4705 kb/s | 240→720 | 74.2 / 7.3 s | 3.1% | 4.9 |
@@ -76,9 +76,9 @@ Generated 2026-11-29T12:55:58.941Z by `node tests/e2e/run.mjs`. Real Chromium (P
 
 | Scenario | Player | First frame | Stalls | Stalled | Played (s) | Bytes | Bits / played s | Renditions | Buffer avg / min | CPU | Heap MB |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| low-end-device | engine | 1638 ms | 0 | 0.0 s | 43.6 | 4.6 MB | 838 kb/s | 240 | 46.8 / 3.7 s | 4.9% | 5.6 |
-| low-end-device | before | 1651 ms | 0 | 0.0 s | 43.6 | 8.7 MB | 1603 kb/s | 240→480 | 13.4 / 3.7 s | 6.9% | 4.9 |
-| low-end-device | baseline | 1650 ms | 0 | 0.0 s | 43.4 | 8.2 MB | 1518 kb/s | 240→480 | 13.4 / 3.7 s | 6.3% | 5.2 |
+| low-end-device | engine | 1569 ms | 0 | 0.0 s | 43.6 | 4.6 MB | 838 kb/s | 240 | 47.0 / 3.6 s | 4.8% | 5.6 |
+| low-end-device | before | 1618 ms | 0 | 0.0 s | 43.6 | 8.7 MB | 1603 kb/s | 240→480 | 13.4 / 3.7 s | 6.5% | 5.3 |
+| low-end-device | baseline | 1556 ms | 0 | 0.0 s | 43.4 | 8.2 MB | 1516 kb/s | 240→480 | 13.5 / 3.6 s | 6.4% | 5.2 |
 | long-session | engine | 1435 ms | 0 | 0.0 s | 56.2 | 15.8 MB | 2246 kb/s | 240 | 42.4 / 0.4 s | 1.0% | 5.8 |
 
 ## App-level measurements
@@ -192,11 +192,11 @@ Source ranking after verification:
 <details><summary>Engine log</summary>
 
 ```
-12:41:05 PM Loading hls: hls via hls.js
-12:41:05 PM HLS: 3 renditions, starting at 240p (profile balanced)
-12:41:07 PM Quality → 240p
-12:41:07 PM First frame after 1437 ms
-12:41:26 PM Bitrate cap → 480p (estimate 1.62 Mb/s, buffer 60s)
+1:06:29 PM Loading hls: hls via hls.js
+1:06:29 PM HLS: 3 renditions, starting at 240p (profile balanced)
+1:06:30 PM Quality → 240p
+1:06:30 PM First frame after 1428 ms
+1:06:50 PM Bitrate cap → 480p (estimate 1.62 Mb/s, buffer 60s)
 ```
 </details>
 
@@ -332,16 +332,16 @@ Source ranking after verification:
 
 Source ranking after verification:
 
-- `hls`: ok, score 31
+- `hls`: ok, score 32
 
 <details><summary>Engine log</summary>
 
 ```
-12:10:31 PM Loading hls: hls via hls.js
-12:10:32 PM HLS: 3 renditions, starting at 240p (profile balanced)
-12:10:35 PM First frame after 3191 ms
-12:10:35 PM Quality → 240p
-12:11:30 PM Segment error: fragLoadError
+12:59:29 PM Loading hls: hls via hls.js
+12:59:29 PM HLS: 3 renditions, starting at 240p (profile balanced)
+12:59:32 PM First frame after 3612 ms
+12:59:32 PM Quality → 240p
+1:00:01 PM Segment error: fragLoadError
 ```
 </details>
 
@@ -351,18 +351,20 @@ Bandwidth alternates every 8 s between 300 KB/s and 40 KB/s.
 
 Source ranking after verification:
 
-- `hls`: ok, score 42
+- `hls`: ok, score 41
 
 <details><summary>Engine log</summary>
 
 ```
-12:50:10 PM Loading hls: hls via hls.js
-12:50:10 PM HLS: 3 renditions, starting at 240p (profile balanced)
-12:50:11 PM Quality → 240p
-12:50:11 PM First frame after 1029 ms
-12:50:15 PM Quality → 480p
-12:50:26 PM Bitrate cap → 240p (estimate 0.68 Mb/s, buffer 9s)
-12:50:35 PM Quality → 240p
+1:09:31 PM Loading hls: hls via hls.js
+1:09:31 PM HLS: 3 renditions, starting at 240p (profile balanced)
+1:09:32 PM Quality → 240p
+1:09:32 PM First frame after 1047 ms
+1:09:36 PM Quality → 480p
+1:09:47 PM Bitrate cap → 240p (estimate 0.68 Mb/s, buffer 9s)
+1:09:56 PM Quality → 240p
+1:10:06 PM Bitrate cap → 480p (estimate 1.34 Mb/s, buffer 62s)
+1:10:19 PM Bitrate cap → 240p (estimate 0.75 Mb/s, buffer 53s)
 ```
 </details>
 
@@ -524,16 +526,16 @@ Source ranking after verification:
 
 Source ranking after verification:
 
-- `hls`: ok, score 32
+- `hls`: ok, score 35
 
 <details><summary>Engine log</summary>
 
 ```
-12:53:41 PM Loading hls: hls via hls.js
-12:53:42 PM HLS: 3 renditions, starting at 240p (profile balanced)
-12:53:43 PM First frame after 1627 ms
-12:53:43 PM Quality → 240p
-12:54:04 PM Bitrate cap → 480p (estimate 1.61 Mb/s, buffer 59s)
+1:13:03 PM Loading hls: hls via hls.js
+1:13:03 PM HLS: 3 renditions, starting at 240p (profile balanced)
+1:13:04 PM First frame after 1561 ms
+1:13:04 PM Quality → 240p
+1:13:25 PM Bitrate cap → 480p (estimate 1.61 Mb/s, buffer 59s)
 ```
 </details>
 
