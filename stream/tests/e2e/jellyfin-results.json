@@ -1,0 +1,70 @@
+{
+  "server": "https://demo.jellyfin.org/stable",
+  "measuredAt": "2026-11-29T11:47:53.638Z",
+  "results": [
+    {
+      "profile": "Very slow (0.32 Mb/s target)",
+      "targetKbps": 320,
+      "before": {
+        "resolution": "640x480",
+        "bytes": 4053092,
+        "seconds": 24,
+        "kbps": 1351
+      },
+      "after": {
+        "resolution": "480x360",
+        "bytes": 748428,
+        "seconds": 16,
+        "kbps": 374
+      }
+    },
+    {
+      "profile": "Data saver (0.5 Mb/s target)",
+      "targetKbps": 500,
+      "before": {
+        "resolution": "640x480",
+        "bytes": 4053092,
+        "seconds": 24,
+        "kbps": 1351
+      },
+      "after": {
+        "resolution": "480x360",
+        "bytes": 1018396,
+        "seconds": 16,
+        "kbps": 509
+      }
+    },
+    {
+      "profile": "Balanced (0.8 Mb/s target)",
+      "targetKbps": 800,
+      "before": {
+        "resolution": "640x480",
+        "bytes": 4053092,
+        "seconds": 24,
+        "kbps": 1351
+      },
+      "after": {
+        "resolution": "640x480",
+        "bytes": 1498736,
+        "seconds": 16,
+        "kbps": 749
+      }
+    },
+    {
+      "profile": "Balanced (1.2 Mb/s target)",
+      "targetKbps": 1200,
+      "before": {
+        "resolution": "640x480",
+        "bytes": 4053092,
+        "seconds": 24,
+        "kbps": 1351
+      },
+      "after": {
+        "resolution": "640x480",
+        "bytes": 1498736,
+        "seconds": 16,
+        "kbps": 749
+      }
+    }
+  ]
+}

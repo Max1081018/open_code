@@ -291,9 +291,16 @@ export const jellyfinProvider: ProviderAdapter = {
         const efficiency = codecs.video[0] === 'hevc' ? 0.6 : 1;
         const video = Math.max(120_000, t - audioBps);
         const h = Math.min(heightForBitrate(t / efficiency), prof?.maxHeight ?? 2160);
+        // Stream copy passes the original video through when the cap is near the
+        // file's AVERAGE bitrate — but VBR peaks then exceed the cap (measured: 1.9 Mb/s
+        // copied for a 0.8 Mb/s target). Re-encode unless the budget comfortably covers
+        // the original; above that, copying keeps full quality and costs the server nothing.
+        const allowCopy = !prof?.saveData && !!ms.Bitrate && t >= ms.Bitrate * 2;
         const params = new URLSearchParams({
           MediaSourceId: ms.Id,
           DeviceId: deviceId(),
+          AllowVideoStreamCopy: String(allowCopy),
+          AllowAudioStreamCopy: String(allowCopy),
           // A new PlaySessionId per target makes the server start a fresh transcode.
           PlaySessionId: `${info.PlaySessionId || deviceId()}-${t}`,
           VideoCodec: codecs.video.join(','),
