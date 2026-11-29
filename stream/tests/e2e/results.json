@@ -1,0 +1,64 @@
+[
+  {
+    "name": "failover",
+    "what": "Best source dies after 12 s (HTTP 503); engine must continue on the next source at the same position",
+    "net": "1.5m",
+    "engine": {
+      "mode": "engine",
+      "stalls": 0,
+      "stallMs": 0,
+      "played": 36.570669,
+      "wall": 42.0125,
+      "heights": [
+        240,
+        480,
+        240
+      ],
+      "levelSwitches": 2,
+      "failovers": [
+        {
+          "reason": "source keeps failing (fragLoadError HTTP 503)",
+          "from": "source-a",
+          "to": "source-b",
+          "posBefore": 16.248226,
+          "recoverMs": 2331.600000000093,
+          "posAfter": 16.248866
+        }
+      ],
+      "log": [
+        "8:02:07 AM Loading source-a: source-a via hls.js",
+        "8:02:07 AM HLS: 3 renditions, starting at 240p",
+        "8:02:08 AM Quality → 240p",
+        "8:02:08 AM First frame after 1328 ms",
+        "8:02:20 AM Segment error: fragLoadError HTTP 503",
+        "8:02:21 AM Segment error: fragLoadError HTTP 503",
+        "8:02:22 AM Segment error: fragLoadError HTTP 503",
+        "8:02:24 AM Quality → 480p",
+        "8:02:24 AM Segment error: fragLoadError HTTP 503",
+        "8:02:24 AM Source failed: source keeps failing (fragLoadError HTTP 503)",
+        "8:02:24 AM Progressive ladder: starting at 240p for ~1.46 Mb/s",
+        "8:02:24 AM Loading source-b: 240p via native",
+        "8:02:27 AM First frame after 2327 ms"
+      ],
+      "ranking": [
+        {
+          "id": "source-a",
+          "status": "ok",
+          "score": 0.803183017015706
+        },
+        {
+          "id": "source-b",
+          "status": "ok",
+          "score": 0.7568823617118698
+        }
+      ],
+      "chosen": "source-a",
+      "ttffMs": 3214.0999999998603,
+      "bandwidthEstimate": 1495028.6462518936,
+      "dropped": 0,
+      "total": 0,
+      "jsHeapMB": 4.7,
+      "nodes": 177
+    }
+  }
+]

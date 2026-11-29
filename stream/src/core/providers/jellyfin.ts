@@ -319,6 +319,12 @@ export const jellyfinProvider: ProviderAdapter = {
   },
 };
 
+export async function jellyfinItem(id: string, signal?: AbortSignal): Promise<Title> {
+  const c = cfg();
+  const it = await jf<JfItem>(c, `/Items/${encodeURIComponent(id)}?Fields=ProviderIds,Overview,OriginalTitle${userQ(c)}`, { signal });
+  return itemToTitle(c, it);
+}
+
 export async function jellyfinEpisodes(seriesId: string, signal?: AbortSignal) {
   const c = cfg();
   const data = await jf<{ Items: JfItem[] }>(c, `/Shows/${seriesId}/Episodes?Fields=Overview${userQ(c)}`, { signal });

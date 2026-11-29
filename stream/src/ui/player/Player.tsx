@@ -145,7 +145,11 @@ export function Player(props: PlayerProps) {
         onEnded: () => props.onEnded?.(),
         onAutoplayMuted: () => setMutedAutoplay(true),
       },
-      { dataSaver: conf.dataSaver, maxHeight: conf.maxHeight === 'auto' ? (conf.dataSaver ? 480 : undefined) : conf.maxHeight },
+      {
+        dataSaver: conf.dataSaver,
+        maxHeight: conf.maxHeight === 'auto' ? (conf.dataSaver ? 480 : undefined) : conf.maxHeight,
+        hasAlternative: () => settings.get().autoSwitchSources && !!session.best(new Set([...triedIds.current])),
+      },
     );
     ctlRef.current = ctl;
     subsRef.current = new SubtitleRenderer(v);

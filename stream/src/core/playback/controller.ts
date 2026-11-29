@@ -50,6 +50,8 @@ export interface ControllerOpts {
   maxHeight?: number;
   /** Continuous stall long enough to give up on a source, ms. */
   stallTimeoutMs?: number;
+  /** Whether another verified source exists; enables early, pre-emptive failover. */
+  hasAlternative?: () => boolean;
 }
 
 export class PlaybackController {
@@ -61,6 +63,7 @@ export class PlaybackController {
   private tick: ReturnType<typeof setInterval> | null = null;
   private stallStart = 0;
   private stallTimes: number[] = [];
+  private softErrors: { t: number; detail: string }[] = [];
   private stalls = 0;
   private stallSeconds = 0;
   private loadStartedAt = 0;
@@ -117,6 +120,7 @@ export class PlaybackController {
     this.failedOver = false;
     this.stallStart = 0;
     this.stallTimes = [];
+    this.softErrors = [];
     this.loadStartedAt = performance.now();
     this.startupMs = undefined;
     this.setPhase('loading');
@@ -140,6 +144,7 @@ export class PlaybackController {
       onFatal: (r) => token === this.loadToken && this.fail(r),
       onLevels: () => this.ev.onTracks?.(),
       log: (m) => this.log(m),
+      onSoftError: (detail) => token === this.loadToken && this.onSoftError(detail),
     });
     this.engine = engine;
     this.log(`Loading ${c.providerName}: ${target.label} via ${engine.kind}`);
@@ -212,6 +217,21 @@ export class PlaybackController {
       this.stallStart = 0;
     }
     this.setPhase('playing');
+  }
+
+  /**
+   * The engine keeps retrying failed segments, which is right for a blip. But if
+   * the source keeps failing and the buffer is draining, waiting for a stall only
+   * guarantees one. Switch while there is still buffer — the new source starts at
+   * the same position.
+   */
+  private onSoftError(detail: string) {
+    const now = Date.now();
+    this.softErrors = [...this.softErrors.filter((e) => now - e.t < 20_000), { t: now, detail }];
+    this.log(`Segment error: ${detail}`);
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    if (offline || this.softErrors.length < 3 || !this.opts.hasAlternative?.()) return;
+    if (this.bufferAhead() < 12) this.fail(`source keeps failing (${detail})`);
   }
 
   private onOnline() {

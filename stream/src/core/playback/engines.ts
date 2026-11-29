@@ -47,6 +47,8 @@ export interface EngineDeps {
   onFatal: FatalHandler;
   onLevels: () => void;
   log: (msg: string) => void;
+  /** Non-fatal segment failure (the engine is still retrying). */
+  onSoftError?: (detail: string) => void;
 }
 
 export function hasMSE(): boolean {
@@ -132,7 +134,10 @@ export class HlsEngine implements Engine {
     });
     hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => this.d.onLevels());
     hls.on(Hls.Events.ERROR, (_: unknown, data: any) => {
-      if (data.details === 'fragLoadError' || data.details === 'fragLoadTimeOut') this.d.monitor.addFailure();
+      if (data.details === 'fragLoadError' || data.details === 'fragLoadTimeOut' || data.details === 'levelLoadError') {
+        this.d.monitor.addFailure();
+        if (!data.fatal) this.d.onSoftError?.(`${data.details}${data.response?.code ? ` HTTP ${data.response.code}` : ''}`);
+      }
       if (!data.fatal) return;
       if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
         if (this.networkRetries++ < 3) {

@@ -7,7 +7,7 @@
 import type { ContentRef, Episode, Title, TitleDetails } from '../types';
 import * as tmdb from './tmdb';
 import { iaMetadata, iaEpisodes, iaThumb, stripHtml, iaSearch, docToTitle } from '../providers/internetArchive';
-import { jellyfinEpisodes, jellyfinBrowse } from '../providers/jellyfin';
+import { jellyfinEpisodes, jellyfinItem } from '../providers/jellyfin';
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
@@ -34,9 +34,7 @@ export async function getDetails(key: string, signal?: AbortSignal): Promise<Tit
     };
   }
   if (src === 'jf') {
-    const items = await jellyfinBrowse(signal, 500);
-    const t = items.find((i) => i.key === key || i.jellyfinId === a);
-    if (!t) throw new Error('Item not found on your Jellyfin server');
+    const t = await jellyfinItem(a, signal);
     const eps = t.kind === 'tv' ? await jellyfinEpisodes(t.jellyfinId!, signal) : [];
     const seasons = [...new Set(eps.map((e) => e.season))].map((s) => ({ season: s, name: `Season ${s}`, episodeCount: eps.filter((e) => e.season === s).length }));
     return { ...t, seasons: t.kind === 'tv' ? seasons : undefined };
