@@ -71,6 +71,9 @@ void fragment() { COLOR = vec4(0.01, 0.01, 0.03, (1.0 - smoothstep(0.0, 0.5, UV.
 	_build()
 	Sfx.play_music("title")
 	Bench.attach(self, "menu")
+	CrashGuard.mark("menu")
+	if CrashGuard.last_crash != "":
+		_crash_notice(CrashGuard.last_crash)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--front="):
 			var what := a.substr(8)
@@ -408,3 +411,23 @@ func _exit_tree() -> void:
 	# The menu's character models are not needed in the world; let go of
 	# them before a quit can outlive the servers (see FoliageLib.release).
 	CharacterKit.release()
+
+
+## The last attempt to open the world stopped: say where, and that the next
+## one uses safe settings. Tapping it dismisses it.
+func _crash_notice(stage: String) -> void:
+	var p := UiKit.panel(Vector2(760, 0))
+	p.position = Vector2(get_viewport_rect().size.x - 820, 120)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	p.add_child(box)
+	var t := UiKit.label("The last journey closed while loading", 26, UiKit.PALE, "title")
+	box.add_child(t)
+	var d := UiKit.label("It stopped at: %s\nGraphics were set to Low (no shadows) for the next try. You can raise them in Settings once you are in.\nTap to dismiss." % stage, 22, UiKit.DIM)
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	d.custom_minimum_size = Vector2(700, 0)
+	box.add_child(d)
+	add_child(p)
+	p.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.pressed or e is InputEventScreenTouch and e.pressed:
+			p.queue_free())

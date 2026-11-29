@@ -314,7 +314,21 @@ func _exit_tree() -> void:
 
 
 ## Build every tile around `at` now (start of the game, captures).
+## Wait for the tile threads in flight (their results are dropped; the
+## next update requests what is still wanted).
+func drain() -> void:
+	for id in _tasks:
+		WorkerThreadPool.wait_for_task_completion(id)
+	_tasks.clear()
+	_mutex.lock()
+	_results.clear()
+	_mutex.unlock()
+	_pending.clear()
+
+
 func warm(at: Vector3) -> void:
+	# As the world does: no building here while tile threads build.
+	drain()
 	focus = at
 	var c := _coord(at)
 	for dz in range(-radius_tiles, radius_tiles + 1):

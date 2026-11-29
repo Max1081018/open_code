@@ -32,7 +32,8 @@ var _done := false
 
 
 static func wanted(args: Dictionary) -> bool:
-	return DisplayServer.get_name() != "headless" and not args.has("shot") and not args.has("nowarm")
+	return DisplayServer.get_name() != "headless" and not args.has("shot") and not args.has("nowarm") \
+		and not CrashGuard.safe_next   # the last warm-up crashed: skip it this time
 
 
 func start(g: Node) -> void:
@@ -46,6 +47,11 @@ func start(g: Node) -> void:
 	if cam:
 		_stage.global_transform = cam.global_transform.translated_local(Vector3(0, 0, -4.0))
 	_build_veil()
+	# First the land beyond the nearest chunks streams in, then every worker
+	# thread is let finish (quiesce): the scenery below is prepared on this
+	# thread, and must never overlap threads reading the same tables.
+	_jobs.append(_world_streamed)
+	_jobs.append(func(): game.world.quiesce())
 	for kind in FoliageLib.SIZES.keys():
 		if ResourceLoader.exists(FoliageLib.DIR + String(kind).trim_suffix("_Basalt") + ".gltf"):
 			_jobs.append(_foliage.bind(String(kind)))
@@ -54,8 +60,6 @@ func start(g: Node) -> void:
 	for model in _island_models():
 		_jobs.append(_character.bind(model))
 	_jobs.append(_effects)
-	# Last: the land beyond the nearest chunks finishes streaming in.
-	_jobs.append(_world_streamed)
 	_total = _jobs.size()
 	get_tree().paused = true
 	# The land keeps streaming in behind the veil.
@@ -116,6 +120,7 @@ func _show(n: Node3D, at: Vector3) -> void:
 
 
 func _foliage(kind: String) -> void:
+	CrashGuard.mark("warm:scenery " + kind)
 	var parts := FoliageLib.parts(kind)
 	var i := 0
 	for part in parts:
@@ -128,6 +133,7 @@ func _foliage(kind: String) -> void:
 
 
 func _character(model: String) -> void:
+	CrashGuard.mark("warm:character " + model)
 	var m := CharacterKit.build(model)
 	_show(m, Vector3(0, -0.8, 0))
 	m.scale = Vector3.ONE * 0.4
@@ -144,6 +150,7 @@ func _world_streamed() -> bool:
 
 
 func _effects() -> void:
+	CrashGuard.mark("warm:effects")
 	var host := Node3D.new()
 	_show(host, Vector3.ZERO)
 	var at := _stage.global_position
@@ -183,6 +190,7 @@ func _build_veil() -> void:
 func _finish() -> void:
 	_done = true
 	running = false
+	CrashGuard.ok("play")
 	get_tree().paused = false
 	game.world.process_mode = _world_mode
 	var t := create_tween()

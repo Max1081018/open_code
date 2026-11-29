@@ -46,6 +46,7 @@ var _strip: Array[Image] = []
 func _ready() -> void:
 	_t0 = Time.get_ticks_usec()
 	_tmark = _t0
+	CrashGuard.mark("world:start")
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--"):
 			var kv := a.substr(2).split("=", true, 1)
@@ -92,6 +93,7 @@ func _ready() -> void:
 		grass = GrassField.new()
 		add_child(grass)
 		grass.setup(world.gen, Settings.quality)
+		world.before_sync.append(grass.drain)
 		grass.warm(spawn)
 		_mark("grass")
 	islands = SkyIslands.new()
@@ -214,12 +216,17 @@ func _ready() -> void:
 		Engine.max_fps = 0
 		process_mode = Node.PROCESS_MODE_ALWAYS  # keep capturing while a menu pauses
 	_mark("rest")
+	# What the loading screen held is in the scene now (or not needed): let
+	# the unused models go rather than keep every character in memory.
+	LoadingScreen.cache.clear()
 	# Bake scenery, load this island's foes and compile their shaders behind
 	# a veil now, rather than hitching the first time each appears in play.
 	if WarmUp.wanted(_args):
 		var w := WarmUp.new()
 		add_child(w)
 		w.start.call_deferred(self)
+	else:
+		CrashGuard.ok("play")
 	var ready_ms := (Time.get_ticks_usec() - _t0) / 1000.0
 	if Bench.attach(self, "world:" + (start_island if start_island != "" else "town"), ready_ms):
 		print("READY_STAGES ", JSON.stringify(_stages))
@@ -235,6 +242,7 @@ func _mark(stage: String) -> void:
 	var now := Time.get_ticks_usec()
 	_stages[stage] = snappedf((now - _tmark) / 1000.0, 0.1)
 	_tmark = now
+	CrashGuard.mark("world:built " + stage)
 
 
 ## Wren by the fountain, Mira at her herb corner by the wall fountain, Tobin

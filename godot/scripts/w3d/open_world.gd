@@ -42,7 +42,20 @@ func set_sun(dir: Vector3, up: float) -> void:
 	_material.set_shader_parameter("sun_up", up)
 
 
+## Scripts the chunk threads use only through their static functions and
+## constants. Nothing else holds them, so the engine could unload one between
+## uses and reload it while a worker thread is reading its tables: the tables
+## are freed under it (seen as "Condition !success" in Array::_ref, then a
+## crash). Held here for as long as any world exists.
+static var _held_scripts: Array = []
+
+
 func setup(the_seed: int) -> void:
+	if _held_scripts.is_empty():
+		for path in ["res://scripts/w3d/chunk_builder.gd", "res://scripts/w3d/foliage_lib.gd",
+				"res://scripts/w3d/proc_flora.gd", "res://scripts/w3d/town.gd",
+				"res://scripts/w3d/terrain_gen.gd", "res://scripts/w3d/grass_field.gd"]:
+			_held_scripts.append(load(path))
 	gen = TerrainGen.new(the_seed)
 	_material = ShaderMaterial.new()
 	_material.shader = load("res://scripts/shaders/terrain3d.gdshader")
@@ -142,6 +155,10 @@ func coord_of(p: Vector3) -> Vector2i:
 ## nearest, with colliders) and the rest streams on worker threads while the
 ## warm-up veil shows (busy() tells when they have all landed).
 func warm(at: Vector3, ring := -1) -> void:
+	# Never build on this thread while other threads build (chunks, grass,
+	# the nav mesh): reading the same tables at once has corrupted memory
+	# (a crash on travel and while the world opened).
+	quiesce()
 	focus = at
 	var centre := coord_of(at)
 	var r: int = rings[1] if ring < 0 else ring
@@ -171,6 +188,33 @@ func _process(delta: float) -> void:
 		_mutex.unlock()
 		if r == null:
 			break
+		_pending.erase(r.coord)
+		_apply(r)
+
+
+## Called before building on the main thread: every system that builds on
+## worker threads (grass, the nav mesh) registers its own wait here.
+var before_sync: Array[Callable] = []
+
+
+## Let every worker thread finish (chunks here, and the registered others).
+func quiesce() -> void:
+	for f in before_sync:
+		if f.is_valid():
+			f.call()
+	_drain_tasks()
+
+
+## Wait for every chunk thread in flight and keep what they built.
+func _drain_tasks() -> void:
+	for t in _tasks:
+		WorkerThreadPool.wait_for_task_completion(t)
+	_tasks.clear()
+	_mutex.lock()
+	var done := _results.duplicate()
+	_results.clear()
+	_mutex.unlock()
+	for r in done:
 		_pending.erase(r.coord)
 		_apply(r)
 
@@ -231,6 +275,7 @@ func _exit_tree() -> void:
 	_tasks.clear()
 	FoliageLib.release()
 	CharacterKit.release()
+	_held_scripts.clear()   # every chunk thread has finished
 
 
 func _reap_tasks() -> void:

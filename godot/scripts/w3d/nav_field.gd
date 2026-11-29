@@ -25,6 +25,7 @@ var _task := -1
 
 func setup(the_world: OpenWorld) -> void:
 	world = the_world
+	world.before_sync.append(wait)
 	region = NavigationRegion3D.new()
 	add_child(region)
 	# Rebaked tiles meet at slightly different heights; merge their edges on
@@ -135,6 +136,12 @@ func _build(gen: TerrainGen, c: Vector3, obstacles: Array) -> void:
 
 
 func _exit_tree() -> void:
+	wait()
+
+
+## Let a bake in flight finish (the world calls this before it builds on the
+## main thread, so no two threads read the terrain tables at once).
+func wait() -> void:
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1

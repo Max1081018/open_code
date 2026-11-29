@@ -30,6 +30,9 @@ static var warm_dirs: Array = ["res://assets/models/heroes/"]  ## first boot: th
 static var cache: Array = []
 
 var _paths: Array[String] = []
+var _sequential := false
+var _shot_done := false
+var _next := 0
 var _done := false
 var _shown := 0.0
 var _time := 0.0
@@ -50,12 +53,23 @@ static func go(tree: SceneTree, path: String, dirs: Array = []) -> void:
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_build()
-	_paths = [target]
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--target="):   # tests: load this scene instead
+			target = arg.substr(9)
+			warm_dirs = ["res://assets/models/heroes/"]
+	CrashGuard.mark("loading:" + target.get_file())
+	_paths = []
 	for d in warm_dirs:
 		_paths.append_array(_resources_in(String(d)))
+	_paths.append(target)   # last: the scene itself, its dependencies with it
+	# Phones load one file per frame on the main thread: slower, but loader
+	# threads creating GPU resources have crashed GL drivers on Android.
+	_sequential = OS.has_feature("mobile") or OS.get_cmdline_user_args().has("--seqload")
 	for p in _paths:
-		if not ResourceLoader.has_cached(p):
-			ResourceLoader.load_threaded_request(p, "", true)
+		if not _sequential and not ResourceLoader.has_cached(p):
+			# No sub-threads: on some phones (GL Compatibility) nested
+			# loader threads have crashed; one thread per file is enough.
+			ResourceLoader.load_threaded_request(p, "", false)
 	modulate.a = 0.0
 	create_tween().tween_property(self, "modulate:a", 1.0, 0.35)
 
@@ -84,6 +98,8 @@ static func _resources_in(dir: String) -> Array[String]:
 func progress() -> float:
 	if _paths.is_empty():
 		return 1.0
+	if _sequential:
+		return float(_next) / _paths.size()
 	var total := 0.0
 	for p in _paths:
 		if ResourceLoader.has_cached(p):
@@ -101,8 +117,28 @@ func progress() -> float:
 
 func _process(delta: float) -> void:
 	_time += delta
-	_art.scale = Vector2.ONE * (1.06 + sin(_time * 0.08) * 0.02)
-	_art.position = Vector2(-50 + sin(_time * 0.05) * 30.0, -30 + cos(_time * 0.04) * 16.0)
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--loadshot=") and _time > 0.6 and not _shot_done:
+			# Capture harness: the loading screen mid-load, then quit.
+			_shot_done = true
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(arg.substr(11))
+			get_tree().quit()
+	if _sequential and _next < _paths.size() and _time > 0.4:
+		# One file this frame (after the screen has faded in).
+		var path := _paths[_next]
+		CrashGuard.mark("loading:file " + path.get_file())
+		var res: Resource = load(path)
+		if res:
+			cache.append(res)
+		_next += 1
+	# The painting covers the whole screen, whatever its shape, drifting.
+	var view := get_viewport_rect().size
+	var k := maxf(view.x / 1920.0, view.y / 1080.0) * (1.08 + sin(_time * 0.08) * 0.02)
+	_art.size = Vector2(1920, 1080)
+	_art.pivot_offset = Vector2.ZERO
+	_art.scale = Vector2(k, k)
+	_art.position = (view - Vector2(1920, 1080) * k) * 0.5 + Vector2(sin(_time * 0.05) * 30.0, cos(_time * 0.04) * 16.0)
 	_tip_time += delta
 	if _tip_time > 5.5:
 		_tip_time = 0.0
@@ -122,6 +158,18 @@ func _process(delta: float) -> void:
 
 func _finish() -> void:
 	var packed: PackedScene = null
+	if _sequential:
+		packed = load(target) as PackedScene   # already loaded: from the cache
+		_status.text = "Entering…"
+		CrashGuard.mark("loading:enter " + target.get_file())
+		var t := create_tween()
+		t.tween_interval(0.15)
+		t.tween_callback(func():
+			if packed:
+				get_tree().change_scene_to_packed(packed)
+			else:
+				get_tree().change_scene_to_file(target))
+		return
 	for p in _paths:
 		var res: Resource = null
 		if ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
@@ -196,6 +244,11 @@ void fragment() {
 	_tip.size = Vector2(1400, 80)
 	_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_tip)
+	# The layout above is for a 1920-wide screen; phones are wider (20:9):
+	# centre the title, bar and tips on the real width.
+	var dx := (get_viewport_rect().size.x - 1920.0) * 0.5
+	for n in [logo, sub, _bar, _pct, _status, _tip]:
+		(n as Control).position.x += dx
 
 
 func _label(text: String, size: int, col: Color, font: Font) -> Label:

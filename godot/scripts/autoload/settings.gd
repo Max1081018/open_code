@@ -111,6 +111,16 @@ func _ready() -> void:
 	_migrate_user_dir()
 	load_settings()
 	_apply_audio()
+	# The last attempt to open the world crashed: try again on safe settings
+	# (the title screen says so; the player can raise them again).
+	CrashGuard.check()
+	if CrashGuard.safe_next:
+		apply_preset(Quality.LOW)
+		shadows = false
+		ao = false
+		sun_shafts = false
+		adaptive_res = true
+		save_settings()
 
 
 ## The game was renamed (Lanternbound -> Ethereal Tales). On Android the
@@ -201,6 +211,8 @@ func apply_display(vp: Viewport) -> void:
 	Engine.max_fps = fps_cap
 	vp.scaling_3d_scale = clampf(render_scale, 0.5, 1.0)
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][clampi(antialiasing, 0, 3)]
+	if OS.has_feature("mobile") and vp.msaa_3d == Viewport.MSAA_4X:
+		vp.msaa_3d = Viewport.MSAA_2X   # 4x costs a phone's tiler dearly
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if antialiasing == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
 	# A mesh steps down a level of detail when the change would move it by
 	# less than this many pixels: 2 is invisible on a phone's dense screen.
@@ -251,7 +263,9 @@ func _detect_quality() -> void:
 	if OS.has_feature("mobile"):
 		# The full look on phones that can carry it (character and grass
 		# LODs, cheaper shafts and one bloom made High affordable).
-		apply_preset(Quality.HIGH if cores >= 8 else (Quality.MEDIUM if cores >= 6 else Quality.LOW))
+		# Phones start modest (most have 8 cores, few have the GPU for High);
+		# the player can raise it.
+		apply_preset(Quality.MEDIUM if cores >= 8 else Quality.LOW)
 	else:
 		apply_preset(Quality.HIGH)
 
