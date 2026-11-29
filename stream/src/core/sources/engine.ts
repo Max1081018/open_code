@@ -168,7 +168,10 @@ export class SourceSession {
     const entry: RankedSource = { candidate: c, status: 'queued' };
     this.state.sources.push(entry);
     this.pendingProbes++;
-    const sampleBytes = this.monitor.snapshot().quality === 'very-poor' ? 96 * 1024 : this.monitor.snapshot().quality === 'poor' ? 160 * 1024 : 256 * 1024;
+    // Probe size: enough to identify the media and sample throughput, no more. When
+    // the link is unmeasured or slow, every extra KB here is startup delay.
+    const net = this.monitor.snapshot();
+    const sampleBytes = net.samples === 0 || net.quality === 'very-poor' ? 48 * 1024 : net.quality === 'poor' ? 96 * 1024 : 256 * 1024;
     this.probeScheduler
       .schedule(
         async () => {
@@ -246,7 +249,10 @@ export class SourceSession {
    *  - or when everything has finished.
    */
   waitForPlayable(): Promise<RankedSource | undefined> {
-    const grace = this.opts.graceMs ?? 1200;
+    // Waiting for a possibly-better source is cheap on a fast link and expensive on
+    // a slow one, where it simply adds to time-to-first-frame.
+    const q = this.monitor.snapshot().quality;
+    const grace = this.opts.graceMs ?? (q === 'very-poor' || q === 'poor' ? 300 : 1200);
     return new Promise((resolve) => {
       let timer: ReturnType<typeof setTimeout> | undefined;
       const check = (s: SessionState) => {

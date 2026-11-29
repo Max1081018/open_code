@@ -89,7 +89,7 @@ function track(m: Metrics, start: number) {
   const m: Metrics = { mode: 'engine', stalls: 0, stallMs: 0, played: 0, wall: 0, heights: [], levelSwitches: 0, failovers: [], log: [] };
   const monitor = new NetworkMonitor();
   const stop = track(m, start);
-  const session = new SourceSession({ kind: 'movie', title: 'fixture' }, { providers: [fixtureProvider(opts.candidates)], monitor, graceMs: 800 }).start();
+  const session = new SourceSession({ kind: 'movie', title: 'fixture' }, { providers: [fixtureProvider(opts.candidates)], monitor }).start();
   const tried = new Set<string>();
   let ctl!: PlaybackController;
   const play = async (c: StreamCandidate, at: number) => {
