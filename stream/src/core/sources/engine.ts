@@ -306,11 +306,12 @@ function rank(s: RankedSource): number {
 import { directProvider } from '../providers/direct';
 import { internetArchiveProvider } from '../providers/internetArchive';
 import { jellyfinProvider } from '../providers/jellyfin';
+import { offlineProvider } from '../providers/offline';
 import { settings } from '../store/state';
 import { activeProfile } from '../quality';
 import type { ProfileParams } from '../playback/profiles';
 
-export const ALL_PROVIDERS: ProviderAdapter[] = [jellyfinProvider, internetArchiveProvider, directProvider];
+export const ALL_PROVIDERS: ProviderAdapter[] = [offlineProvider, jellyfinProvider, internetArchiveProvider, directProvider];
 
 export function enabledProviders(): ProviderAdapter[] {
   const conf = settings.get().providers;
@@ -319,7 +320,7 @@ export function enabledProviders(): ProviderAdapter[] {
 
 export function openSession(ref: ContentRef, extra: Partial<SessionOpts> = {}): SourceSession {
   const s = settings.get();
-  const providers = ref.url ? [directProvider] : enabledProviders().filter((p) => p.id !== 'direct');
+  const providers = ref.url ? [offlineProvider, directProvider] : enabledProviders().filter((p) => p.id !== 'direct');
   return new SourceSession(ref, {
     providers,
     maxHeight: activeProfile().maxHeight,

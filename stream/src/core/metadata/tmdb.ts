@@ -9,6 +9,7 @@ import { cached } from '../store/kv';
 import { settings } from '../store/state';
 import { scheduler, Priority } from '../net/scheduler';
 import { networkMonitor } from '../net/monitor';
+import { indexTitles } from '../offline/titleIndex';
 
 const API = 'https://api.themoviedb.org/3';
 const IMG = 'https://image.tmdb.org/t/p/';
@@ -95,7 +96,11 @@ export function toTitle(r: TmdbItem, kindHint?: MediaKind): Title | null {
   };
 }
 
-const list = (rs: TmdbItem[], kind?: MediaKind) => rs.map((r) => toTitle(r, kind)).filter((t): t is Title => !!t);
+const list = (rs: TmdbItem[], kind?: MediaKind) => {
+  const out = rs.map((r) => toTitle(r, kind)).filter((t): t is Title => !!t);
+  void indexTitles(out); // offline search
+  return out;
+};
 
 export async function trending(kind: 'all' | MediaKind = 'all', window: 'day' | 'week' = 'week', signal?: AbortSignal) {
   const r = await tmdb<Paged<TmdbItem>>(`/trending/${kind}/${window}`, {}, { signal, ttlMs: 3 * 3600_000 });

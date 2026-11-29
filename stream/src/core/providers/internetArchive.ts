@@ -16,6 +16,7 @@ import type { ContentRef, Episode, StreamCandidate, SubtitleTrack, Title } from 
 import { ProviderError } from '../types';
 import { getJson } from '../net/http';
 import { cached } from '../store/kv';
+import { indexTitles } from '../offline/titleIndex';
 import { bestSimilarity, normalize } from '../text';
 import type { ProviderAdapter, ResolveContext } from './types';
 
@@ -321,7 +322,9 @@ export const internetArchiveProvider: ProviderAdapter = {
   },
   async search(query: string, signal: AbortSignal): Promise<Title[]> {
     const docs = await iaSearch(query, { rows: 12, signal });
-    return docs.map(docToTitle);
+    const out = docs.map(docToTitle);
+    void indexTitles(out);
+    return out;
   },
 };
 

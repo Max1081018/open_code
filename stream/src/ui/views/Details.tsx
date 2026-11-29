@@ -7,35 +7,107 @@ import { Icon } from '../components/Icon';
 import { ProviderStatus, SourceList, useSession } from '../components/SourceList';
 import { watchHref } from '../router';
 import { getSession, peekSession } from '../sessionCache';
+import type { SourceSession } from '../../core/sources/engine';
+import { downloads, downloadsSupported, startDownload } from '../../core/offline/downloads';
+import { videoDownloadId } from '../../core/providers/offline';
+import { favorites, isFavorite, toggleFavorite } from '../../core/store/state';
 import type { Episode, TitleDetails } from '../../core/types';
 
 const fmtDate = (d?: string) => (d ? new Date(d).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '');
 
-function Availability({ d, ep }: { d: TitleDetails; ep?: Episode }) {
+/** Source session for a title/episode, shared by the Watch button and the sources panel. */
+function useAvailability(d: TitleDetails, ep?: Episode) {
   const ref = useMemo(() => contentRef(d, ep), [d.key, ep?.season, ep?.episode]);
   const net = useNet();
   const s = usePersisted(settings);
-  // Verifying costs a few hundred KB per source; ask first on metered/slow links.
-  const auto = s.qualityProfile !== 'data-saver' && s.qualityProfile !== 'very-slow' && net.quality !== 'very-poor' && net.quality !== 'offline';
-  const [session, setSession] = useState(() => peekSession(ref) || (auto ? getSession(ref) : undefined));
+  // Verifying costs some KB per source; on metered/very slow links wait for a tap.
+  const auto = s.qualityProfile !== 'data-saver' && s.qualityProfile !== 'very-slow' && net.quality !== 'very-poor';
+  const [session, setSession] = useState<SourceSession | undefined>(() => peekSession(ref) || (auto ? getSession(ref) : undefined));
   useEffect(() => setSession(peekSession(ref) || (auto ? getSession(ref) : undefined)), [ref]);
   const st = useSession(session);
+  return { ref, session, st, start: () => setSession(getSession(ref)), recheck: () => setSession(getSession(ref, true)) };
+}
+
+type Avail = ReturnType<typeof useAvailability>;
+
+function Availability({ a, ep }: { a: Avail; ep?: Episode }) {
+  const { session, st } = a;
   return (
     <section class="availability">
       <div class="row-head">
         <h2>Playback sources{ep ? ` · S${ep.season} E${ep.episode}` : ''}</h2>
-        {session && st?.done && <button class="link" onClick={() => setSession(getSession(ref, true))}>Re-check</button>}
+        {session && st?.done && <button class="link" onClick={a.recheck}>Re-check</button>}
       </div>
       {!session ? (
-        <button class="btn" onClick={() => setSession(getSession(ref))}>Check available sources</button>
+        <button class="btn" onClick={a.start}>Check available sources</button>
       ) : st ? (
         <>
           <ProviderStatus st={st} />
           <SourceList st={st} />
         </>
       ) : null}
-      <p class="muted small">Sources come only from providers you've enabled. Metadata from TMDB doesn't mean a playable copy exists.</p>
+      <p class="muted small">Sources come only from providers you've enabled. Finding a title's information doesn't mean a playable copy exists.</p>
     </section>
+  );
+}
+
+/**
+ * The Watch button never points at nothing: it's enabled only once a source has
+ * been verified (or found on this device), and says so plainly when none exists.
+ */
+function WatchButton({ a, watch, label }: { a: Avail; watch: string; label: string }) {
+  const { session, st } = a;
+  if (!session)
+    return (
+      <button class="btn primary big" onClick={a.start}>
+        <Icon name="search" size={20} /> Find a source
+      </button>
+    );
+  const best = session.best();
+  if (best)
+    return (
+      <a class="btn primary big" href={watch}>
+        <Icon name="play" size={20} /> {label}
+      </a>
+    );
+  if (st && st.done)
+    return (
+      <button class="btn big" disabled title="No enabled provider has a playable copy">
+        No playable source
+      </button>
+    );
+  return (
+    <button class="btn primary big" disabled>
+      <span class="spinner sm" /> Finding sources…
+    </button>
+  );
+}
+
+function DownloadButton({ a, t, ep }: { a: Avail; t: TitleDetails; ep?: Episode }) {
+  const dl = usePersisted(downloads);
+  const id = videoDownloadId(t.key, ep?.season, ep?.episode);
+  const e = dl[id];
+  if (!downloadsSupported()) return null;
+  if (e)
+    return (
+      <a class="btn" href="#/library/downloads">
+        <Icon name="download" size={18} /> {e.state === 'done' ? 'Downloaded' : e.state === 'error' ? 'Download failed' : `${e.total ? Math.round((e.bytes / e.total) * 100) : 0}%`}
+      </a>
+    );
+  // Only whole files can be saved (not adaptive streams), and only verified ones.
+  const file = a.st?.sources.find((s) => s.status === 'ok' && s.candidate.protocol === 'progressive' && s.candidate.providerId !== 'offline');
+  if (!file) return null;
+  const c = file.candidate.variants?.[0] && settings.get().qualityProfile !== 'max' ? { ...file.candidate, ...file.candidate.variants[0], id: file.candidate.id } : file.candidate;
+  return (
+    <button
+      class="btn"
+      title={`Save ${c.label} for offline viewing`}
+      onClick={() =>
+        startDownload({ id, url: c.url, headers: c.headers, kind: 'video', title: t.title, subtitle: ep ? `S${ep.season} E${ep.episode}` : undefined, image: t.poster, mime: c.mimeType, ref: { key: t.key, season: ep?.season, episode: ep?.episode } }).catch(() => {})
+      }
+    >
+      <Icon name="download" size={18} /> Download{c.sizeBytes ? ` (${Math.round(c.sizeBytes / 1e6)} MB)` : ''}
+    </button>
   );
 }
 
@@ -93,7 +165,11 @@ export function Details({ titleKey }: { titleKey: string }) {
 
   if (d.loading && !d.data) return <Spinner label="Loading details" />;
   if (d.error || !d.data) return <Empty title="Couldn't load this title">{d.error}</Empty>;
-  const t = d.data;
+  return <DetailsBody t={d.data} wl={wl} season={season} setSeason={setSeason} />;
+}
+
+function DetailsBody({ t, wl, season, setSeason }: { t: TitleDetails; wl: { key: string }[]; season: number | null; setSeason: (n: number) => void }) {
+  usePersisted(favorites);
   const isTv = t.kind === 'tv';
   const firstSeason = t.seasons?.find((s) => s.season > 0)?.season ?? t.seasons?.[0]?.season ?? 1;
   const curSeason = season ?? firstSeason;
@@ -103,6 +179,9 @@ export function Details({ titleKey }: { titleKey: string }) {
   const movieProgress = !isTv ? getProgress(t.key) : undefined;
   const inList = wl.some((x) => x.key === t.key);
   const watch = isTv ? watchHref(t.key, last?.season ?? firstSeason, last?.episode ?? 1) : watchHref(t.key);
+  const nextEp: Episode | undefined = isTv ? { season: last?.season ?? firstSeason, episode: last?.episode ?? 1, title: '' } : undefined;
+  const avail = useAvailability(t, nextEp);
+  const fav = isFavorite('title', t.key);
   const resumeLabel = isTv
     ? last
       ? `Resume S${last.season} E${last.episode}`
@@ -125,12 +204,14 @@ export function Details({ titleKey }: { titleKey: string }) {
             </p>
             {t.tagline && <p class="tagline">{t.tagline}</p>}
             <div class="hero-actions">
-              <a class="btn primary big" href={watch}>
-                <Icon name="play" size={20} /> {resumeLabel}
-              </a>
+              <WatchButton a={avail} watch={watch} label={resumeLabel} />
               <button class="btn" onClick={() => toggleWatchlist(t)} aria-pressed={inList}>
                 <Icon name={inList ? 'check' : 'plus'} size={18} /> {inList ? 'In watchlist' : 'Watchlist'}
               </button>
+              <button class={`btn icon-only ${fav ? 'on' : ''}`} aria-label={fav ? 'Remove from favourites' : 'Add to favourites'} aria-pressed={fav} onClick={() => toggleFavorite({ kind: 'title', id: t.key, name: t.title, subtitle: t.year ? String(t.year) : undefined, image: t.poster, data: { key: t.key, kind: t.kind, title: t.title, year: t.year, poster: t.poster, backdrop: t.backdrop, source: t.source, tmdbId: t.tmdbId, iaId: t.iaId, jellyfinId: t.jellyfinId } })}>
+                <Icon name={fav ? 'heart' : 'heartline'} size={18} />
+              </button>
+              <DownloadButton a={avail} t={t} ep={nextEp} />
               {t.trailerYouTubeKey && (
                 <a class="btn" href={`https://www.youtube.com/watch?v=${t.trailerYouTubeKey}`} target="_blank" rel="noopener noreferrer">
                   Trailer
@@ -143,7 +224,7 @@ export function Details({ titleKey }: { titleKey: string }) {
       <div class="page">
         {t.overview && <p class="overview">{t.overview}</p>}
         {!!t.crew?.length && <p class="muted small">{t.crew.map((c) => `${c.role}: ${c.name}`).join(' · ')}</p>}
-        <Availability d={t} ep={isTv ? { season: last?.season ?? firstSeason, episode: last?.episode ?? 1, title: '' } : undefined} />
+        <Availability a={avail} ep={nextEp} />
         {isTv && <Episodes d={t} season={curSeason} onSeason={setSeason} />}
         {!!t.cast?.length && (
           <section class="row">

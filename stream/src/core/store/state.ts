@@ -102,8 +102,12 @@ const watchlistMap = new SyncedMap<WatchItem>('watchlist', 'os.s.watchlist', out
 export const favorites = new SyncedMap<Favorite>('favorites', 'os.s.favorites', outbox);
 export const playlists = new SyncedMap<Playlist>('playlists', 'os.s.playlists', outbox);
 export const searchHistory = new SyncedDoc<string[]>(prefsMap, 'searchHistory', []);
+/** Recently played music + saved positions for long recordings. Track type lives in core/music. */
+export const played = new SyncedMap<{ track: any; position: number; at: number }>('played', 'os.s.played', outbox, 300);
 
-export const syncedCollections = { prefs: prefsMap, progress, watchlist: watchlistMap, favorites, playlists };
+// Every synced collection must be registered here (eagerly), or a pull that runs
+// before a lazy module loads would skip its rows and move the cursor past them.
+export const syncedCollections = { prefs: prefsMap, progress, watchlist: watchlistMap, favorites, playlists, played };
 
 /** Watchlist as a newest-first list (same shape the UI used before sync). */
 export const watchlist = {

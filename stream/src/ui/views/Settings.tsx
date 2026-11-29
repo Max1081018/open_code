@@ -13,7 +13,7 @@ function set<K extends keyof S>(k: K, v: S[K]) {
   settings.update((s) => ({ ...s, [k]: v }));
 }
 
-function TmdbSection() {
+export function TmdbSection() {
   const s = usePersisted(settings);
   const [key, setKey] = useState(s.tmdbKey);
   const [msg, setMsg] = useState('');
@@ -57,7 +57,7 @@ function TmdbSection() {
   );
 }
 
-function JellyfinSection() {
+export function JellyfinSection() {
   const s = usePersisted(settings);
   const [url, setUrl] = useState(s.jellyfin.baseUrl);
   const [user, setUser] = useState(s.jellyfin.username);
@@ -97,7 +97,7 @@ function JellyfinSection() {
   );
 }
 
-function ProvidersSection() {
+export function ProvidersSection() {
   const s = usePersisted(settings);
   const stats = usePersisted(sourceStats);
   return (
@@ -135,7 +135,7 @@ function ProvidersSection() {
   );
 }
 
-function PlaybackSection() {
+export function PlaybackSection() {
   const s = usePersisted(settings);
   const net = useNet();
   return (

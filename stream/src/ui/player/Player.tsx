@@ -153,6 +153,7 @@ export function Player(props: PlayerProps) {
     ctlRef.current = ctl;
     subsRef.current = new SubtitleRenderer(v);
     let cancelled = false;
+    window.dispatchEvent(new Event('os-video-start'));
     session.waitForPlayable().then((best) => {
       if (cancelled) return;
       if (best) playSource(best, props.startAt);
@@ -308,6 +309,24 @@ export function Player(props: PlayerProps) {
     setSpeed(r);
     setMenu(null);
   };
+
+  // ---- Android back button: close an open menu before leaving the player ----
+  const poppedRef = useRef(false);
+  useEffect(() => {
+    if (!menu) return;
+    history.pushState({ osMenu: 1 }, '');
+    poppedRef.current = false;
+    const on = () => {
+      poppedRef.current = true;
+      setMenu(null);
+    };
+    window.addEventListener('popstate', on, { once: true });
+    return () => {
+      window.removeEventListener('popstate', on);
+      // Closed with a button, not Back: drop the history entry we added.
+      if (!poppedRef.current && history.state?.osMenu) history.back();
+    };
+  }, [!!menu]);
 
   // ---- keyboard ----
   useEffect(() => {

@@ -8,9 +8,9 @@ import { href } from '../router';
 import type { MediaKind, Title } from '../../core/types';
 
 const TABS = [
-  { id: 'trending', label: 'Trending' },
   { id: 'movies', label: 'Movies' },
   { id: 'tv', label: 'TV Shows' },
+  { id: 'trending', label: 'Trending' },
   { id: 'anime', label: 'Anime' },
 ];
 
@@ -38,18 +38,19 @@ export function Browse({ tab, genre }: { tab: string; genre?: string }) {
   const genres = useAsync((sig) => (tmdb.hasTmdb() && (tab === 'movies' || tab === 'tv') ? tmdb.genres(kind, sig) : Promise.resolve([])), [tab, s.tmdbKey]);
   return (
     <div class="page">
+      <h1 class="page-title">{tab === 'tv' ? 'TV Shows' : tab === 'anime' ? 'Anime' : tab === 'trending' ? 'Trending' : 'Movies'}</h1>
       <div class="tabs">
         {TABS.map((t) => (
-          <a key={t.id} class={t.id === tab ? 'active' : ''} href={href(`browse/${t.id}`)} onClick={() => setPage(1)}>
+          <a key={t.id} class={t.id === tab ? 'active' : ''} href={href(t.id)} onClick={() => setPage(1)}>
             {t.label}
           </a>
         ))}
       </div>
       {!!genres.data?.length && (
         <div class="chips">
-          <a class={!g ? 'chip active' : 'chip'} href={href(`browse/${tab}`)}>All</a>
+          <a class={!g ? 'chip active' : 'chip'} href={href(tab)}>All</a>
           {genres.data.map((x) => (
-            <a key={x.id} class={g === x.id ? 'chip active' : 'chip'} href={href(`browse/${tab}`, { genre: x.id })}>
+            <a key={x.id} class={g === x.id ? 'chip active' : 'chip'} href={href(tab, { genre: x.id })}>
               {x.name}
             </a>
           ))}

@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { unifiedSearch, localSuggestions, type SearchUpdate } from '../../core/metadata/search';
+import { unifiedSearch, localSuggestions, rankHits, type SearchUpdate } from '../../core/metadata/search';
+import { indexedTitles } from '../../core/offline/titleIndex';
+import { parseQuery } from '../../core/text';
+import { lazy, Suspense } from 'preact/compat';
+
+const SearchMusic = lazy(() => import('./SearchMusic').then((m) => ({ default: m.SearchMusic })));
 import { isLikelyMediaUrl } from '../../core/providers/direct';
 import { addSearchHistory, searchHistory, watchlist, recentlyWatched } from '../../core/store/state';
 import { hasTmdb } from '../../core/metadata/tmdb';
@@ -30,9 +35,20 @@ export function Search({ initial }: { initial: string }) {
     }
     window.history.replaceState(null, '', href('search', { q: text }));
     const ctrl = new AbortController();
+    const t0 = performance.now();
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      // Offline: search everything this device has already seen.
+      indexedTitles().then((pool) => {
+        if (ctrl.signal.aborted) return;
+        const q = parseQuery(text);
+        setRes({ query: q, hits: rankHits(q, pool.map((t) => ({ ...t, sources: ['saved'] }))).slice(0, 60), pending: [], errors: { offline: 'You are offline — showing titles saved on this device' }, done: true });
+      });
+      return () => ctrl.abort();
+    }
     unifiedSearch(text, {
       signal: ctrl.signal,
       onUpdate: (u) => {
+        if (u.hits.length && !(window as any).__firstSearchMs) (window as any).__firstSearchMs = performance.now() - t0; // measured by e2e
         setRes(u);
         for (const h of u.hits.slice(0, 20)) if (!sessionPool.some((p) => p.key === h.key)) sessionPool.push(h);
       },
@@ -60,7 +76,7 @@ export function Search({ initial }: { initial: string }) {
           type="search"
           inputMode="search"
           enterKeyHint={isUrl ? 'go' : 'search'}
-          placeholder="Films, series, anime, people — or paste a video link"
+          placeholder="Films, series, music, people — or paste a link"
           value={q}
           onInput={(e) => setQ((e.target as HTMLInputElement).value)}
           aria-label="Search"
@@ -122,7 +138,7 @@ export function Search({ initial }: { initial: string }) {
             ))}
           </div>
           {res.hits.length > 0 ? (
-            <Grid items={res.hits} />
+            <Grid items={res.hits.slice(0, 60)} />
           ) : res.done ? (
             <Empty title="Nothing found">Try a different spelling, the original title, or an actor's name.</Empty>
           ) : (
@@ -130,10 +146,15 @@ export function Search({ initial }: { initial: string }) {
           )}
         </>
       )}
+      {debounced.trim().length > 1 && !isUrl && (
+        <Suspense fallback={null}>
+          <SearchMusic q={debounced.trim()} />
+        </Suspense>
+      )}
     </div>
   );
 }
 
 function sourceName(k: string) {
-  return { tmdb: 'TMDB', 'tmdb:people': 'TMDB people', ia: 'Internet Archive', jellyfin: 'Jellyfin' }[k] || k;
+  return { tmdb: 'TMDB', 'tmdb:people': 'TMDB people', ia: 'Internet Archive', jellyfin: 'Jellyfin', offline: 'Online search' }[k] || k;
 }
