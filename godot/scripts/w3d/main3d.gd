@@ -497,6 +497,7 @@ func surface_y(at: Vector3):
 ## there is headroom. The UI is never scaled.
 var _frame_avg := 0.0
 var _res_hold := 0.0
+var _slow_at_floor := 0.0
 
 
 func _adapt_resolution(delta: float) -> void:
@@ -509,7 +510,17 @@ func _adapt_resolution(delta: float) -> void:
 		return
 	var vp := get_viewport()
 	var top := clampf(Settings.render_scale, 0.5, 1.0)
-	if _frame_avg > target * 1.15 and vp.scaling_3d_scale > 0.55:
+	if _frame_avg > target * 1.15 and vp.scaling_3d_scale <= 0.55 and Engine.max_fps == 60:
+		# Already at the lowest resolution and still short of 60: a steady
+		# 30 is smoother than a frame rate swinging between 35 and 60.
+		_slow_at_floor += 2.0
+		if _slow_at_floor > 5.0:
+			Engine.max_fps = 30
+			_frame_avg = 0.0
+			if play:
+				play.toast.emit("Holding a steady 30 FPS for smooth play")
+		_res_hold = 2.0
+	elif _frame_avg > target * 1.15 and vp.scaling_3d_scale > 0.55:
 		vp.scaling_3d_scale = maxf(0.5, vp.scaling_3d_scale - 0.05)
 		_res_hold = 2.0
 	elif _frame_avg < target * 0.92 and vp.scaling_3d_scale < top:

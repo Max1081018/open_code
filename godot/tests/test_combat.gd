@@ -98,7 +98,7 @@ func test_hits_arts_and_ranks() -> void:
 	check(play.prog.upgrade("comet"), "two more buy rank 3")
 	check(not play.prog.upgrade("comet"), "rank 3 is the most")
 	check_eq(play.prog.points(), 1, "points are spent")
-	check(not play.prog.upgrade("orbit"), "a sealed art cannot be bought")
+	check(not Progression.new().upgrade("orbit"), "a sealed art cannot be bought")
 	var copy := Progression.new()
 	copy.from_dict(play.prog.to_dict())
 	check_eq(copy.rank("comet"), 3, "ranks are saved")

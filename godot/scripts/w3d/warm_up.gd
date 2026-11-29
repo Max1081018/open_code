@@ -65,6 +65,9 @@ func start(g: Node) -> void:
 	# The land keeps streaming in behind the veil.
 	_world_mode = game.world.process_mode
 	game.world.process_mode = Node.PROCESS_MODE_ALWAYS
+	if game.grass:
+		_grass_mode = game.grass.process_mode
+		game.grass.process_mode = Node.PROCESS_MODE_ALWAYS
 
 
 ## The foes of the starting island's biomes and its guardian (their models).
@@ -140,13 +143,22 @@ func _character(model: String) -> void:
 
 
 var _stream_wait := 0.0
+var _settled := 0.0
 var _world_mode := Node.PROCESS_MODE_INHERIT
+var _grass_mode := Node.PROCESS_MODE_INHERIT
 
 
 func _world_streamed() -> bool:
-	# The world streams by itself (its _process runs while paused for this).
+	# The land and the grass stream by themselves (their _process runs while
+	# paused for this); the veil lifts only once both have landed and half
+	# a second has passed, so nothing pops in as it fades.
 	_stream_wait += get_process_delta_time()
-	return not game.world.busy() or _stream_wait > 20.0
+	var grass_busy: bool = game.grass != null and game.grass.busy()
+	if game.world.busy() or grass_busy:
+		_settled = 0.0
+	else:
+		_settled += get_process_delta_time()
+	return _settled > 0.5 or _stream_wait > 25.0
 
 
 func _effects() -> void:
@@ -193,6 +205,8 @@ func _finish() -> void:
 	CrashGuard.ok("play")
 	get_tree().paused = false
 	game.world.process_mode = _world_mode
+	if game.grass:
+		game.grass.process_mode = _grass_mode
 	var t := create_tween()
 	t.tween_property(_veil.get_child(0), "modulate:a", 0.0, 0.35)
 	t.parallel().tween_property(_label, "modulate:a", 0.0, 0.25)

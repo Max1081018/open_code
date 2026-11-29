@@ -18,7 +18,9 @@ signal leveled(level: int, unlocked: String)
 
 const MAX_LEVEL := 20
 ## Arts and the level that opens each.
-const UNLOCKS := {"crescent": 2, "comet": 3, "phase": 4, "starfall": 5, "orbit": 7}
+## Skill, heavy art and burst from the first fight (the burst still has to
+## be charged in battle); the dash and the blade orbit come soon after.
+const UNLOCKS := {"crescent": 1, "comet": 1, "starfall": 1, "phase": 2, "orbit": 3}
 const ART_NAMES := {"crescent": "Crescent Wave", "comet": "Arcane Comet", "phase": "Phase Step",
 	"starfall": "Violet Starfall", "orbit": "Blade Orbit"}
 ## Per art: the control it lives on, damage multiplier (x weapon power) and

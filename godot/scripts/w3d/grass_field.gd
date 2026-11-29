@@ -314,6 +314,14 @@ func _exit_tree() -> void:
 
 
 ## Build every tile around `at` now (start of the game, captures).
+## Tiles still being built or waiting to be swapped in.
+func busy() -> bool:
+	_mutex.lock()
+	var waiting := not _results.is_empty()
+	_mutex.unlock()
+	return waiting or not _pending.is_empty()
+
+
 ## Wait for the tile threads in flight (their results are dropped; the
 ## next update requests what is still wanted).
 func drain() -> void:

@@ -533,12 +533,15 @@ func _physics_process(delta: float) -> void:
 		speed = GLIDE_SPEED
 	if _action > 0.0:
 		speed *= 0.25
+	_lunge_t -= delta
 
 	speed *= _sand_drag(wish, delta)
 	var horizontal := Vector3(velocity.x, 0, velocity.z)
 	var target := wish * speed
 	if _dodge > 0.0:
 		target = _dodge_dir * DODGE_SPEED * clampf(_dodge / DODGE_TIME + 0.3, 0.0, 1.0)
+	elif _lunge_t > 0.0:
+		target = _lunge   # the attack's step in toward the foe
 	var accel := 14.0 if is_on_floor() or swimming else (2.5 if gliding else 4.0)
 	if gliding and wish.length() < 0.1:
 		target = model.global_transform.basis.z * GLIDE_SPEED * 0.7  # keep flying forward
@@ -741,9 +744,13 @@ func _start_action(heavy: bool) -> void:
 		kind = "chop"
 	elif held_kind == Items.Kind.PICKAXE:
 		kind = "mine"
-	var cost := 18.0 if heavy else 9.0
-	if not _spend(cost):
+	# Normal attacks are free (as in action RPGs: a phone player must never
+	# swing and see nothing happen); a charged/heavy blow and tool work cost.
+	var cost := 18.0 if heavy else (0.0 if kind == "attack" else 9.0)
+	if cost > 0.0 and not _spend(cost):
 		return
+	if kind == "attack":
+		_soft_lock()
 	var clip := "Sword_Regular_A"
 	var time := 0.6
 	match kind:
@@ -768,6 +775,48 @@ func _start_action(heavy: bool) -> void:
 	summon()
 	_play(clip, 1.2, true)
 	swung.emit(kind + ("_heavy" if heavy else ""))
+
+
+## Soft lock: the blow turns her to the nearest foe within reach (those in
+## front first) and, if it stands a few steps off, she steps in to it, so
+## a tap on a phone always lands where it should.
+var _lunge := Vector3.ZERO
+var _lunge_t := 0.0
+const LOCK_RANGE := 7.0
+
+
+func _soft_lock() -> void:
+	var best: Node3D = null
+	var best_score := INF
+	var fwd := model.global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var stick := Vector3(input.move.x, 0, input.move.y)
+	for e in get_tree().get_nodes_in_group("enemies"):
+		var n := e as Node3D
+		if n == null or not is_instance_valid(n) or bool(n.get("dead")):
+			continue
+		var to := n.global_position - global_position
+		to.y = 0.0
+		var d := to.length()
+		if d > LOCK_RANGE or d < 0.01:
+			continue
+		# Nearer and more in front scores better (behind costs 3 m).
+		var score := d + (1.0 - fwd.dot(to / d)) * 1.5
+		if best == null or score < best_score:
+			best = n
+			best_score = score
+	if best == null:
+		return
+	var to := best.global_position - global_position
+	to.y = 0.0
+	var d := to.length()
+	model.rotation.y = atan2(to.x, to.z)
+	if d > 1.8:
+		# A quick step in (stops short of the foe).
+		var step := minf(d - 1.5, 4.5)
+		_lunge_t = 0.16
+		_lunge = to / d * (step / _lunge_t)
 
 
 ## Play a scripted move (skills): locks movement like an attack.
