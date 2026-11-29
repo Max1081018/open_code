@@ -5,6 +5,7 @@ import { jellyfinLogin } from '../../core/providers/jellyfin';
 import { sourceStats, reliability } from '../../core/sources/stats';
 import { getJson } from '../../core/net/http';
 import { usePersisted, useNet } from '../hooks';
+import { PROFILE_LABELS } from '../../core/playback/profiles';
 
 const fmtBps = (b: number) => (!b ? 'not measured yet' : b >= 1e6 ? `${(b / 1e6).toFixed(2)} Mb/s` : `${Math.round(b / 1e3)} kb/s`);
 
@@ -140,13 +141,12 @@ function PlaybackSection() {
   return (
     <section class="card-section">
       <h2>Playback</h2>
-      <label class="toggle"><input type="checkbox" checked={s.dataSaver} onChange={(e) => set('dataSaver', (e.target as HTMLInputElement).checked)} /><span><b>Data saver</b><div class="muted small">Caps video at 480p, keeps a shorter buffer and asks before verifying sources.</div></span></label>
       <label class="field">
-        <span>Maximum quality</span>
-        <select value={String(s.maxHeight)} onChange={(e) => { const v = (e.target as HTMLSelectElement).value; set('maxHeight', v === 'auto' ? 'auto' : (+v as S['maxHeight'])); }}>
-          <option value="auto">Automatic</option>
-          {[240, 360, 480, 720, 1080].map((h) => <option key={h} value={h}>{h}p</option>)}
+        <span>Quality &amp; data profile</span>
+        <select value={s.qualityProfile} onChange={(e) => set('qualityProfile', (e.target as HTMLSelectElement).value as S['qualityProfile'])}>
+          {(Object.keys(PROFILE_LABELS) as (keyof typeof PROFILE_LABELS)[]).map((k) => <option key={k} value={k}>{PROFILE_LABELS[k].label}</option>)}
         </select>
+        <span>{PROFILE_LABELS[s.qualityProfile].hint}</span>
       </label>
       <label class="toggle"><input type="checkbox" checked={s.autoSwitchSources} onChange={(e) => set('autoSwitchSources', (e.target as HTMLInputElement).checked)} /><span><b>Switch sources automatically</b><div class="muted small">When a source fails or keeps stalling, continue from the same position on the next best one.</div></span></label>
       <label class="toggle"><input type="checkbox" checked={s.autoplayNext} onChange={(e) => set('autoplayNext', (e.target as HTMLInputElement).checked)} /><span><b>Autoplay next episode</b></span></label>

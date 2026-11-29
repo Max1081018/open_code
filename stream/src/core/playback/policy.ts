@@ -5,6 +5,7 @@
  */
 import type { NetSnapshot } from '../net/monitor';
 import { pickRendition } from '../sources/scoring';
+import type { ProfileParams } from './profiles';
 
 export interface DeviceProfile {
   memoryGb: number;
@@ -30,33 +31,36 @@ export interface BufferPlan {
   loadTimeoutMs: number;
 }
 
-export function bufferPlan(net: NetSnapshot, dev: DeviceProfile, dataSaver: boolean): BufferPlan {
+export function bufferPlan(net: NetSnapshot, dev: DeviceProfile, profile: ProfileParams): BufferPlan {
   const unstable = net.stability < 0.5 || net.suddenDrop;
   const slow = net.quality === 'very-poor' || net.quality === 'poor';
+  const dataSaver = profile.name === 'data-saver';
   // Deeper forward buffer where the link is unreliable: it is what rides out dips.
-  let forwardSec = unstable ? 45 : slow ? 40 : 30;
-  if (dataSaver) forwardSec = Math.min(forwardSec, 20);
+  // Data saver keeps it short: bytes buffered past where you stop watching are wasted.
+  let forwardSec = Math.max(profile.forwardSec, unstable ? 45 : slow ? 40 : 0);
+  if (dataSaver) forwardSec = profile.forwardSec;
   // Memory, not bandwidth, is the hard ceiling on low-end phones.
   const maxBytes = dev.memoryGb <= 1 ? 12e6 : dev.memoryGb <= 2 ? 25e6 : dev.memoryGb <= 4 ? 45e6 : 60e6;
   const backSec = dev.lowEnd ? 8 : 30;
   const rtt = net.rttMs || 300;
   return {
     forwardSec,
-    maxForwardSec: dataSaver ? 30 : unstable ? 90 : 60,
+    maxForwardSec: dataSaver ? profile.maxForwardSec : Math.max(profile.maxForwardSec, unstable ? 90 : 60),
     backSec,
     maxBytes,
-    bwFactor: unstable ? 0.7 : 0.85,
-    bwUpFactor: unstable ? 0.5 : 0.7,
+    bwFactor: Math.min(profile.safety + 0.1, unstable ? 0.7 : 0.85),
+    bwUpFactor: Math.min(profile.safety - 0.05, unstable ? 0.5 : 0.7),
     ttfbTimeoutMs: Math.max(4000, Math.min(15000, rtt * 6)),
     loadTimeoutMs: slow ? 25_000 : 15_000,
   };
 }
 
 /** Start rendition index: highest that fits comfortably; lowest when unknown. */
-export function startLevelIndex(ladder: { bandwidth: number; height?: number }[], net: NetSnapshot, maxHeight?: number): number {
+export function startLevelIndex(ladder: { bandwidth: number; height?: number }[], net: NetSnapshot, maxHeight?: number, maxBitrate?: number): number {
   if (!ladder.length) return -1;
   if (!net.bandwidthBps) return 0; // first frame fast beats first frame pretty
-  const usable = net.bandwidthBps * (net.stability < 0.5 ? 0.5 : 0.65);
+  let usable = net.bandwidthBps * (net.stability < 0.5 ? 0.5 : 0.65);
+  if (maxBitrate) usable = Math.min(usable, maxBitrate * 1.15);
   const pick = pickRendition(ladder, usable, maxHeight);
   return pick ? ladder.indexOf(pick as any) : 0;
 }

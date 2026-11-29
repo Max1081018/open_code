@@ -15,6 +15,7 @@ import { networkMonitor, type NetworkMonitor } from '../net/monitor';
 import { recordOutcome } from '../sources/stats';
 import { engineFor, type Engine, type Level, type AudioTrackInfo } from './engines';
 import { progressiveAdvice, progressiveStartIndex } from './policy';
+import { resolveProfile, type ProfileName, type ProfileParams } from './profiles';
 
 export type PlayerPhase = 'idle' | 'loading' | 'playing' | 'paused' | 'buffering' | 'offline' | 'error' | 'ended';
 
@@ -31,6 +32,11 @@ export interface PlayerStats {
   totalFrames?: number;
   bandwidthBps: number;
   stability: number;
+  /** Media bytes downloaded for the current title (all sources). */
+  bytes: number;
+  /** Average media bitrate actually consumed while playing, bits/s. */
+  avgBitrate: number;
+  profile: string;
   log: string[];
 }
 
@@ -46,8 +52,8 @@ export interface ControllerEvents {
 
 export interface ControllerOpts {
   monitor?: NetworkMonitor;
-  dataSaver?: boolean;
-  maxHeight?: number;
+  /** Quality profile; 'auto' adapts to the measured connection. */
+  profile?: ProfileName;
   /** Continuous stall long enough to give up on a source, ms. */
   stallTimeoutMs?: number;
   /** Whether another verified source exists; enables early, pre-emptive failover. */
@@ -75,6 +81,15 @@ export class PlaybackController {
   private loadToken = 0;
   private failedOver = false;
   private ac = new AbortController();
+  private bytes = 0;
+  private bytesSecs = 0;
+  private retargetDown = 0;
+  private retargetUpSince = 0;
+
+  /** Current profile parameters (re-resolved, so 'auto' follows the network). */
+  profile(): ProfileParams {
+    return resolveProfile(this.opts.profile ?? 'auto', this.monitor.snapshot());
+  }
 
   constructor(
     readonly video: HTMLVideoElement,
@@ -131,7 +146,7 @@ export class PlaybackController {
         c.variants.map((v) => v.bitrate || 0),
         net.bandwidthBps,
         c.variants.map((v) => v.height),
-        this.opts.maxHeight,
+        this.profile().maxHeight,
       );
       target = c.variants[this.ladderIndex];
       this.log(`Progressive ladder: starting at ${target.label} for ~${(net.bandwidthBps / 1e6).toFixed(2)} Mb/s`);
@@ -139,8 +154,8 @@ export class PlaybackController {
     const engine = engineFor(target, {
       video: this.video,
       monitor: this.monitor,
-      dataSaver: !!this.opts.dataSaver,
-      maxHeight: this.opts.maxHeight,
+      profile: () => this.profile(),
+      onBytes: (n) => (this.bytes += n),
       onFatal: (r) => token === this.loadToken && this.fail(r),
       onLevels: () => this.ev.onTracks?.(),
       log: (m) => this.log(m),
@@ -271,10 +286,15 @@ export class PlaybackController {
       if (this.lastBuffered.end > 0 && grew > 0 && grew < 120 && dt > 0.5 && ahead < 60 && !v.seeking) {
         const bytes = (grew * playing.bitrate) / 8;
         this.monitor.addTransfer(bytes, dt * 1000);
+        this.bytes += bytes;
       }
       this.lastBuffered = { t: now, end };
       this.maybeSwitchProgressive(ahead);
     }
+
+    if (!v.paused) this.bytesSecs += 1;
+    this.maybeRetarget(ahead);
+    this.engine?.tick?.({ estimateBps: this.monitor.snapshot().bandwidthBps, bufferSec: ahead });
 
     // Stall watchdog.
     if (this.stallStart && !v.paused) {
@@ -310,9 +330,45 @@ export class PlaybackController {
     });
     if (advice === 'stay') return;
     const nextIdx = this.ladderIndex + (advice === 'up' ? 1 : -1);
-    const maxH = this.opts.maxHeight;
+    const maxH = this.profile().maxHeight;
     if (advice === 'up' && maxH && (c.variants[nextIdx].height || 0) > maxH) return;
     this.switchProgressive(nextIdx, advice === 'up' ? 'connection improved' : 'stalling');
+  }
+
+  /**
+   * Server-transcoded streams (one rendition) can't ABR inside the player, but the
+   * server can re-encode. Step the transcode down quickly when the link can't carry
+   * it (before the buffer runs out) and up slowly when it clearly can.
+   */
+  private maybeRetarget(ahead: number) {
+    const c = this.candidate;
+    if (!c?.retarget || !c.targetBitrate || this.video.paused || this.phase === 'loading') return;
+    const p = this.profile();
+    const net = this.monitor.snapshot();
+    if (!net.bandwidthBps || net.samples < 3) return;
+    const sustainable = net.bandwidthBps * p.safety;
+    const since = (Date.now() - this.lastSwitch) / 1000;
+    if (sustainable < c.targetBitrate * 0.85 && (ahead < 20 || this.recentStalls() > 0)) {
+      if (++this.retargetDown >= 4 && since > 8) {
+        const next = c.retarget(sustainable);
+        if ((next.targetBitrate || 0) < c.targetBitrate) return this.retargetTo(next, `link ~${(net.bandwidthBps / 1e6).toFixed(2)} Mb/s can't sustain ${(c.targetBitrate / 1e6).toFixed(2)} Mb/s`);
+      }
+    } else this.retargetDown = 0;
+    if (sustainable > c.targetBitrate * 1.8 && ahead > 20 && net.stability > 0.5 && this.recentStalls() === 0 && (!p.maxBitrate || c.targetBitrate < p.maxBitrate)) {
+      if (!this.retargetUpSince) this.retargetUpSince = Date.now();
+      if (Date.now() - this.retargetUpSince > p.upHoldSec * 2000 && since > 60) {
+        const next = c.retarget(sustainable);
+        if ((next.targetBitrate || 0) > c.targetBitrate) return this.retargetTo(next, 'connection improved');
+      }
+    } else this.retargetUpSince = 0;
+  }
+
+  private retargetTo(next: StreamCandidate, why: string) {
+    this.retargetDown = 0;
+    this.retargetUpSince = 0;
+    this.lastSwitch = Date.now();
+    this.log(`Re-encoding at ${((next.targetBitrate || 0) / 1e6).toFixed(2)} Mb/s (${why})`);
+    void this.load(next, this.video.currentTime, !this.video.paused);
   }
 
   private switchProgressive(idx: number, why: string) {
@@ -378,9 +434,10 @@ export class PlaybackController {
     }
     this.engine?.setLevel(i);
   }
-  capHeight(h?: number) {
-    this.opts.maxHeight = h;
-    this.engine?.capHeight(h);
+  setProfile(name: ProfileName) {
+    this.opts.profile = name;
+    this.engine?.capHeight(this.profile().maxHeight);
+    this.log(`Quality profile → ${name}`);
   }
   audioTracks(): AudioTrackInfo[] {
     return this.engine?.audioTracks() ?? [];
@@ -409,6 +466,9 @@ export class PlaybackController {
       totalFrames: q?.totalVideoFrames,
       bandwidthBps: net.bandwidthBps,
       stability: net.stability,
+      bytes: this.bytes,
+      avgBitrate: this.bytesSecs ? (this.bytes * 8) / this.bytesSecs : 0,
+      profile: this.profile().name,
       log: this.logLines,
     };
   }

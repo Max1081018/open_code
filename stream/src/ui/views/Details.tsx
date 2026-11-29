@@ -16,7 +16,7 @@ function Availability({ d, ep }: { d: TitleDetails; ep?: Episode }) {
   const net = useNet();
   const s = usePersisted(settings);
   // Verifying costs a few hundred KB per source; ask first on metered/slow links.
-  const auto = !s.dataSaver && net.quality !== 'very-poor' && net.quality !== 'offline';
+  const auto = s.qualityProfile !== 'data-saver' && s.qualityProfile !== 'very-slow' && net.quality !== 'very-poor' && net.quality !== 'offline';
   const [session, setSession] = useState(() => peekSession(ref) || (auto ? getSession(ref) : undefined));
   useEffect(() => setSession(peekSession(ref) || (auto ? getSession(ref) : undefined)), [ref]);
   const st = useSession(session);

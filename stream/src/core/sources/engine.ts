@@ -51,6 +51,7 @@ export interface SessionOpts {
   providers: ProviderAdapter[];
   monitor?: NetworkMonitor;
   maxHeight?: number;
+  profile?: ProfileParams;
   preferredSubLang?: string;
   /** How long to keep waiting for a better source after the first good one, ms. */
   graceMs?: number;
@@ -122,7 +123,7 @@ export class SourceSession {
       // Race against the abort too: a misbehaving adapter that ignores its signal
       // must not be able to hold the whole session open.
       const aborted = new Promise<never>((_, rej) => pc.signal.addEventListener('abort', () => rej(pc.signal.reason), { once: true }));
-      Promise.race([p.resolve(this.ref, { signal: pc.signal, bandwidthBps: net.bandwidthBps, maxHeight: this.opts.maxHeight }), aborted])
+      Promise.race([p.resolve(this.ref, { signal: pc.signal, bandwidthBps: net.bandwidthBps, maxHeight: this.opts.maxHeight, profile: this.opts.profile }), aborted])
         .then((cands) => {
           this.setProvider(p.id, { status: cands.length ? 'ok' : 'empty', count: cands.length, ms: Date.now() - t0, message: cands.length ? undefined : 'No sources' });
           // Only one source in total: there is nothing to choose between, so skip
@@ -306,6 +307,8 @@ import { directProvider } from '../providers/direct';
 import { internetArchiveProvider } from '../providers/internetArchive';
 import { jellyfinProvider } from '../providers/jellyfin';
 import { settings } from '../store/state';
+import { activeProfile } from '../quality';
+import type { ProfileParams } from '../playback/profiles';
 
 export const ALL_PROVIDERS: ProviderAdapter[] = [jellyfinProvider, internetArchiveProvider, directProvider];
 
@@ -319,7 +322,8 @@ export function openSession(ref: ContentRef, extra: Partial<SessionOpts> = {}): 
   const providers = ref.url ? [directProvider] : enabledProviders().filter((p) => p.id !== 'direct');
   return new SourceSession(ref, {
     providers,
-    maxHeight: s.maxHeight === 'auto' ? (s.dataSaver ? 480 : undefined) : s.maxHeight,
+    maxHeight: activeProfile().maxHeight,
+    profile: activeProfile(),
     preferredSubLang: s.subtitleLanguage,
     ...extra,
   }).start();

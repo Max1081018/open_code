@@ -24,7 +24,7 @@ export function hasTmdb(): boolean {
 export function img(path: string | null | undefined, kind: 'poster' | 'backdrop' | 'still' | 'profile' = 'poster'): string | null {
   if (!path) return null;
   const q = networkMonitor.snapshot().quality;
-  const slow = settings.get().dataSaver || q === 'very-poor' || q === 'poor';
+  const slow = settings.get().qualityProfile === 'data-saver' || settings.get().qualityProfile === 'very-slow' || q === 'very-poor' || q === 'poor';
   const size = kind === 'backdrop' ? (slow ? 'w780' : 'w1280') : kind === 'still' ? (slow ? 'w185' : 'w300') : kind === 'profile' ? 'w185' : slow ? 'w185' : 'w342';
   return `${IMG}${size}${path}`;
 }

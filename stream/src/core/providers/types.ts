@@ -5,6 +5,8 @@ export interface ResolveContext {
   /** Network estimate so providers that transcode can ask for a sensible bitrate. */
   bandwidthBps: number;
   maxHeight?: number;
+  /** Active quality profile, for providers that transcode on request. */
+  profile?: import('../playback/profiles').ProfileParams;
 }
 
 export interface ProviderCapabilities {

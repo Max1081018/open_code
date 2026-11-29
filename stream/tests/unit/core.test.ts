@@ -4,6 +4,7 @@ import { parseM3u8, parseMpd, sniffContainer } from '../../src/core/sources/hlsP
 import { score, pickRendition } from '../../src/core/sources/scoring';
 import { reliability } from '../../src/core/sources/stats';
 import { bufferPlan, progressiveAdvice, startLevelIndex, progressiveStartIndex } from '../../src/core/playback/policy';
+import { PROFILES } from '../../src/core/playback/profiles';
 import { NetworkMonitor, classify } from '../../src/core/net/monitor';
 import { RequestScheduler, Priority } from '../../src/core/net/scheduler';
 import { backoffDelay, withRetry, HttpError } from '../../src/core/net/http';
@@ -194,10 +195,10 @@ describe('playback policy', () => {
   const net = (o: any = {}) => ({ bandwidthBps: 2e6, fastBps: 2e6, slowBps: 2e6, rttMs: 100, stability: 0.8, quality: 'fair', online: true, saveData: false, samples: 5, suddenDrop: false, failures: 0, ...o });
   it('buffers deeper on unstable links and respects memory', () => {
     const lowEnd = { memoryGb: 1, cores: 2, lowEnd: true };
-    const p = bufferPlan(net({ stability: 0.2 }) as any, lowEnd, false);
+    const p = bufferPlan(net({ stability: 0.2 }) as any, lowEnd, PROFILES.balanced);
     expect(p.forwardSec).toBe(45);
     expect(p.maxBytes).toBeLessThanOrEqual(12e6);
-    expect(bufferPlan(net() as any, lowEnd, true).forwardSec).toBe(20);
+    expect(bufferPlan(net() as any, lowEnd, PROFILES['data-saver']).forwardSec).toBe(20);
   });
   it('starts at the lowest rung when bandwidth is unknown', () => {
     expect(startLevelIndex([{ bandwidth: 3e5 }, { bandwidth: 1e6 }], net({ bandwidthBps: 0 }) as any)).toBe(0);

@@ -1,6 +1,7 @@
 /** User state: settings, playback progress, watchlist, history, search history. */
 import { Persisted } from './kv';
 import type { Title, ContentRef } from '../types';
+import type { ProfileName } from '../playback/profiles';
 
 export interface Settings {
   tmdbKey: string;
@@ -8,9 +9,12 @@ export interface Settings {
   subtitleLanguage: string;
   autoplayNext: boolean;
   autoSwitchSources: boolean;
-  /** 'auto' lets ABR decide; a number caps the video height. */
-  maxHeight: 'auto' | 240 | 360 | 480 | 720 | 1080;
-  dataSaver: boolean;
+  /** Quality/data profile; 'auto' follows the measured connection. */
+  qualityProfile: ProfileName;
+  playbackSpeed: number;
+  /** Preferred audio language (ISO 639-1), '' = source default. */
+  audioLanguage: string;
+  subtitlesOn: boolean;
   showDiagnostics: boolean;
   providers: Record<string, { enabled: boolean }>;
   jellyfin: { baseUrl: string; username: string; token: string; userId: string };
@@ -22,8 +26,10 @@ export const defaultSettings: Settings = {
   subtitleLanguage: ((typeof navigator !== 'undefined' && navigator.language) || 'en').slice(0, 2),
   autoplayNext: true,
   autoSwitchSources: true,
-  maxHeight: 'auto',
-  dataSaver: false,
+  qualityProfile: 'auto',
+  playbackSpeed: 1,
+  audioLanguage: '',
+  subtitlesOn: false,
   showDiagnostics: false,
   providers: {},
   jellyfin: { baseUrl: '', username: '', token: '', userId: '' },
@@ -31,7 +37,15 @@ export const defaultSettings: Settings = {
 
 export const settings = new Persisted<Settings>('os.settings', defaultSettings);
 // Merge in defaults for keys added after a user first saved settings.
-settings.set({ ...defaultSettings, ...settings.get(), jellyfin: { ...defaultSettings.jellyfin, ...settings.get().jellyfin } });
+{
+  // Merge in defaults for keys added after a user first saved settings, and migrate
+  // the old dataSaver / maxHeight pair into a quality profile.
+  const cur = settings.get() as Settings & { dataSaver?: boolean; maxHeight?: unknown };
+  const migrated: Partial<Settings> = {};
+  if (!cur.qualityProfile) migrated.qualityProfile = cur.dataSaver ? 'data-saver' : cur.maxHeight && cur.maxHeight !== 'auto' && +cur.maxHeight <= 360 ? 'very-slow' : 'auto';
+  const { dataSaver: _d, maxHeight: _m, ...rest } = cur;
+  settings.set({ ...defaultSettings, ...rest, ...migrated, jellyfin: { ...defaultSettings.jellyfin, ...cur.jellyfin } });
+}
 
 export interface ProgressEntry {
   key: string; // playback key: title key + optional :sX:eY

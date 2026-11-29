@@ -6,6 +6,8 @@
 import type { StreamCandidate } from '../types';
 import type { NetworkMonitor } from '../net/monitor';
 import { bufferPlan, deviceProfile, startLevelIndex } from './policy';
+import { Governor, type ProfileParams } from './profiles';
+import { codecFamily, decodeInfo, renditionUsable, markCodecBad } from './capabilities';
 
 export interface Level {
   index: number;
@@ -37,13 +39,17 @@ export interface Engine {
   /** Re-start loading after a network interruption. */
   resumeLoading(): void;
   capHeight(h?: number): void;
+  /** Called once a second by the controller with fresh measurements. */
+  tick?(a: { estimateBps: number; bufferSec: number }): void;
 }
 
 export interface EngineDeps {
   video: HTMLVideoElement;
   monitor: NetworkMonitor;
-  dataSaver: boolean;
-  maxHeight?: number;
+  /** Current quality profile (re-evaluated as the network changes). */
+  profile: () => ProfileParams;
+  /** Bytes of media actually downloaded (for data-usage accounting). */
+  onBytes?: (n: number) => void;
   onFatal: FatalHandler;
   onLevels: () => void;
   log: (msg: string) => void;
@@ -70,13 +76,16 @@ export class HlsEngine implements Engine {
   private hls: any = null;
   private networkRetries = 0;
   private mediaRecoveries = 0;
+  private governor = new Governor();
+  private manual = false;
 
   constructor(private d: EngineDeps) {}
 
   async load(c: StreamCandidate, startAt: number) {
     const { default: Hls } = await import('hls.js');
     const net = this.d.monitor.snapshot();
-    const plan = bufferPlan(net, deviceProfile(), this.d.dataSaver);
+    const profile = this.d.profile();
+    const plan = bufferPlan(net, deviceProfile(), profile);
     const headers = c.headers || {};
     const retry = (n: number) => ({ maxNumRetry: n, retryDelayMs: 500, maxRetryDelayMs: 8000, backoff: 'exponential' as const });
     const policy = (ttfb: number, load: number, n: number) => ({
@@ -86,7 +95,11 @@ export class HlsEngine implements Engine {
       enableWorker: true, // transmux off the main thread: keeps UI responsive on weak CPUs
       lowLatencyMode: false,
       startPosition: startAt > 0 ? startAt : -1,
-      autoStartLoad: true,
+      // Start loading only after unusable renditions (codec/decoder) are removed.
+      autoStartLoad: false,
+      // Judge renditions by the bitrate segments actually have, not the (often
+      // inflated) declared BANDWIDTH: lets VBR streams use a higher rung safely.
+      abrMaxWithRealBitrate: true,
       capLevelToPlayerSize: true, // never fetch 1080p for a 360px-wide phone player
       capLevelOnFPSDrop: true, // drop rendition if the device cannot decode it in time
       abrEwmaDefaultEstimate: net.bandwidthBps || 500_000,
@@ -117,14 +130,19 @@ export class HlsEngine implements Engine {
       if (!st?.loading) return;
       const body = st.loading.end - st.loading.first;
       this.d.monitor.addTransfer(st.total || st.loaded, Math.max(1, body), st.loading.first - st.loading.start);
+      this.d.onBytes?.(st.total || st.loaded || 0);
       this.networkRetries = 0;
     });
-    hls.on(Hls.Events.MANIFEST_PARSED, () => {
+    hls.on(Hls.Events.MANIFEST_PARSED, async () => {
+      await this.pruneLevels(hls);
+      const p = this.d.profile();
       const ladder = hls.levels.map((l: any) => ({ bandwidth: l.bitrate, height: l.height }));
-      const idx = startLevelIndex(ladder, this.d.monitor.snapshot(), this.d.maxHeight);
+      const idx = startLevelIndex(ladder, this.d.monitor.snapshot(), p.maxHeight, p.maxBitrate);
       if (idx >= 0) hls.startLevel = idx;
-      this.capHeight(this.d.maxHeight);
-      this.d.log(`HLS: ${hls.levels.length} renditions, starting at ${ladder[idx] ? levelLabel(ladder[idx].height, ladder[idx].bandwidth) : 'auto'}`);
+      this.governor = new Governor();
+      this.tick({ estimateBps: this.d.monitor.snapshot().bandwidthBps, bufferSec: 0 });
+      this.d.log(`HLS: ${hls.levels.length} renditions, starting at ${ladder[idx] ? levelLabel(ladder[idx].height, ladder[idx].bandwidth) : 'auto'} (profile ${p.name})`);
+      hls.startLoad(startAt > 0 ? startAt : -1);
       this.d.onLevels();
     });
     hls.on(Hls.Events.LEVEL_SWITCHED, (_: unknown, data: any) => {
@@ -153,7 +171,12 @@ export class HlsEngine implements Engine {
         } else if (this.mediaRecoveries === 2) {
           hls.swapAudioCodec();
           hls.recoverMediaError();
-        } else this.d.onFatal(`media: ${data.details}`);
+        } else {
+          // Remember that this codec failed on this device so it is avoided next time.
+          const lv = hls.levels[hls.currentLevel];
+          if (lv?.videoCodec) markCodecBad(codecFamily(lv.videoCodec), data.details);
+          this.d.onFatal(`media: ${data.details}`);
+        }
       } else {
         this.d.onFatal(`${data.type}: ${data.details}`);
       }
@@ -181,6 +204,38 @@ export class HlsEngine implements Engine {
     });
   }
 
+  /** Drop renditions the device cannot decode smoothly (or only in software on low-end hardware). */
+  private async pruneLevels(hls: any) {
+    const levels: any[] = hls.levels || [];
+    if (levels.length < 2) return;
+    const lowEnd = deviceProfile().lowEnd;
+    const infos = await Promise.all(levels.map((l) => decodeInfo(l.videoCodec || l.codecSet, l.width || 1280, l.height || 720, l.bitrate, l.frameRate || 30)));
+    const hasH264 = levels.some((l, i) => codecFamily(l.videoCodec) === 'h264' && infos[i].supported && infos[i].smooth);
+    const drop: number[] = [];
+    levels.forEach((l, i) => {
+      if (!renditionUsable(infos[i], codecFamily(l.videoCodec), lowEnd, hasH264)) drop.push(i);
+    });
+    if (drop.length && drop.length < levels.length && typeof hls.removeLevel === 'function') {
+      for (const i of drop.reverse()) {
+        this.d.log(`Skipping ${levelLabel(levels[i].height, levels[i].bitrate)} ${levels[i].videoCodec || ''}: not smoothly decodable here`);
+        hls.removeLevel(i);
+      }
+    }
+  }
+
+  /** Sustainable-bitrate governor: caps what hls.js's ABR may pick, with hysteresis. */
+  tick(a: { estimateBps: number; bufferSec: number }) {
+    const hls = this.hls;
+    if (!hls?.levels?.length || this.manual) return;
+    const ladder = hls.levels.map((l: any) => ({ bitrate: l.realBitrate || l.bitrate, height: l.height }));
+    const before = this.governor.current;
+    const cap = this.governor.update({ ladder, estimateBps: a.estimateBps, bufferSec: a.bufferSec, profile: this.d.profile() });
+    if (cap >= 0 && hls.autoLevelCapping !== cap) {
+      hls.autoLevelCapping = cap;
+      if (before >= 0 && cap !== before) this.d.log(`Bitrate cap → ${levelLabel(ladder[cap].height, ladder[cap].bitrate)} (estimate ${(a.estimateBps / 1e6).toFixed(2)} Mb/s, buffer ${a.bufferSec.toFixed(0)}s)`);
+    }
+  }
+
   destroy() {
     this.hls?.destroy();
     this.hls = null;
@@ -190,6 +245,8 @@ export class HlsEngine implements Engine {
   }
   setLevel(i: number) {
     if (!this.hls) return;
+    this.manual = i >= 0;
+    if (i >= 0) this.hls.autoLevelCapping = -1;
     // currentLevel flushes the buffer for an immediate switch; nextLevel would wait.
     this.hls.currentLevel = i;
   }
@@ -212,17 +269,11 @@ export class HlsEngine implements Engine {
     this.networkRetries = 0;
     this.hls?.startLoad(this.d.video.currentTime);
   }
-  capHeight(h?: number) {
+  /** Profile changed: restart the governor so the new caps apply immediately. */
+  capHeight() {
     if (!this.hls) return;
-    if (!h) {
-      this.hls.autoLevelCapping = -1;
-      return;
-    }
-    let cap = -1;
-    this.hls.levels.forEach((l: any, i: number) => {
-      if (!l.height || l.height <= h) cap = i;
-    });
-    this.hls.autoLevelCapping = cap >= 0 ? cap : 0;
+    this.governor = new Governor();
+    this.tick({ estimateBps: this.d.monitor.snapshot().bandwidthBps, bufferSec: 30 });
   }
 }
 
@@ -235,13 +286,19 @@ export class DashEngine implements Engine {
 
   async load(c: StreamCandidate, startAt: number) {
     const dashjs: any = await import('dashjs');
-    const plan = bufferPlan(this.d.monitor.snapshot(), deviceProfile(), this.d.dataSaver);
+    const plan = bufferPlan(this.d.monitor.snapshot(), deviceProfile(), this.d.profile());
     const p = (dashjs.MediaPlayer || dashjs.default.MediaPlayer)().create();
     this.player = p;
     p.updateSettings({
       streaming: {
         buffer: { bufferTimeAtTopQuality: plan.forwardSec, bufferTimeAtTopQualityLongForm: plan.maxForwardSec, stableBufferTime: Math.min(20, plan.forwardSec), bufferToKeep: plan.backSec },
-        abr: { limitBitrateByPortal: true, usePixelRatioInLimitBitrateByPortal: false, autoSwitchBitrate: { video: true, audio: true } },
+        abr: {
+          limitBitrateByPortal: true,
+          usePixelRatioInLimitBitrateByPortal: false,
+          autoSwitchBitrate: { video: true, audio: true },
+          maxBitrate: { video: this.d.profile().maxBitrate ? Math.round((this.d.profile().maxBitrate! * 1.15) / 1000) : -1 },
+          bandwidthSafetyFactor: this.d.profile().safety,
+        },
         retryAttempts: { MediaSegment: 5, InitializationSegment: 4, MPD: 3 },
       },
     });
@@ -263,6 +320,7 @@ export class DashEngine implements Engine {
       if (r?.bytesLoaded && r.requestStartDate && r.requestEndDate) {
         const first = r.firstByteDate ? r.firstByteDate.getTime() : r.requestStartDate.getTime();
         this.d.monitor.addTransfer(r.bytesLoaded, Math.max(1, r.requestEndDate.getTime() - first), first - r.requestStartDate.getTime());
+        this.d.onBytes?.(r.bytesLoaded);
       }
     });
     p.on(dashjs.MediaPlayer.events.QUALITY_CHANGE_RENDERED, () => this.d.onLevels());

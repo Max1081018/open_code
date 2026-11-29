@@ -122,6 +122,14 @@ export interface StreamCandidate {
   /** Lower/higher quality renditions of the same progressive file. */
   variants?: StreamCandidate[];
   skipSegments?: SkipSegment[];
+  /**
+   * For server-transcoded single-rendition streams (Jellyfin): build the same
+   * stream re-encoded for a different target bitrate, so the player can step the
+   * transcode up or down to what the link sustains.
+   */
+  retarget?: (bitrateBps: number) => StreamCandidate;
+  /** Target bitrate this transcode was requested at. */
+  targetBitrate?: number;
   /** Free-form diagnostics shown in the source panel. */
   notes?: string[];
 }

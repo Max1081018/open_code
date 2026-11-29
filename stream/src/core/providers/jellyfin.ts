@@ -19,6 +19,7 @@ import { fetchWithTimeout, HttpError } from '../net/http';
 import { settings } from '../store/state';
 import { bestSimilarity } from '../text';
 import { hasTmdb } from '../metadata/tmdb';
+import { preferredTranscodeCodecs } from '../playback/capabilities';
 import type { ProviderAdapter, ResolveContext } from './types';
 
 const CLIENT = 'OpenStream';
@@ -64,6 +65,25 @@ async function jf<T>(c: JellyfinConfig, path: string, init: RequestInit & { sign
   const ct = res.headers.get('content-type') || '';
   if (!ct.includes('json')) throw new ProviderError('unavailable', 'Jellyfin returned a non-JSON response (proxy or wrong URL?)');
   return res.json() as Promise<T>;
+}
+
+/** Transcode targets (total bits/s). Coarse steps avoid pointless re-encodes. */
+export const TARGETS = [200_000, 320_000, 500_000, 800_000, 1_200_000, 2_000_000, 3_200_000, 5_000_000, 8_000_000, 15_000_000];
+
+export function snapTarget(bps: number): number {
+  let t = TARGETS[0];
+  for (const x of TARGETS) if (x <= bps) t = x;
+  return t;
+}
+
+/** A sensible H.264 resolution for a total bitrate. */
+export function heightForBitrate(bps: number): number {
+  if (bps < 300_000) return 240;
+  if (bps < 600_000) return 360;
+  if (bps < 1_300_000) return 480;
+  if (bps < 2_800_000) return 720;
+  if (bps < 7_000_000) return 1080;
+  return 2160;
 }
 
 export async function jellyfinLogin(baseUrl: string, username: string, password: string): Promise<{ token: string; userId: string; serverName: string }> {
@@ -254,35 +274,59 @@ export const jellyfinProvider: ProviderAdapter = {
         headers,
       }));
       const duration = (ms.RunTimeTicks || item.RunTimeTicks || 0) / TICKS || undefined;
-      // Ask the server for an HLS ladder no richer than the network can carry.
-      const cap = Math.max(400_000, Math.min(ctx.bandwidthBps ? ctx.bandwidthBps * 0.8 : 3_000_000, 20_000_000));
-      const params = new URLSearchParams({
-        MediaSourceId: ms.Id,
-        DeviceId: deviceId(),
-        PlaySessionId: info.PlaySessionId || deviceId(),
-        VideoCodec: 'h264',
-        AudioCodec: 'aac,mp3',
-        MaxStreamingBitrate: String(Math.round(cap)),
-        SegmentContainer: 'ts',
-        TranscodingMaxAudioChannels: '2',
-        BreakOnNonKeyFrames: 'true',
-      });
-      if (ctx.maxHeight) params.set('MaxHeight', String(ctx.maxHeight));
-      out.push({
-        id: `jf:${item.Id}:${ms.Id}:hls`,
-        providerId: 'jellyfin',
-        providerName: 'Jellyfin',
-        url: `${c.baseUrl}/Videos/${item.Id}/master.m3u8?${params}`,
-        protocol: 'hls',
-        label: 'Adaptive HLS (server transcode)',
-        height: video?.Height,
-        bitrate: ms.Bitrate,
-        durationSec: duration,
-        headers,
-        subtitles: subs,
-        skipSegments: skip,
-        notes: [`Server cap ${(cap / 1e6).toFixed(1)} Mb/s`],
-      });
+      // Ask the server for a stream no richer than the network can sustain and the
+      // profile allows, in the most efficient codec this device decodes in hardware.
+      // Verified on Jellyfin 12.4: MaxStreamingBitrate alone is NOT honoured for the
+      // video encode (segments came out at ~1.9 Mb/s with a 0.3 Mb/s cap); an explicit
+      // VideoBitrate + MaxWidth is (0.35 Mb/s total measured).
+      const prof = ctx.profile;
+      const usable = ctx.bandwidthBps ? ctx.bandwidthBps * (prof?.safety ?? 0.75) : 1_200_000;
+      const startTarget = snapTarget(Math.min(usable, prof?.maxBitrate ?? 20_000_000));
+      const codecs = await preferredTranscodeCodecs();
+      const audioBps = prof?.audioBitrate ?? 128_000;
+      const itemId = item.Id;
+      const build = (target: number): StreamCandidate => {
+        const t = snapTarget(Math.min(target, prof?.maxBitrate ?? 20_000_000));
+        // HEVC needs ~40% fewer bits for the same picture, so the same budget buys more pixels.
+        const efficiency = codecs.video[0] === 'hevc' ? 0.6 : 1;
+        const video = Math.max(120_000, t - audioBps);
+        const h = Math.min(heightForBitrate(t / efficiency), prof?.maxHeight ?? 2160);
+        const params = new URLSearchParams({
+          MediaSourceId: ms.Id,
+          DeviceId: deviceId(),
+          // A new PlaySessionId per target makes the server start a fresh transcode.
+          PlaySessionId: `${info.PlaySessionId || deviceId()}-${t}`,
+          VideoCodec: codecs.video.join(','),
+          AudioCodec: 'aac,mp3',
+          MaxStreamingBitrate: String(t),
+          VideoBitrate: String(video),
+          AudioBitRate: String(audioBps),
+          MaxWidth: String(Math.round((h * 16) / 9)),
+          MaxHeight: String(h),
+          SegmentContainer: codecs.container,
+          SegmentLength: String(prof?.segmentSec ?? 6),
+          TranscodingMaxAudioChannels: '2',
+          BreakOnNonKeyFrames: 'true',
+        });
+        return {
+          id: `jf:${itemId}:${ms.Id}:hls`,
+          providerId: 'jellyfin',
+          providerName: 'Jellyfin',
+          url: `${c.baseUrl}/Videos/${itemId}/master.m3u8?${params}`,
+          protocol: 'hls',
+          label: `Adaptive transcode · ${h}p`,
+          height: h,
+          bitrate: t,
+          targetBitrate: t,
+          durationSec: duration,
+          headers,
+          subtitles: subs,
+          skipSegments: skip,
+          retarget: build,
+          notes: [`Server transcode ${(t / 1e6).toFixed(2)} Mb/s, ${codecs.video[0].toUpperCase()} ≤${h}p, audio ${Math.round(audioBps / 1000)} kb/s`],
+        };
+      };
+      out.push(build(startTarget));
       const container = (ms.Container || '').toLowerCase();
       const directOk = ms.SupportsDirectStream && /mp4|webm|mov/.test(container) && (!video?.Codec || /h264|avc|vp9|av1/.test(video.Codec));
       if (directOk) {

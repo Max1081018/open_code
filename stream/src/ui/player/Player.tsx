@@ -146,8 +146,7 @@ export function Player(props: PlayerProps) {
         onAutoplayMuted: () => setMutedAutoplay(true),
       },
       {
-        dataSaver: conf.dataSaver,
-        maxHeight: conf.maxHeight === 'auto' ? (conf.dataSaver ? 480 : undefined) : conf.maxHeight,
+        profile: conf.qualityProfile,
         hasAlternative: () => settings.get().autoSwitchSources && !!session.best(new Set([...triedIds.current])),
       },
     );
