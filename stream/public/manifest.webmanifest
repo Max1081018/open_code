@@ -1,10 +1,26 @@
 {
+  "id": "./",
   "name": "OpenStream",
   "short_name": "OpenStream",
-  "start_url": "./",
+  "description": "Fast, low-data streaming of free films, music, radio, your Jellyfin library and any link.",
+  "start_url": "./?source=pwa",
+  "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
   "background_color": "#0b0b0f",
   "theme_color": "#0b0b0f",
-  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+  "categories": ["entertainment", "music", "video"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Search", "url": "./#/search", "icons": [{ "src": "icons/icon-96.png", "sizes": "96x96" }] },
+    { "name": "Music", "url": "./#/music", "icons": [{ "src": "icons/icon-96.png", "sizes": "96x96" }] },
+    { "name": "Continue watching", "url": "./#/library/continue", "icons": [{ "src": "icons/icon-96.png", "sizes": "96x96" }] }
+  ]
 }

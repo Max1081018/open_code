@@ -5,14 +5,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0b0b0f" />
     <meta name="color-scheme" content="dark" />
-    <meta name="description" content="Fast, adaptive streaming of public-domain films, your Jellyfin library and any link — tuned for slow connections." />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="description" content="Fast, low-data streaming of free films, music, radio, your Jellyfin library and any link." />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
     <link rel="preconnect" href="https://archive.org" crossorigin />
     <title>OpenStream</title>
+    <style>
+      /* Paint the app background immediately: no white flash while JS loads. */
+      html, body { background: #0b0b0f; margin: 0; }
+      #boot { position: fixed; inset: 0; display: grid; place-items: center; }
+      #boot svg { width: 72px; height: 72px; opacity: 0.9; }
+    </style>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app"><div id="boot"><svg viewBox="0 0 512 512" aria-hidden="true"><circle cx="256" cy="256" r="162" fill="none" stroke="#e8b04b" stroke-width="30"/><path d="M220 182v148l122-74z" fill="#e8b04b"/></svg></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

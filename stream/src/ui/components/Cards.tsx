@@ -2,11 +2,17 @@ import type { ComponentChildren } from 'preact';
 import type { Title } from '../../core/types';
 import { titleHref } from '../router';
 
+/** TMDB serves fixed widths; let the browser pick by screen density and layout width. */
+function tmdbSrcset(url: string): string | undefined {
+  const m = url.match(/^(https:\/\/image\.tmdb\.org\/t\/p\/)w\d+(\/.+)$/);
+  return m ? `${m[1]}w154${m[2]} 154w, ${m[1]}w185${m[2]} 185w, ${m[1]}w342${m[2]} 342w` : undefined;
+}
+
 export function Poster({ t, sub }: { t: Title; sub?: string }) {
   return (
     <a class="card" href={titleHref(t.key)} aria-label={`${t.title}${t.year ? ` (${t.year})` : ''}`}>
       <div class="poster">
-        {t.poster ? <img src={t.poster} alt="" loading="lazy" decoding="async" width={185} height={278} /> : <div class="poster-fallback">{t.title}</div>}
+        {t.poster ? <img src={t.poster} srcset={tmdbSrcset(t.poster)} sizes="(max-width: 600px) 30vw, 172px" alt="" loading="lazy" decoding="async" width={185} height={278} /> : <div class="poster-fallback">{t.title}</div>}
         {t.kind === 'tv' && <span class="tag">TV</span>}
       </div>
       <div class="card-title">{t.title}</div>
