@@ -1271,24 +1271,24 @@
       "mode": "engine",
       "stalls": 0,
       "stallMs": 0,
-      "played": 14.622761,
-      "wall": 15.130700000000186,
+      "played": 14.629214,
+      "wall": 15.129699999999954,
       "heights": [
         480
       ],
       "levelSwitches": 0,
       "failovers": [],
       "log": [
-        "12:23:38 PM Loading good: good via hls.js",
-        "12:23:38 PM HLS: 3 renditions, starting at 480p (profile high)",
-        "12:23:38 PM First frame after 386 ms",
-        "12:23:38 PM Quality → 480p"
+        "1:50:48 PM Loading good: good via hls.js",
+        "1:50:48 PM HLS: 3 renditions, starting at 480p (profile high)",
+        "1:50:49 PM First frame after 372 ms",
+        "1:50:49 PM Quality → 480p"
       ],
       "ranking": [
         {
           "id": "good",
           "status": "ok",
-          "score": 0.7871684292434378
+          "score": 0.7873607142857143
         },
         {
           "id": "slow-server",
@@ -1302,40 +1302,40 @@
         }
       ],
       "chosen": "good",
-      "ttffMs": 476.29999999981374,
-      "bandwidthEstimate": 19616495.038671207,
+      "ttffMs": 460.69999999995343,
+      "bandwidthEstimate": 19531177.236615848,
       "dropped": 0,
       "total": 0,
       "bytes": 10188554,
-      "bitsPerPlayedSec": 5574079,
+      "bitsPerPlayedSec": 5571621,
       "bufAvg": 54.7,
       "bufMin": 11.5,
-      "cpuPct": 3.8,
-      "heapMB": 7.1,
+      "cpuPct": 3.5,
+      "heapMB": 7.2,
       "heapStartMB": 3.9
     },
     "before": {
       "mode": "engine",
       "stalls": 0,
       "stallMs": 0,
-      "played": 14.3219,
-      "wall": 15.132200000000186,
+      "played": 14.309693,
+      "wall": 15.13040000000014,
       "heights": [
         720
       ],
       "levelSwitches": 0,
       "failovers": [],
       "log": [
-        "12:23:53 PM Loading good: good via hls.js",
-        "12:23:53 PM HLS: 3 renditions, starting at 720p",
-        "12:23:54 PM First frame after 681 ms",
-        "12:23:54 PM Quality → 720p"
+        "1:51:04 PM Loading good: good via hls.js",
+        "1:51:04 PM HLS: 3 renditions, starting at 720p",
+        "1:51:05 PM First frame after 692 ms",
+        "1:51:05 PM Quality → 720p"
       ],
       "ranking": [
         {
           "id": "good",
           "status": "ok",
-          "score": 0.7873407142856956
+          "score": 0.7873107142857143
         },
         {
           "id": "slow-server",
@@ -1349,15 +1349,15 @@
         }
       ],
       "chosen": "good",
-      "ttffMs": 770.5,
-      "bandwidthEstimate": 19638343.918569703,
+      "ttffMs": 780.8000000000466,
+      "bandwidthEstimate": 19624480.38383669,
       "dropped": 0,
       "total": 0,
       "bytes": 23164126,
-      "bitsPerPlayedSec": 12939136,
+      "bitsPerPlayedSec": 12950174,
       "bufAvg": 42.7,
       "bufMin": 3.8,
-      "cpuPct": 6.7,
+      "cpuPct": 6.8,
       "heapMB": 5.7,
       "heapStartMB": 3.8
     }
@@ -1371,83 +1371,83 @@
       "mode": "engine",
       "stalls": 0,
       "stallMs": 0,
-      "played": 35.749592,
-      "wall": 42.013100000000556,
+      "played": 35.745869,
+      "wall": 42.01280000000005,
       "heights": [
         240
       ],
       "levelSwitches": 0,
       "failovers": [],
       "log": [
-        "12:24:10 PM Loading mirror-2: mirror-2 via hls.js",
-        "12:24:10 PM HLS: 3 renditions, starting at 240p (profile very-slow)",
-        "12:24:15 PM First frame after 4544 ms",
-        "12:24:15 PM Quality → 240p"
+        "1:51:21 PM Loading mirror-2: mirror-2 via hls.js",
+        "1:51:22 PM HLS: 3 renditions, starting at 240p (profile very-slow)",
+        "1:51:26 PM First frame after 4548 ms",
+        "1:51:26 PM Quality → 240p"
       ],
       "ranking": [
         {
           "id": "mirror-2",
           "status": "ok",
-          "score": 0.3818744768983605
+          "score": 0.3819088488860253
         },
         {
           "id": "mirror-1",
           "status": "ok",
-          "score": 0.3812567528989905
+          "score": 0.38135554804103466
         }
       ],
       "chosen": "mirror-2",
-      "ttffMs": 6223.600000000559,
-      "bandwidthEstimate": 403578.7076679422,
+      "ttffMs": 6227.100000000093,
+      "bandwidthEstimate": 403608.6724209012,
       "dropped": 0,
       "total": 0,
       "bytes": 2284668,
-      "bitsPerPlayedSec": 511260,
+      "bitsPerPlayedSec": 511313,
       "bufAvg": 2.9,
       "bufMin": 0.3,
-      "cpuPct": 1.2,
-      "heapMB": 5.1,
+      "cpuPct": 1.1,
+      "heapMB": 5.2,
       "heapStartMB": 3.9
     },
     "before": {
       "mode": "engine",
       "stalls": 0,
       "stallMs": 0,
-      "played": 35.754354,
-      "wall": 42.01480000000075,
+      "played": 35.754254,
+      "wall": 42.016199999999955,
       "heights": [
         240
       ],
       "levelSwitches": 0,
       "failovers": [],
       "log": [
-        "12:24:52 PM Loading mirror-2: mirror-2 via hls.js",
-        "12:24:53 PM HLS: 3 renditions, starting at 240p",
-        "12:24:57 PM First frame after 4542 ms",
-        "12:24:57 PM Quality → 240p"
+        "1:52:04 PM Loading mirror-2: mirror-2 via hls.js",
+        "1:52:04 PM HLS: 3 renditions, starting at 240p",
+        "1:52:08 PM First frame after 4544 ms",
+        "1:52:08 PM Quality → 240p"
       ],
       "ranking": [
         {
           "id": "mirror-2",
           "status": "ok",
-          "score": 0.381950104910628
+          "score": 0.3820581967752573
         },
         {
           "id": "mirror-1",
           "status": "ok",
-          "score": 0.3813073956753683
+          "score": 0.381402110977646
         }
       ],
       "chosen": "mirror-2",
-      "ttffMs": 6221.100000000559,
-      "bandwidthEstimate": 403552.06598155806,
+      "ttffMs": 6222.09999999986,
+      "bandwidthEstimate": 403645.4153190392,
       "dropped": 0,
       "total": 0,
       "bytes": 2284668,
-      "bitsPerPlayedSec": 511192,
+      "bitsPerPlayedSec": 511194,
       "bufAvg": 2.9,
       "bufMin": 0.3,
-      "cpuPct": 1.2,
+      "cpuPct": 1.1,
       "heapMB": 5,
       "heapStartMB": 3.8
     },
@@ -1455,24 +1455,24 @@
       "mode": "baseline",
       "stalls": 0,
       "stallMs": 0,
-      "played": 35.417963,
-      "wall": 40.00609999999963,
+      "played": 35.423482,
+      "wall": 40.00640000000014,
       "heights": [
         240
       ],
       "levelSwitches": 0,
       "failovers": [],
       "log": [],
-      "ttffMs": 4548.299999999814,
+      "ttffMs": 4543.100000000093,
       "dropped": 0,
       "total": 0,
       "bytes": 1931668,
-      "bitsPerPlayedSec": 436314,
+      "bitsPerPlayedSec": 436246,
       "bufAvg": 2.9,
       "bufMin": 0.6,
       "cpuPct": 1.1,
       "heapMB": 4.9,
-      "heapStartMB": 3.9
+      "heapStartMB": 4
     }
   },
   {
@@ -1484,8 +1484,8 @@
       "mode": "engine",
       "stalls": 0,
       "stallMs": 0,
-      "played": 56.544406,
-      "wall": 60.620099999999624,
+      "played": 56.636618,
+      "wall": 60.610200000000184,
       "heights": [
         240
       ],
@@ -1495,59 +1495,60 @@
           "reason": "source keeps failing (fragLoadError HTTP 503)",
           "from": "source-a",
           "to": "source-b",
-          "posBefore": 36.909329,
-          "recoverMs": 2325.5,
-          "posAfter": 36.910405
+          "posBefore": 36.237805,
+          "recoverMs": 2148.399999999907,
+          "posAfter": 36.238511
         }
       ],
       "log": [
-        "12:38:31 PM Loading source-a: source-a via hls.js",
-        "12:38:31 PM HLS: 3 renditions, starting at 240p (profile balanced)",
-        "12:38:33 PM Quality → 240p",
-        "12:38:33 PM First frame after 1350 ms",
-        "12:38:44 PM Segment error: fragLoadError HTTP 503",
-        "12:38:45 PM Segment error: fragLoadError HTTP 503",
-        "12:38:46 PM Segment error: fragLoadError HTTP 503",
-        "12:38:48 PM Segment error: fragLoadError HTTP 503",
-        "12:38:52 PM Segment error: fragLoadError HTTP 503",
-        "12:39:01 PM Segment error: fragLoadError HTTP 503",
-        "12:39:09 PM Network error (fragLoadError); retrying 1/3",
-        "12:39:09 PM Source failed: source keeps failing (fragLoadError HTTP 503)",
-        "12:39:09 PM Progressive ladder: starting at 240p for ~1.51 Mb/s",
-        "12:39:09 PM Loading source-b: 240p via native",
-        "12:39:12 PM First frame after 2320 ms"
+        "1:53:25 PM Loading source-a: source-a via hls.js",
+        "1:53:25 PM HLS: 3 renditions, starting at 240p (profile balanced)",
+        "1:53:27 PM Quality → 240p",
+        "1:53:27 PM First frame after 1323 ms",
+        "1:53:38 PM Segment error: fragLoadError HTTP 503",
+        "1:53:39 PM Segment error: fragLoadError HTTP 503",
+        "1:53:40 PM Segment error: fragLoadError HTTP 503",
+        "1:53:42 PM Segment error: fragLoadError HTTP 503",
+        "1:53:46 PM Bitrate cap → 480p (estimate 1.51 Mb/s, buffer 28s)",
+        "1:53:46 PM Segment error: fragLoadError HTTP 503",
+        "1:53:55 PM Segment error: fragLoadError HTTP 503",
+        "1:54:03 PM Segment error: fragLoadError HTTP 503",
+        "1:54:03 PM Source failed: source keeps failing (fragLoadError HTTP 503)",
+        "1:54:03 PM Progressive ladder: starting at 240p for ~1.51 Mb/s",
+        "1:54:03 PM Loading source-b: 240p via native",
+        "1:54:05 PM First frame after 2144 ms"
       ],
       "ranking": [
         {
           "id": "source-a",
           "status": "ok",
-          "score": 0.8080228187403807
+          "score": 0.806695763409016
         },
         {
           "id": "source-b",
           "status": "ok",
-          "score": 0.7633108619791613
+          "score": 0.7633341588541717
         }
       ],
       "chosen": "source-a",
-      "ttffMs": 1834.7999999998137,
-      "bandwidthEstimate": 1498615.734389192,
+      "ttffMs": 1808.4000000001397,
+      "bandwidthEstimate": 1498647.199983035,
       "dropped": 0,
       "total": 0,
       "bytes": 9755024,
-      "bitsPerPlayedSec": 1380158,
-      "bufAvg": 26.7,
+      "bitsPerPlayedSec": 1377911,
+      "bufAvg": 27,
       "bufMin": 0,
       "cpuPct": 1.4,
-      "heapMB": 5.3,
+      "heapMB": 5.4,
       "heapStartMB": 3.9
     },
     "before": {
       "mode": "engine",
       "stalls": 0,
       "stallMs": 0,
-      "played": 57.275328,
-      "wall": 60.60970000000019,
+      "played": 57.283824,
+      "wall": 60.61040000000014,
       "heights": [
         240,
         480,
@@ -1559,47 +1560,47 @@
           "reason": "source keeps failing (fragLoadError HTTP 503)",
           "from": "source-a",
           "to": "source-b",
-          "posBefore": 13.045407,
-          "recoverMs": 1622.5,
-          "posAfter": 13.046267
+          "posBefore": 13.052084,
+          "recoverMs": 1622.4000000001397,
+          "posAfter": 13.052998
         }
       ],
       "log": [
-        "12:39:33 PM Loading source-a: source-a via hls.js",
-        "12:39:33 PM HLS: 3 renditions, starting at 240p",
-        "12:39:34 PM Quality → 240p",
-        "12:39:34 PM First frame after 1331 ms",
-        "12:39:45 PM Segment error: fragLoadError HTTP 503",
-        "12:39:46 PM Segment error: fragLoadError HTTP 503",
-        "12:39:46 PM Quality → 480p",
-        "12:39:47 PM Segment error: fragLoadError HTTP 503",
-        "12:39:47 PM Source failed: source keeps failing (fragLoadError HTTP 503)",
-        "12:39:47 PM Progressive ladder: starting at 240p for ~1.50 Mb/s",
-        "12:39:47 PM Loading source-b: 240p via native",
-        "12:39:49 PM First frame after 1618 ms"
+        "1:54:26 PM Loading source-a: source-a via hls.js",
+        "1:54:26 PM HLS: 3 renditions, starting at 240p",
+        "1:54:28 PM Quality → 240p",
+        "1:54:28 PM First frame after 1325 ms",
+        "1:54:39 PM Segment error: fragLoadError HTTP 503",
+        "1:54:39 PM Segment error: fragLoadError HTTP 503",
+        "1:54:39 PM Quality → 480p",
+        "1:54:40 PM Segment error: fragLoadError HTTP 503",
+        "1:54:40 PM Source failed: source keeps failing (fragLoadError HTTP 503)",
+        "1:54:40 PM Progressive ladder: starting at 240p for ~1.50 Mb/s",
+        "1:54:40 PM Loading source-b: 240p via native",
+        "1:54:42 PM First frame after 1618 ms"
       ],
       "ranking": [
         {
           "id": "source-a",
           "status": "ok",
-          "score": 0.8080928187403993
+          "score": 0.8068492775041074
         },
         {
           "id": "source-b",
           "status": "ok",
-          "score": 0.7633821588541356
+          "score": 0.763418338541674
         }
       ],
       "chosen": "source-a",
-      "ttffMs": 1815.6000000005588,
-      "bandwidthEstimate": 1498757.99134044,
+      "ttffMs": 1809.4000000001397,
+      "bandwidthEstimate": 1498760.9800459836,
       "dropped": 0,
       "total": 0,
       "bytes": 10580253,
-      "bitsPerPlayedSec": 1477810,
+      "bitsPerPlayedSec": 1477590,
       "bufAvg": 46.6,
       "bufMin": 0.9,
-      "cpuPct": 1.3,
+      "cpuPct": 1.2,
       "heapMB": 4.8,
       "heapStartMB": 3.8
     }
@@ -1657,51 +1658,51 @@
       "mode": "engine",
       "stalls": 0,
       "stallMs": 0,
-      "played": 37.694175,
-      "wall": 40.43120000000019,
+      "played": 37.716889,
+      "wall": 40.416600000000095,
       "heights": [
         240
       ],
       "levelSwitches": 0,
       "failovers": [],
       "log": [
-        "12:27:41 PM Loading dash: dash via dash.js",
-        "12:27:44 PM First frame after 2680 ms"
+        "1:55:27 PM Loading dash: dash via dash.js",
+        "1:55:29 PM First frame after 2659 ms"
       ],
       "ranking": [
         {
           "id": "dash",
           "status": "ok",
-          "score": 0.22842490842490842
+          "score": 0.21523809523809523
         }
       ],
       "chosen": "dash",
-      "ttffMs": 2681.100000000559,
-      "bandwidthEstimate": 483737.6407613374,
+      "ttffMs": 2660.600000000093,
+      "bandwidthEstimate": 484782.50036600523,
       "dropped": 0,
       "total": 0,
       "bytes": 3208055,
-      "bitsPerPlayedSec": 680860,
+      "bitsPerPlayedSec": 680450,
       "bufAvg": 21.2,
       "bufMin": 2.7,
-      "cpuPct": 2.1,
-      "heapMB": 6.4,
+      "cpuPct": 2.2,
+      "heapMB": 6.5,
       "heapStartMB": 3.9
     },
     "before": {
       "mode": "engine",
       "stalls": 0,
       "stallMs": 0,
-      "played": 37.714254,
-      "wall": 40.41609999999963,
+      "played": 37.717116,
+      "wall": 40.434399999999904,
       "heights": [
         240
       ],
       "levelSwitches": 0,
       "failovers": [],
       "log": [
-        "12:28:22 PM Loading dash: dash via dash.js",
-        "12:28:24 PM First frame after 2661 ms"
+        "1:56:08 PM Loading dash: dash via dash.js",
+        "1:56:10 PM First frame after 2676 ms"
       ],
       "ranking": [
         {
@@ -1711,15 +1712,15 @@
         }
       ],
       "chosen": "dash",
-      "ttffMs": 2662.2999999998137,
-      "bandwidthEstimate": 520109.6915681409,
+      "ttffMs": 2678.2999999998137,
+      "bandwidthEstimate": 520190.9980026528,
       "dropped": 0,
       "total": 0,
       "bytes": 3208055,
-      "bitsPerPlayedSec": 680497,
+      "bitsPerPlayedSec": 680445,
       "bufAvg": 21.2,
       "bufMin": 2.7,
-      "cpuPct": 2.1,
+      "cpuPct": 2.2,
       "heapMB": 6.2,
       "heapStartMB": 3.8
     }
@@ -1878,35 +1879,35 @@
     "name": "app-startup",
     "app": {
       "fast": {
-        "firstContentfulPaintMs": 72,
-        "domContentLoadedMs": 89,
-        "appInteractiveMs": 130,
-        "transferredKB": 45,
+        "firstContentfulPaintMs": 76,
+        "domContentLoadedMs": 95,
+        "appInteractiveMs": 117,
+        "transferredKB": 64,
         "heapMB": 3
       },
       "200KBps + 4x CPU": {
-        "firstContentfulPaintMs": 436,
-        "domContentLoadedMs": 593,
-        "appInteractiveMs": 667,
-        "transferredKB": 39,
-        "heapMB": 3
+        "firstContentfulPaintMs": 444,
+        "domContentLoadedMs": 629,
+        "appInteractiveMs": 1110,
+        "transferredKB": 65,
+        "heapMB": 3.1
       },
       "100KBps + 4x CPU": {
-        "firstContentfulPaintMs": 480,
-        "domContentLoadedMs": 773,
-        "appInteractiveMs": 1063,
-        "transferredKB": 45,
-        "heapMB": 3.1
+        "firstContentfulPaintMs": 516,
+        "domContentLoadedMs": 903,
+        "appInteractiveMs": 1066,
+        "transferredKB": 47,
+        "heapMB": 3.3
       }
     }
   },
   {
     "name": "app-disconnect",
     "app": {
-      "ttffMs": 11999,
+      "ttffMs": 12678,
       "positionWhenOffline": 40.3,
       "offlineUi": "You're offline.Playback will resume from 0:40 when the connection returns.",
-      "recoverMs": 2015
+      "recoverMs": 2005
     }
   },
   {
@@ -1921,23 +1922,23 @@
   {
     "name": "app-offline-download",
     "app": {
-      "pausedAtBytes": 871968,
-      "state": "paused",
+      "pausedAtBytes": 820000,
+      "state": "downloading",
       "finalState": "done",
       "totalBytes": 4803868,
-      "resumeMs": 12016,
-      "serverBytesTotal": 5806908,
+      "resumeMs": 9614,
+      "serverBytesTotal": 4803868,
       "playedOfflineFrom": "blob:"
     }
   },
   {
     "name": "search",
     "app": {
-      "onlineSearchToResultsMs": 829,
-      "firstResultsRenderedMs": 726,
+      "onlineSearchToResultsMs": 827,
+      "firstResultsRenderedMs": 534,
       "offlineIndex": {
         "indexed": 12,
-        "ms": 1,
+        "ms": 0.6,
         "top": "Night of the Living Dead"
       }
     }

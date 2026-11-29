@@ -1,25 +1,27 @@
 {
-  "at": "2026-11-29T13:49:54.634Z",
-  "firstHit": "#/title/ia%3ANightOfTheLivingDeadwithSpanishSubtitles_595",
+  "at": "2026-11-29T14:04:13.703Z",
+  "firstHit": "#/title/jf%3Ajmx1wubrv%2F5e6e8380563c5211106652362c5c6843",
   "providers": [
     "DownloadedNot configured",
     "My linksNot configured",
-    "Internet Archive2 sources · 0.0s",
-    "Wikimedia CommonsWikimedia Commons is rate-limiting or unreachable (HTTP 429) · 0.8s",
-    "NASANot in the NASA library · 0.4s",
-    "Stable DemoNot in Stable Demo · 0.4s"
+    "Internet Archive2 sources · 1.7s",
+    "Wikimedia CommonsWikimedia Commons is rate-limiting or unreachable (HTTP 429) · 0.6s",
+    "NASANot in the NASA library · 0.2s",
+    "Stable Demo2 sources · 0.9s"
   ],
   "sources": [
-    "Internet Archive240p MP4 · dn80030523Verified · 1935 ms · — · ~240p",
-    "Internet Archive240p MP4 · archive23Verified · 2169 ms · 318 kb/s · ~240p"
+    "Stable DemoOriginal file 480p69Verified · 323 ms · 20.6 Mb/s · ~480p",
+    "Internet Archive360p MP4 · dn80120869Verified · 845 ms · — · ~360p · 2 subtitle tracks",
+    "Internet Archive360p MP4 · archive68Verified · 1171 ms · — · ~360p · 2 subtitle tracks",
+    "Stable DemoAdaptive transcode · 480p67Verified · 280 ms · 22.9 Mb/s · ~480p"
   ],
   "watchButton": "Watch now",
   "downloadOffered": true,
-  "firstFrameMs": 1563,
+  "firstFrameMs": 2560,
   "playing": {
-    "h": 240
+    "h": 480
   },
-  "playingSource": "Internet Archive\n240p MP4 · dn800305\n23\nVerified · 1935 ms · — · ~240p · Playing",
+  "playingSource": "Stable Demo\nOriginal file 480p\n69\nVerified · 323 ms · 20.6 Mb/s · ~480p · Playing",
   "serverSync": {
     "item": "Dracula",
     "reportedSec": 1787,

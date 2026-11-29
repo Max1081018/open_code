@@ -1,6 +1,6 @@
 # Network-condition benchmark report
 
-Generated 2026-11-29T13:15:20.209Z by `node tests/e2e/run.mjs`. Real Chromium (Playwright) playing ffmpeg-generated media; the network is shaped with Chrome DevTools Protocol throttling plus server-side fault injection. Fixture: 120 s, 24 fps test pattern; HLS ladder 240p (0.33 Mb/s) / 480p (1.05 Mb/s) / 720p (2.45 Mb/s); MP4 files at 240p and 480p.
+Generated 2026-11-29T14:05:00.864Z by `node tests/e2e/run.mjs`. Real Chromium (Playwright) playing ffmpeg-generated media; the network is shaped with Chrome DevTools Protocol throttling plus server-side fault injection. Fixture: 120 s, 24 fps test pattern; HLS ladder 240p (0.33 Mb/s) / 480p (1.05 Mb/s) / 720p (2.45 Mb/s); MP4 files at 240p and 480p.
 
 - **engine**: this version. **before**: the previous version (commit 6bf8d86) run through the same harness. **baseline**: stock `hls.js` defaults or a plain `<video src>`.
 - **Bytes** are counted by the media server, so they are ground truth. **Bits per played second** = bytes × 8 ÷ seconds of content actually played (it includes read-ahead buffer).
@@ -56,21 +56,21 @@ Generated 2026-11-29T13:15:20.209Z by `node tests/e2e/run.mjs`. Real Chromium (P
 
 | Scenario | Player | First frame | Stalls | Stalled | Played (s) | Bytes | Bits / played s | Renditions | Buffer avg / min | CPU | Heap MB |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| source-selection | engine | 476 ms | 0 | 0.0 s | 14.6 | 10.2 MB | 5574 kb/s | 480 | 54.7 / 11.5 s | 3.8% | 7.1 |
-| source-selection | before | 771 ms | 0 | 0.0 s | 14.3 | 23.2 MB | 12939 kb/s | 720 | 42.7 / 3.8 s | 6.7% | 5.7 |
-| multi-source-slow | engine | 6224 ms | 0 | 0.0 s | 35.7 | 2.3 MB | 511 kb/s | 240 | 2.9 / 0.3 s | 1.2% | 5.1 |
-| multi-source-slow | before | 6221 ms | 0 | 0.0 s | 35.8 | 2.3 MB | 511 kb/s | 240 | 2.9 / 0.3 s | 1.2% | 5.0 |
-| multi-source-slow | baseline | 4548 ms | 0 | 0.0 s | 35.4 | 1.9 MB | 436 kb/s | 240 | 2.9 / 0.6 s | 1.1% | 4.9 |
-| source-failure | engine | 1835 ms | 0 | 0.0 s | 56.5 | 9.8 MB | 1380 kb/s | 240 | 26.7 / 0.0 s | 1.4% | 5.3 |
-| source-failure | before | 1816 ms | 0 | 0.0 s | 57.3 | 10.6 MB | 1478 kb/s | 240→480 | 46.6 / 0.9 s | 1.3% | 4.8 |
+| source-selection | engine | 461 ms | 0 | 0.0 s | 14.6 | 10.2 MB | 5572 kb/s | 480 | 54.7 / 11.5 s | 3.5% | 7.2 |
+| source-selection | before | 781 ms | 0 | 0.0 s | 14.3 | 23.2 MB | 12950 kb/s | 720 | 42.7 / 3.8 s | 6.8% | 5.7 |
+| multi-source-slow | engine | 6227 ms | 0 | 0.0 s | 35.7 | 2.3 MB | 511 kb/s | 240 | 2.9 / 0.3 s | 1.1% | 5.2 |
+| multi-source-slow | before | 6222 ms | 0 | 0.0 s | 35.8 | 2.3 MB | 511 kb/s | 240 | 2.9 / 0.3 s | 1.1% | 5.0 |
+| multi-source-slow | baseline | 4543 ms | 0 | 0.0 s | 35.4 | 1.9 MB | 436 kb/s | 240 | 2.9 / 0.6 s | 1.1% | 4.9 |
+| source-failure | engine | 1808 ms | 0 | 0.0 s | 56.6 | 9.8 MB | 1378 kb/s | 240 | 27.0 / 0.0 s | 1.4% | 5.4 |
+| source-failure | before | 1809 ms | 0 | 0.0 s | 57.3 | 10.6 MB | 1478 kb/s | 240→480 | 46.6 / 0.9 s | 1.2% | 4.8 |
 
 ## Features
 
 | Scenario | Player | First frame | Stalls | Stalled | Played (s) | Bytes | Bits / played s | Renditions | Buffer avg / min | CPU | Heap MB |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | subtitles | engine | 386 ms | 0 | 0.0 s | 4.6 | 8.9 MB | 15381 kb/s | 480 | 40.6 / 11.4 s | 9.5% | 7.4 |
-| dash | engine | 2681 ms | 0 | 0.0 s | 37.7 | 3.2 MB | 681 kb/s | 240 | 21.2 / 2.7 s | 2.1% | 6.4 |
-| dash | before | 2662 ms | 0 | 0.0 s | 37.7 | 3.2 MB | 680 kb/s | 240 | 21.2 / 2.7 s | 2.1% | 6.2 |
+| dash | engine | 2661 ms | 0 | 0.0 s | 37.7 | 3.2 MB | 680 kb/s | 240 | 21.2 / 2.7 s | 2.2% | 6.5 |
+| dash | before | 2678 ms | 0 | 0.0 s | 37.7 | 3.2 MB | 680 kb/s | 240 | 21.2 / 2.7 s | 2.2% | 6.2 |
 
 ## Low-end device and long sessions
 
@@ -88,25 +88,25 @@ Generated 2026-11-29T13:15:20.209Z by `node tests/e2e/run.mjs`. Real Chromium (P
 ```json
 {
   "fast": {
-    "firstContentfulPaintMs": 72,
-    "domContentLoadedMs": 89,
-    "appInteractiveMs": 130,
-    "transferredKB": 45,
+    "firstContentfulPaintMs": 76,
+    "domContentLoadedMs": 95,
+    "appInteractiveMs": 117,
+    "transferredKB": 64,
     "heapMB": 3
   },
   "200KBps + 4x CPU": {
-    "firstContentfulPaintMs": 436,
-    "domContentLoadedMs": 593,
-    "appInteractiveMs": 667,
-    "transferredKB": 39,
-    "heapMB": 3
+    "firstContentfulPaintMs": 444,
+    "domContentLoadedMs": 629,
+    "appInteractiveMs": 1110,
+    "transferredKB": 65,
+    "heapMB": 3.1
   },
   "100KBps + 4x CPU": {
-    "firstContentfulPaintMs": 480,
-    "domContentLoadedMs": 773,
-    "appInteractiveMs": 1063,
-    "transferredKB": 45,
-    "heapMB": 3.1
+    "firstContentfulPaintMs": 516,
+    "domContentLoadedMs": 903,
+    "appInteractiveMs": 1066,
+    "transferredKB": 47,
+    "heapMB": 3.3
   }
 }
 ```
@@ -115,10 +115,10 @@ Generated 2026-11-29T13:15:20.209Z by `node tests/e2e/run.mjs`. Real Chromium (P
 
 ```json
 {
-  "ttffMs": 11999,
+  "ttffMs": 12678,
   "positionWhenOffline": 40.3,
   "offlineUi": "You're offline.Playback will resume from 0:40 when the connection returns.",
-  "recoverMs": 2015
+  "recoverMs": 2005
 }
 ```
 
@@ -137,12 +137,12 @@ Generated 2026-11-29T13:15:20.209Z by `node tests/e2e/run.mjs`. Real Chromium (P
 
 ```json
 {
-  "pausedAtBytes": 871968,
-  "state": "paused",
+  "pausedAtBytes": 820000,
+  "state": "downloading",
   "finalState": "done",
   "totalBytes": 4803868,
-  "resumeMs": 12016,
-  "serverBytesTotal": 5806908,
+  "resumeMs": 9614,
+  "serverBytesTotal": 4803868,
   "playedOfflineFrom": "blob:"
 }
 ```
@@ -151,11 +151,11 @@ Generated 2026-11-29T13:15:20.209Z by `node tests/e2e/run.mjs`. Real Chromium (P
 
 ```json
 {
-  "onlineSearchToResultsMs": 829,
-  "firstResultsRenderedMs": 726,
+  "onlineSearchToResultsMs": 827,
+  "firstResultsRenderedMs": 534,
   "offlineIndex": {
     "indexed": 12,
-    "ms": 1,
+    "ms": 0.6,
     "top": "Night of the Living Dead"
   }
 }
@@ -424,10 +424,10 @@ Source ranking after verification:
 <details><summary>Engine log</summary>
 
 ```
-12:23:38 PM Loading good: good via hls.js
-12:23:38 PM HLS: 3 renditions, starting at 480p (profile high)
-12:23:38 PM First frame after 386 ms
-12:23:38 PM Quality → 480p
+1:50:48 PM Loading good: good via hls.js
+1:50:48 PM HLS: 3 renditions, starting at 480p (profile high)
+1:50:49 PM First frame after 372 ms
+1:50:49 PM Quality → 480p
 ```
 </details>
 
@@ -443,10 +443,10 @@ Source ranking after verification:
 <details><summary>Engine log</summary>
 
 ```
-12:24:10 PM Loading mirror-2: mirror-2 via hls.js
-12:24:10 PM HLS: 3 renditions, starting at 240p (profile very-slow)
-12:24:15 PM First frame after 4544 ms
-12:24:15 PM Quality → 240p
+1:51:21 PM Loading mirror-2: mirror-2 via hls.js
+1:51:22 PM HLS: 3 renditions, starting at 240p (profile very-slow)
+1:51:26 PM First frame after 4548 ms
+1:51:26 PM Quality → 240p
 ```
 </details>
 
@@ -461,26 +461,27 @@ Source ranking after verification:
 
 Failovers:
 
-- source-a → source-b (source keeps failing (fragLoadError HTTP 503)); position 36.9 s → resumed at 36.9 s after 2326 ms
+- source-a → source-b (source keeps failing (fragLoadError HTTP 503)); position 36.2 s → resumed at 36.2 s after 2148 ms
 
 <details><summary>Engine log</summary>
 
 ```
-12:38:31 PM Loading source-a: source-a via hls.js
-12:38:31 PM HLS: 3 renditions, starting at 240p (profile balanced)
-12:38:33 PM Quality → 240p
-12:38:33 PM First frame after 1350 ms
-12:38:44 PM Segment error: fragLoadError HTTP 503
-12:38:45 PM Segment error: fragLoadError HTTP 503
-12:38:46 PM Segment error: fragLoadError HTTP 503
-12:38:48 PM Segment error: fragLoadError HTTP 503
-12:38:52 PM Segment error: fragLoadError HTTP 503
-12:39:01 PM Segment error: fragLoadError HTTP 503
-12:39:09 PM Network error (fragLoadError); retrying 1/3
-12:39:09 PM Source failed: source keeps failing (fragLoadError HTTP 503)
-12:39:09 PM Progressive ladder: starting at 240p for ~1.51 Mb/s
-12:39:09 PM Loading source-b: 240p via native
-12:39:12 PM First frame after 2320 ms
+1:53:25 PM Loading source-a: source-a via hls.js
+1:53:25 PM HLS: 3 renditions, starting at 240p (profile balanced)
+1:53:27 PM Quality → 240p
+1:53:27 PM First frame after 1323 ms
+1:53:38 PM Segment error: fragLoadError HTTP 503
+1:53:39 PM Segment error: fragLoadError HTTP 503
+1:53:40 PM Segment error: fragLoadError HTTP 503
+1:53:42 PM Segment error: fragLoadError HTTP 503
+1:53:46 PM Bitrate cap → 480p (estimate 1.51 Mb/s, buffer 28s)
+1:53:46 PM Segment error: fragLoadError HTTP 503
+1:53:55 PM Segment error: fragLoadError HTTP 503
+1:54:03 PM Segment error: fragLoadError HTTP 503
+1:54:03 PM Source failed: source keeps failing (fragLoadError HTTP 503)
+1:54:03 PM Progressive ladder: starting at 240p for ~1.51 Mb/s
+1:54:03 PM Loading source-b: 240p via native
+1:54:05 PM First frame after 2144 ms
 ```
 </details>
 
@@ -510,13 +511,13 @@ DASH (fMP4, 2 video representations) on 1 Mb/s.
 
 Source ranking after verification:
 
-- `dash`: ok, score 23
+- `dash`: ok, score 22
 
 <details><summary>Engine log</summary>
 
 ```
-12:27:41 PM Loading dash: dash via dash.js
-12:27:44 PM First frame after 2680 ms
+1:55:27 PM Loading dash: dash via dash.js
+1:55:29 PM First frame after 2659 ms
 ```
 </details>
 
@@ -556,3 +557,36 @@ Source ranking after verification:
 12:31:22 PM First frame after 1433 ms
 ```
 </details>
+
+## Live services (real servers, not fixtures)
+
+Measured 2026-11-29T14:04:13.703Z by `node tests/e2e/live-sources.mjs` and 2026-11-29T11:47:53.638Z by `node tests/e2e/jellyfin-bitrate.mjs`. Live services vary: in one of three live runs the Jellyfin demo's search did not return the film (it then showed “Not in Stable Demo” and the Internet Archive copy played).
+
+**One title, several providers** (search “night of the living dead 1968” → title page, with the public Jellyfin demo connected):
+
+- provider: DownloadedNot configured
+- provider: My linksNot configured
+- provider: Internet Archive2 sources · 1.7s
+- provider: Wikimedia CommonsWikimedia Commons is rate-limiting or unreachable (HTTP 429) · 0.6s
+- provider: NASANot in the NASA library · 0.2s
+- provider: Stable Demo2 sources · 0.9s
+
+- source: Stable DemoOriginal file 480p69Verified · 323 ms · 20.6 Mb/s · ~480p
+- source: Internet Archive360p MP4 · dn80120869Verified · 845 ms · — · ~360p · 2 subtitle tracks
+- source: Internet Archive360p MP4 · archive68Verified · 1171 ms · — · ~360p · 2 subtitle tracks
+- source: Stable DemoAdaptive transcode · 480p67Verified · 280 ms · 22.9 Mb/s · ~480p
+
+Watch button: “Watch now” · download offered: True · first frame after pressing Watch: 2560 ms · playing: Stable Demo at 480p
+
+**Two-way resume sync with Jellyfin:** reported 1787 s on “Dracula” → server stored 1787 s; in the server's resume list: True.
+
+**Jellyfin transcode bitrate actually delivered** (segments 2–5, same film):
+
+| Target | Previous version | This version |
+|---|---|---|
+| Very slow (0.32 Mb/s target) | 1351 kb/s (640x480) | 374 kb/s (480x360) |
+| Data saver (0.5 Mb/s target) | 1351 kb/s (640x480) | 509 kb/s (480x360) |
+| Balanced (0.8 Mb/s target) | 1351 kb/s (640x480) | 749 kb/s (640x480) |
+| Balanced (1.2 Mb/s target) | 1351 kb/s (640x480) | 749 kb/s (640x480) |
+
+Wikimedia Commons answered HTTP 429 to browser traffic from this datacenter IP during these runs; the Sources page and title pages reported it instead of failing.
