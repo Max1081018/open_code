@@ -34,7 +34,7 @@ export interface ProfileParams {
 export const PROFILES: Record<Exclude<ProfileName, 'auto'>, ProfileParams> = {
   'data-saver': { name: 'data-saver', maxHeight: 480, maxBitrate: 700_000, safety: 0.7, upHoldSec: 30, forwardSec: 20, maxForwardSec: 30, audioBitrate: 64_000, segmentSec: 6, saveData: true },
   'very-slow': { name: 'very-slow', maxHeight: 360, maxBitrate: 450_000, safety: 0.6, upHoldSec: 40, forwardSec: 60, maxForwardSec: 90, audioBitrate: 48_000, segmentSec: 4, saveData: true },
-  balanced: { name: 'balanced', maxHeight: 720, maxBitrate: 2_500_000, safety: 0.75, upHoldSec: 15, forwardSec: 30, maxForwardSec: 60, audioBitrate: 96_000, segmentSec: 6, saveData: false },
+  balanced: { name: 'balanced', maxHeight: 720, maxBitrate: 2_500_000, safety: 0.8, upHoldSec: 15, forwardSec: 30, maxForwardSec: 60, audioBitrate: 96_000, segmentSec: 6, saveData: false },
   high: { name: 'high', maxHeight: 1080, maxBitrate: 8_000_000, safety: 0.85, upHoldSec: 10, forwardSec: 40, maxForwardSec: 60, audioBitrate: 128_000, segmentSec: 6, saveData: false },
   max: { name: 'max', safety: 0.9, upHoldSec: 8, forwardSec: 60, maxForwardSec: 120, audioBitrate: 192_000, segmentSec: 6, saveData: false },
 };
@@ -130,7 +130,7 @@ export class Governor {
     } else if (fit > this.cap && this.cap < hardCap) {
       const next = ladder[this.cap + 1];
       const healthy = a.bufferSec >= Math.min(15, profile.forwardSec * 0.5);
-      if (usable >= next.bitrate * 1.1 && healthy) {
+      if (usable >= next.bitrate && healthy) {
         if (!this.upSince) this.upSince = t;
         if (t - this.upSince >= profile.upHoldSec * 1000 && t - this.lastChange >= profile.upHoldSec * 1000) {
           this.cap += 1;
