@@ -1,0 +1,26 @@
+{
+  "name": "open-stream",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173",
+    "test": "vitest run",
+    "test:e2e": "node tests/e2e/run.mjs",
+    "fixtures": "node tests/fixtures/make-fixtures.mjs"
+  },
+  "dependencies": {
+    "dashjs": "^4.7.4",
+    "hls.js": "^1.7.4",
+    "preact": "^10.29.8"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "fake-indexeddb": "^6.2.8",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.7"
+  }
+}

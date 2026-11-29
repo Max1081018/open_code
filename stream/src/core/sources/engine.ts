@@ -1,0 +1,291 @@
+/**
+ * The multi-source engine.
+ *
+ *   1. Ask every enabled, configured provider for candidates — concurrently, each
+ *      with its own timeout, so one dead provider never blocks the rest.
+ *   2. Verify each candidate with a small real download (probe.ts), with probe
+ *      concurrency capped by network quality so verification does not choke a
+ *      slow link.
+ *   3. Score with measured numbers + remembered reliability (scoring.ts).
+ *   4. Hand the player the best verified source as soon as it is reasonably
+ *      certain no better one is about to arrive, and keep the rest ranked for
+ *      instant failover.
+ */
+import type { ContentRef, StreamCandidate } from '../types';
+import { ProviderError } from '../types';
+import type { ProviderAdapter } from '../providers/types';
+import { probe, type ProbeResult } from './probe';
+import { score, type ScoreBreakdown } from './scoring';
+import { combinedReliability, recordOutcome } from './stats';
+import { NetworkMonitor, networkMonitor } from '../net/monitor';
+import { RequestScheduler, Priority, concurrencyFor } from '../net/scheduler';
+import { isAbort, TimeoutError } from '../net/http';
+
+export type ProviderStatus = 'pending' | 'ok' | 'empty' | 'error' | 'skipped';
+
+export interface ProviderState {
+  id: string;
+  name: string;
+  status: ProviderStatus;
+  message?: string;
+  count: number;
+  ms?: number;
+}
+
+export interface RankedSource {
+  candidate: StreamCandidate;
+  status: 'queued' | 'probing' | 'ok' | 'failed';
+  probe?: ProbeResult;
+  score?: ScoreBreakdown;
+  /** Failed during actual playback (excluded from automatic selection). */
+  runtimeFailed?: boolean;
+}
+
+export interface SessionState {
+  providers: ProviderState[];
+  sources: RankedSource[];
+  done: boolean;
+}
+
+export interface SessionOpts {
+  providers: ProviderAdapter[];
+  monitor?: NetworkMonitor;
+  maxHeight?: number;
+  preferredSubLang?: string;
+  /** How long to keep waiting for a better source after the first good one, ms. */
+  graceMs?: number;
+}
+
+export class SourceSession {
+  private ctrl = new AbortController();
+  private state: SessionState;
+  private listeners = new Set<(s: SessionState) => void>();
+  private probeScheduler: RequestScheduler;
+  private monitor: NetworkMonitor;
+  private pendingProviders = 0;
+  private pendingProbes = 0;
+  private firstOkAt = 0;
+  readonly startedAt = Date.now();
+
+  constructor(
+    readonly ref: ContentRef,
+    private opts: SessionOpts,
+  ) {
+    this.monitor = opts.monitor ?? networkMonitor;
+    const q = this.monitor.snapshot().quality;
+    // On poor links verify one or two sources at a time: parallel probes would
+    // split the bandwidth and make every measurement (and startup) worse.
+    this.probeScheduler = new RequestScheduler(Math.min(3, Math.max(1, concurrencyFor(q) - 1)));
+    this.state = {
+      providers: opts.providers.map((p) => ({ id: p.id, name: p.name, status: 'pending', count: 0 })),
+      sources: [],
+      done: false,
+    };
+  }
+
+  get snapshot(): SessionState {
+    return this.state;
+  }
+
+  subscribe(fn: (s: SessionState) => void) {
+    this.listeners.add(fn);
+    fn(this.state);
+    return () => this.listeners.delete(fn);
+  }
+
+  private emit() {
+    this.state = { ...this.state, sources: [...this.state.sources], providers: [...this.state.providers] };
+    this.listeners.forEach((l) => l(this.state));
+  }
+
+  private setProvider(id: string, patch: Partial<ProviderState>) {
+    this.state.providers = this.state.providers.map((p) => (p.id === id ? { ...p, ...patch } : p));
+  }
+
+  start(): this {
+    const net = this.monitor.snapshot();
+    for (const p of this.opts.providers) {
+      if (!p.isConfigured()) {
+        this.setProvider(p.id, { status: 'skipped', message: 'Not configured' });
+        continue;
+      }
+      if (this.ref.kind === 'tv' && !p.capabilities.tv) {
+        this.setProvider(p.id, { status: 'skipped', message: 'No TV support' });
+        continue;
+      }
+      this.pendingProviders++;
+      const t0 = Date.now();
+      const pc = new AbortController();
+      const onAbort = () => pc.abort();
+      this.ctrl.signal.addEventListener('abort', onAbort, { once: true });
+      const timer = setTimeout(() => pc.abort(new TimeoutError(p.id, p.timeoutMs)), p.timeoutMs);
+      p.resolve(this.ref, { signal: pc.signal, bandwidthBps: net.bandwidthBps, maxHeight: this.opts.maxHeight })
+        .then((cands) => {
+          this.setProvider(p.id, { status: cands.length ? 'ok' : 'empty', count: cands.length, ms: Date.now() - t0, message: cands.length ? undefined : 'No sources' });
+          for (const c of cands) this.addCandidate(c);
+        })
+        .catch((err) => {
+          if (this.ctrl.signal.aborted) return;
+          const msg =
+            pc.signal.aborted && !this.ctrl.signal.aborted
+              ? `Timed out after ${p.timeoutMs / 1000}s`
+              : err instanceof ProviderError
+                ? err.message
+                : err instanceof Error
+                  ? err.message
+                  : String(err);
+          const notFound = err instanceof ProviderError && (err.code === 'not-found' || err.code === 'unsupported');
+          this.setProvider(p.id, { status: notFound ? 'empty' : 'error', message: msg, ms: Date.now() - t0 });
+        })
+        .finally(() => {
+          clearTimeout(timer);
+          this.ctrl.signal.removeEventListener('abort', onAbort);
+          this.pendingProviders--;
+          this.checkDone();
+          this.emit();
+        });
+    }
+    this.checkDone();
+    this.emit();
+    return this;
+  }
+
+  addCandidate(c: StreamCandidate) {
+    if (this.state.sources.some((s) => s.candidate.id === c.id)) return;
+    const entry: RankedSource = { candidate: c, status: 'queued' };
+    this.state.sources.push(entry);
+    this.pendingProbes++;
+    const sampleBytes = this.monitor.snapshot().quality === 'very-poor' ? 96 * 1024 : this.monitor.snapshot().quality === 'poor' ? 160 * 1024 : 256 * 1024;
+    this.probeScheduler
+      .schedule(
+        async () => {
+          this.update(c.id, { status: 'probing' });
+          this.emit();
+          return probe(c, { signal: this.ctrl.signal, timeoutMs: 12_000, sampleBytes, monitor: this.monitor });
+        },
+        Priority.Playback,
+        this.ctrl.signal,
+      )
+      .then((pr) => {
+        if (!pr.ok) recordOutcome(c.providerId, c.url, { attempts: 1, failures: 1 });
+        this.update(c.id, { status: pr.ok ? 'ok' : 'failed', probe: pr });
+        if (pr.ok && !this.firstOkAt) this.firstOkAt = Date.now();
+        this.rescore();
+      })
+      .catch((err) => {
+        if (!isAbort(err)) this.update(c.id, { status: 'failed', probe: { ok: false, verified: 'none', ttfbMs: 0, throughputBps: 0, bytes: 0, totalMs: 0, error: String(err) } });
+      })
+      .finally(() => {
+        this.pendingProbes--;
+        this.checkDone();
+        this.emit();
+      });
+  }
+
+  private update(id: string, patch: Partial<RankedSource>) {
+    this.state.sources = this.state.sources.map((s) => (s.candidate.id === id ? { ...s, ...patch } : s));
+  }
+
+  /** Re-score everything with the latest network picture and sort best-first. */
+  rescore() {
+    const net = this.monitor.snapshot();
+    this.state.sources = this.state.sources
+      .map((s) =>
+        s.probe
+          ? {
+              ...s,
+              score: score({
+                candidate: s.candidate,
+                probe: s.probe,
+                networkBps: net.bandwidthBps,
+                stability: net.stability,
+                reliability: combinedReliability(s.candidate.providerId, s.candidate.url),
+                preferredSubLang: this.opts.preferredSubLang,
+                maxHeight: this.opts.maxHeight,
+              }),
+            }
+          : s,
+      )
+      .sort((a, b) => rank(b) - rank(a));
+  }
+
+  private checkDone() {
+    if (this.pendingProviders === 0 && this.pendingProbes === 0 && !this.state.done) {
+      this.state.done = true;
+    }
+  }
+
+  best(exclude: Set<string> = new Set()): RankedSource | undefined {
+    return this.state.sources.find((s) => s.status === 'ok' && !s.runtimeFailed && !exclude.has(s.candidate.id));
+  }
+
+  /**
+   * Resolve with the best playable source as early as sensible:
+   *  - immediately if a source scores very well,
+   *  - otherwise `graceMs` after the first verified source,
+   *  - or when everything has finished.
+   */
+  waitForPlayable(): Promise<RankedSource | undefined> {
+    const grace = this.opts.graceMs ?? 1200;
+    return new Promise((resolve) => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const check = (s: SessionState) => {
+        const b = this.best();
+        if (b && (b.score?.total ?? 0) >= 0.78) return finish(b);
+        if (s.done) return finish(b);
+        if (b && !timer) timer = setTimeout(() => finish(this.best()), Math.max(0, grace - (Date.now() - this.firstOkAt)));
+      };
+      let unsub: (() => void) | undefined;
+      const finish = (b?: RankedSource) => {
+        if (timer) clearTimeout(timer);
+        unsub?.();
+        unsub = undefined;
+        resolve(b);
+      };
+      unsub = this.subscribe(check);
+      this.ctrl.signal.addEventListener('abort', () => finish(undefined), { once: true });
+    });
+  }
+
+  markRuntimeFailure(id: string) {
+    this.update(id, { runtimeFailed: true });
+    this.rescore();
+    this.emit();
+  }
+
+  abort() {
+    this.ctrl.abort();
+  }
+}
+
+function rank(s: RankedSource): number {
+  if (s.status === 'ok' && !s.runtimeFailed) return 10 + (s.score?.total ?? 0);
+  if (s.status === 'probing' || s.status === 'queued') return 5;
+  if (s.runtimeFailed) return 2;
+  return s.score?.total ?? 0;
+}
+
+// ---------- provider registry ----------
+
+import { directProvider } from '../providers/direct';
+import { internetArchiveProvider } from '../providers/internetArchive';
+import { jellyfinProvider } from '../providers/jellyfin';
+import { settings } from '../store/state';
+
+export const ALL_PROVIDERS: ProviderAdapter[] = [jellyfinProvider, internetArchiveProvider, directProvider];
+
+export function enabledProviders(): ProviderAdapter[] {
+  const conf = settings.get().providers;
+  return ALL_PROVIDERS.filter((p) => conf[p.id]?.enabled !== false);
+}
+
+export function openSession(ref: ContentRef, extra: Partial<SessionOpts> = {}): SourceSession {
+  const s = settings.get();
+  const providers = ref.url ? [directProvider] : enabledProviders().filter((p) => p.id !== 'direct');
+  return new SourceSession(ref, {
+    providers,
+    maxHeight: s.maxHeight === 'auto' ? (s.dataSaver ? 480 : undefined) : s.maxHeight,
+    preferredSubLang: s.subtitleLanguage,
+    ...extra,
+  }).start();
+}
