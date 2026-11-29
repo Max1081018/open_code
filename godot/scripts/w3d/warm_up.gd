@@ -60,6 +60,11 @@ func start(g: Node) -> void:
 	for model in _island_models():
 		_jobs.append(_character.bind(model))
 	_jobs.append(_effects)
+	_jobs.append(func():
+		# The slimes' jelly shader.
+		var s := SlimeBody.build("thornling", ["Idle"])
+		_show(s, Vector3(1.0, -0.8, 0))
+		s.scale = Vector3.ONE * 0.4)
 	_total = _jobs.size()
 	get_tree().paused = true
 	# The land keeps streaming in behind the veil.

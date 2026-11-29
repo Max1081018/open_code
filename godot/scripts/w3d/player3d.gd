@@ -454,7 +454,32 @@ func _sparkle(at: Vector3) -> void:
 	get_tree().create_timer(1.0).timeout.connect(p.queue_free)
 
 
+## Smooth motion on any frame rate: she moves on fixed physics ticks (60 a
+## second), but a phone renders at 30-120 and often in between, so frames
+## get zero or two ticks and she (and the camera following her) judders.
+## Her model is drawn between the last two ticks instead (interpolation by
+## the fraction of the tick that has passed), as console games do.
+var _tick_prev := Vector3.ZERO
+var _vis_off := Vector3.ZERO
+var _model_y := 0.0
+
+
+## Where she is drawn this frame (between physics ticks): what the camera follows.
+func visual_position() -> Vector3:
+	return global_position + _vis_off
+
+
+func _process(_delta: float) -> void:
+	var f := Engine.get_physics_interpolation_fraction()
+	var off := _tick_prev.lerp(global_position, f) - global_position
+	# A teleport or a respawn is a jump, not a glide.
+	_vis_off = off if off.length() < 1.5 else Vector3.ZERO
+	if model:
+		model.position = global_basis.inverse() * _vis_off + Vector3(0, _model_y, 0)
+
+
 func _physics_process(delta: float) -> void:
+	_tick_prev = global_position
 	if input == null or cam == null:
 		return
 	_grace -= delta
@@ -879,7 +904,8 @@ func _update_float(delta: float, speed: float) -> void:
 	_float = move_toward(_float, want, delta * (0.9 if want > _float else 3.5))
 	_float_t += delta
 	var k := _float * _float * (3.0 - 2.0 * _float)
-	model.position.y = k * (0.5 + sin(_float_t * 1.3) * 0.06) - _sink
+	_model_y = k * (0.5 + sin(_float_t * 1.3) * 0.06) - _sink
+	model.position.y = _model_y + _vis_off.y
 	model.rotation.x = -0.6 * k
 	if _float_pose:
 		_float_pose.amount = k

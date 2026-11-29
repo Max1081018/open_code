@@ -367,7 +367,7 @@ static func _windy(mesh: Mesh, cat: String, kind_hint := "") -> Mesh:
 				solid.set_shader_parameter("saturation", 0.82)
 				solid.set_shader_parameter("alpha_cut", -1.0)
 				solid.set_shader_parameter("sway", 0.0)
-				solid.set_shader_parameter("near_fade", 5.5)
+				solid.set_shader_parameter("near_fade", 2.6)
 				copy.surface_set_material(s, solid)
 			continue
 		if _wind == null:
@@ -395,7 +395,7 @@ static func _windy(mesh: Mesh, cat: String, kind_hint := "") -> Mesh:
 		sm.set_shader_parameter("albedo", colour)
 		sm.set_shader_parameter("saturation", saturation)
 		sm.set_shader_parameter("sway", 0.06 if cat == "tree" else 0.12)
-		sm.set_shader_parameter("near_fade", 5.5 if cat == "tree" else 0.0)
+		sm.set_shader_parameter("near_fade", 2.6 if cat == "tree" else 0.0)
 		if cat == "tree" or (cat == "small" and kind_hint.begins_with("Bush")):
 			var box := _surface_box(copy, s)
 			sm.set_shader_parameter("canopy_center", box.get_center() + Vector3(0, box.size.y * 0.08, 0))

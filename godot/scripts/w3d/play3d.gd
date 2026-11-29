@@ -442,12 +442,13 @@ func use_burst() -> void:
 	toast.emit("Violet Starfall!")
 	# The world dims and deepens while the stars fall.
 	var env: Environment = game.environment
+	var sat0 := env.adjustment_saturation
 	var dim := create_tween()
 	dim.tween_property(env, "adjustment_brightness", 0.72, 0.35)
-	dim.parallel().tween_property(env, "adjustment_saturation", 1.2, 0.35)
+	dim.parallel().tween_property(env, "adjustment_saturation", sat0 * 1.2, 0.35)
 	dim.tween_interval(1.5)
 	dim.tween_property(env, "adjustment_brightness", 1.0, 0.8)
-	dim.parallel().tween_property(env, "adjustment_saturation", 1.0, 0.8)
+	dim.parallel().tween_property(env, "adjustment_saturation", sat0, 0.8)
 	_shake = maxf(_shake, 0.5)
 	# One lance on each foe in reach, the rest scattered round the circle.
 	var spots: Array = []

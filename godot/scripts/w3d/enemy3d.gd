@@ -158,6 +158,8 @@ var _tick := 0
 var _anim_lod := {}
 var phase := 1
 var is_boss := false
+## Drawn as an elemental slime (SlimeBody) instead of a humanoid.
+var slime := false
 var dead := false
 
 var _home := Vector3.ZERO
@@ -253,15 +255,26 @@ func _ready() -> void:
 	shape.shape = capsule
 	shape.position = Vector3(0, 0.875 * s, 0)
 	add_child(shape)
-	model = CharacterKit.build(spec.model)
-	model.scale = Vector3.ONE * s
+	slime = not is_boss and SlimeBody.wants(kind)
+	if slime:
+		# The common foes are elemental slimes (squash-and-stretch jelly with
+		# a crown of their element), not bare tinted skeletons.
+		model = SlimeBody.build(kind, _clip_names())
+		model.scale = Vector3.ONE * s * 1.3
+		capsule.radius = 0.6 * s
+		capsule.height = 1.3 * s
+		shape.position = Vector3(0, 0.65 * s, 0)
+	else:
+		model = CharacterKit.build(spec.model)
+		model.scale = Vector3.ONE * s
 	add_child(model)
 	anim = model.find_child("AnimationPlayer", true, false)
 	for clip in [spec.idle, spec.walk, spec.run]:
 		if anim.has_animation(clip):
 			anim.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
-	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
-	if spec.has("weapon"):
+	var skeletons := model.find_children("*", "Skeleton3D", true, false)
+	var skeleton: Skeleton3D = skeletons[0] if not skeletons.is_empty() else null
+	if spec.has("weapon") and skeleton:
 		# The knight model has a sword built into its mesh: with a weapon of
 		# its own it held both (that blade stuck out ahead like a lance).
 		for m in model.find_children("*", "MeshInstance3D", true, false):
@@ -277,7 +290,7 @@ func _ready() -> void:
 			_carry_pivot = Node3D.new()
 			hand.add_child(_carry_pivot)
 			_carry_pivot.add_child(w)
-	if spec.has("shield"):
+	if spec.has("shield") and skeleton:
 		var off := HumanoidGrip.grip(skeleton, model, "LeftHand", "LeftIndexProximal", "LeftLittleProximal", "LeftMiddleProximal")
 		var sh := Body3D.item_model(spec.shield)
 		if sh:
@@ -320,6 +333,15 @@ func _ready() -> void:
 		add_child(l)
 
 
+## Every clip this foe may play (a slime makes its own motion for each).
+func _clip_names() -> Array:
+	var out: Array = [spec.idle, spec.walk, spec.run, "Hit_Chest", "Death01", "Spell_Simple_Shoot"]
+	out.append_array(spec.attack)
+	if spec.has("heavy"):
+		out.append(spec.heavy)
+	return out
+
+
 ## A slim health bar over its head, shown for a while after it is struck.
 func _build_bar() -> void:
 	_bar = Node3D.new()
@@ -345,7 +367,25 @@ func _build_bar() -> void:
 	_bar.visible = false
 
 
+## Drawn between physics ticks (sideways only: its height has tweens of
+## its own), so foes glide instead of juddering when the frame rate and the
+## 60 Hz physics disagree.
+var _tick_prev := Vector3.ZERO
+
+
+func _process(_delta: float) -> void:
+	if model == null:
+		return
+	var off := _tick_prev.lerp(global_position, Engine.get_physics_interpolation_fraction()) - global_position
+	if off.length() > 1.5:
+		off = Vector3.ZERO
+	off = global_basis.inverse() * off
+	model.position.x = off.x
+	model.position.z = off.z
+
+
 func _physics_process(delta: float) -> void:
+	_tick_prev = global_position
 	_flash_time -= delta
 	mark = maxf(0.0, mark - delta)
 	if _bar:
@@ -1190,7 +1230,10 @@ func _motes(parent: Node3D, colour: Color, amount: int, spread: float) -> void:
 ## Risen a cold violet): a creature, not a prop. Placed from the rig's own
 ## head and neck so it fits any size.
 func _glowing_eyes() -> void:
-	var sk: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+	var sks := model.find_children("*", "Skeleton3D", true, false)
+	if sks.is_empty():
+		return   # a slime: its own glossy eyes
+	var sk: Skeleton3D = sks[0]
 	var head := sk.find_bone("Head")
 	var neck := sk.find_bone("Neck")
 	if head < 0 or neck < 0:

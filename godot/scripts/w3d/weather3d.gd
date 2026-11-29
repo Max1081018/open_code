@@ -16,14 +16,14 @@ const NAMES := ["Clear", "Rain", "Thunderstorm", "Mist", "Snow", "Blizzard", "Sa
 
 ## Region -> [[kind, weight], ...]
 const TABLE := {
-	TerrainGen.Biome.FOREST: [[Kind.CLEAR, 6], [Kind.RAIN, 2], [Kind.STORM, 1]],
+	TerrainGen.Biome.FOREST: [[Kind.CLEAR, 8], [Kind.RAIN, 2], [Kind.STORM, 1]],
 	TerrainGen.Biome.BEACH: [[Kind.CLEAR, 5], [Kind.RAIN, 1]],
 	TerrainGen.Biome.DARK_FOREST: [[Kind.MIST, 4], [Kind.RAIN, 3], [Kind.CLEAR, 1]],
 	TerrainGen.Biome.SNOW: [[Kind.SNOW, 5], [Kind.BLIZZARD, 2], [Kind.CLEAR, 2]],
 	TerrainGen.Biome.DRY: [[Kind.CLEAR, 4], [Kind.SANDSTORM, 2]],
 	TerrainGen.Biome.VOLCANIC: [[Kind.ASHFALL, 5], [Kind.CLEAR, 1]],
 	TerrainGen.Biome.CORRUPTED: [[Kind.VOIDMOTES, 5], [Kind.STORM, 1]],
-	TerrainGen.Biome.JUNGLE: [[Kind.MIST, 3], [Kind.RAIN, 3], [Kind.CLEAR, 3], [Kind.STORM, 1]],
+	TerrainGen.Biome.JUNGLE: [[Kind.CLEAR, 6], [Kind.MIST, 2], [Kind.RAIN, 2], [Kind.STORM, 1]],
 	TerrainGen.Biome.CRYSTAL: [[Kind.CLEAR, 6], [Kind.RAIN, 1]],
 	TerrainGen.Biome.SKY: [[Kind.CLEAR, 5], [Kind.MIST, 1]],
 }
@@ -31,9 +31,9 @@ const TABLE := {
 ## kind -> [fog_extra, fog tint (a = weight), sun_mul, cloud_cover]
 const LOOK := {
 	Kind.CLEAR: [0.0, Color(0, 0, 0, 0), 1.0, 0.42],
-	Kind.RAIN: [0.0035, Color(0.55, 0.6, 0.68, 0.55), 0.55, 0.85],
+	Kind.RAIN: [0.003, Color(0.6, 0.66, 0.74, 0.45), 0.72, 0.8],
 	Kind.STORM: [0.005, Color(0.38, 0.4, 0.5, 0.7), 0.35, 0.97],
-	Kind.MIST: [0.009, Color(0.62, 0.72, 0.72, 0.7), 0.7, 0.7],
+	Kind.MIST: [0.0065, Color(0.7, 0.8, 0.8, 0.55), 0.85, 0.62],
 	Kind.SNOW: [0.004, Color(0.86, 0.9, 0.98, 0.6), 0.75, 0.8],
 	Kind.BLIZZARD: [0.016, Color(0.9, 0.93, 1.0, 0.85), 0.5, 0.98],
 	Kind.SANDSTORM: [0.014, Color(0.86, 0.68, 0.45, 0.85), 0.6, 0.6],

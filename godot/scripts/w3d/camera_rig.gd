@@ -28,6 +28,8 @@ var _lift := 0.0            ## extra pitch to hold the focus in view
 
 
 func _ready() -> void:
+	# After the hero has placed her drawn model this frame.
+	process_priority = 100
 	arm = SpringArm3D.new()
 	arm.spring_length = distance
 	arm.margin = 0.25
@@ -57,7 +59,8 @@ func set_view(new_yaw: float, new_pitch: float) -> void:
 	pitch_target = new_pitch
 
 
-func _physics_process(delta: float) -> void:
+## Every rendered frame (not physics ticks), after the hero's drawn spot.
+func _process(delta: float) -> void:
 	if target == null:
 		return
 	_blend = move_toward(_blend, 1.0 if first_person else 0.0, delta * 4.0)
@@ -67,7 +70,8 @@ func _physics_process(delta: float) -> void:
 	pitch = lerpf(pitch, pitch_target, glide)
 	# Third-person pivot: centred on the hero at upper-chest height, so they
 	# stand in the middle of the frame (as in Genshin), the world around them.
-	var pivot_tp := target.global_position + Vector3(0, 1.3, 0)
+	var base: Vector3 = target.visual_position() if target.has_method("visual_position") else target.global_position
+	var pivot_tp := base + Vector3(0, 1.3, 0)
 	var pivot_fp: Vector3 = head.global_position + Vector3(0, 0.1, 0) if head else target.global_position + Vector3(0, 1.65, 0)
 	# Just ahead of the eyes, along the view, so the face (part of the body
 	# mesh) stays behind the camera while arms and weapon come into view.

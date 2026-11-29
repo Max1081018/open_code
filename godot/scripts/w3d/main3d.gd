@@ -305,7 +305,7 @@ func _build_environment() -> void:
 	# ACES: a filmic contrast curve with saturated mid-tones (AgX looked
 	# flat and milky); a strong sun against cooler, deeper shade.
 	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
-	environment.tonemap_exposure = 1.0
+	environment.tonemap_exposure = 1.08
 	environment.tonemap_white = 6.0
 	environment.glow_enabled = Settings.bloom
 	environment.glow_intensity = 0.35
@@ -322,8 +322,8 @@ func _build_environment() -> void:
 	environment.fog_height = 6.0
 	environment.fog_height_density = 0.0012
 	environment.adjustment_enabled = true
-	environment.adjustment_saturation = 1.0
-	environment.adjustment_contrast = 1.04
+	environment.adjustment_saturation = 1.12
+	environment.adjustment_contrast = 1.02
 	var we := WorldEnvironment.new()
 	we.environment = environment
 	add_child(we)
@@ -719,11 +719,11 @@ func _update_sun(_delta: float) -> void:
 	sun.light_color = Color(1.0, 0.95, 0.86).lerp(Color(1.0, 0.62, 0.34), low).lerp(Color(0.52, 0.62, 1.0), 1.0 - day)
 	# Anime nights stay readable: a strong blue moon and a lifted ambient.
 	sun.light_energy = lerpf(0.42, 1.55, day)
-	environment.ambient_light_energy = lerpf(0.9, 2.1, day)
+	environment.ambient_light_energy = lerpf(0.9, 2.45, day)
 	if fill:
 		# Opposite the sun in yaw, from higher up.
 		fill.rotation = Vector3(-0.75, sun.rotation.y + PI, 0)
-		fill.light_energy = lerpf(0.08, 0.3, day)
+		fill.light_energy = lerpf(0.08, 0.42, day)
 	# Each region has its own air: the fog and light lean toward its colour,
 	# blended smoothly as the heroine crosses a border.
 	var region: int = world.biome_at(player.global_position) if player else -1
@@ -774,7 +774,7 @@ func _update_sun(_delta: float) -> void:
 		top = top.lerp(wc * 0.85, weather.fog_tint.a * 0.6)
 		hor = hor.lerp(wc, weather.fog_tint.a * 0.75)
 	_sky_mat.set_shader_parameter("top_color", top)
-	var bounce := Color(0.56, 0.6, 0.44).lerp(Color(0.1, 0.12, 0.2), 1.0 - day)
+	var bounce := Color(0.62, 0.68, 0.46).lerp(Color(0.1, 0.12, 0.2), 1.0 - day)
 	environment.ambient_light_color = top * 0.22 + hor * 0.4 + bounce * 0.38
 	_sky_mat.set_shader_parameter("horizon_color", hor)
 	var shade := Color(0.7, 0.74, 0.92).lerp(Color(0.75, 0.55, 0.7), low)

@@ -226,3 +226,34 @@ func test_island_creatures() -> void:
 	check(String(elite.spec.name).begins_with("Elite"), "and named so")
 	main.queue_free()
 	await tree.process_frame
+
+
+## The common foes are elemental slimes with their own motion for every clip
+## the AI plays (no bare skeletons); guardians and knights stay humanoid.
+func test_slimes() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var main: Node = await _main()
+	var p: Player3D = main.player
+	var foe: Enemy3D = main.play.spawn_enemy("thornling", p.global_position + Vector3(0, 0, -9))
+	await tree.process_frame
+	check(foe.slime, "a thornling is a slime")
+	check(foe.model is SlimeBody, "built from SlimeBody")
+	check(foe.model.find_children("*", "Skeleton3D", true, false).is_empty(), "no skeleton")
+	for clip in [foe.spec.idle, foe.spec.walk, foe.spec.run, foe.spec.attack[0], "Hit_Chest", "Death01"]:
+		check(foe.anim.has_animation(clip), "slime has motion for " + String(clip))
+	check(foe.anim.is_playing(), "the slime moves")
+	var body: Node3D = foe.model.get_node("Body")
+	var s0 := body.scale
+	for i in 20:
+		await tree.process_frame
+	check(body.scale != s0 or body.position != Vector3.ZERO, "squash-and-stretch runs")
+	# Struck and slain: it squishes, then melts away without errors.
+	foe.take_hit(5.0, p.global_position, false)
+	check(foe.anim.current_animation == "Hit_Chest", "it squishes when struck")
+	# Every element's slime builds.
+	for kind in SlimeBody.KINDS:
+		var s := SlimeBody.build(kind, ["Idle"])
+		check(s.anim.has_animation("Idle"), kind + " slime builds")
+		s.free()
+	main.queue_free()
+	await tree.process_frame
