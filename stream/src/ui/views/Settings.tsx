@@ -1,8 +1,5 @@
 import { useState } from 'preact/hooks';
 import { settings, type Settings as S } from '../../core/store/state';
-import { ALL_PROVIDERS } from '../../core/sources/engine';
-import { jellyfinLogin } from '../../core/providers/jellyfin';
-import { sourceStats, reliability } from '../../core/sources/stats';
 import { getJson } from '../../core/net/http';
 import { usePersisted, useNet } from '../hooks';
 import { PROFILE_LABELS } from '../../core/playback/profiles';
@@ -57,84 +54,6 @@ export function TmdbSection() {
   );
 }
 
-export function JellyfinSection() {
-  const s = usePersisted(settings);
-  const [url, setUrl] = useState(s.jellyfin.baseUrl);
-  const [user, setUser] = useState(s.jellyfin.username);
-  const [pw, setPw] = useState('');
-  const [msg, setMsg] = useState('');
-  const connected = !!s.jellyfin.token;
-  const login = async () => {
-    setMsg('Connecting…');
-    try {
-      const r = await jellyfinLogin(url, user, pw);
-      settings.update((x) => ({ ...x, jellyfin: { baseUrl: url.replace(/\/+$/, ''), username: user, token: r.token, userId: r.userId } }));
-      setPw('');
-      setMsg(`Connected to ${r.serverName}.`);
-    } catch (e) {
-      setMsg(e instanceof Error ? e.message : String(e));
-    }
-  };
-  return (
-    <section class="card-section">
-      <h2>Jellyfin server</h2>
-      <p class="muted small">Play your own library with server-side transcoding to adaptive HLS. Your password is sent only to your server; only the session token is stored.</p>
-      {connected ? (
-        <div class="field-row">
-          <span>Connected to <b>{s.jellyfin.baseUrl}</b> as {s.jellyfin.username}</span>
-          <button class="btn" onClick={() => settings.update((x) => ({ ...x, jellyfin: { ...x.jellyfin, token: '', userId: '' } }))}>Disconnect</button>
-        </div>
-      ) : (
-        <>
-          <label class="field"><span>Server URL</span><input value={url} placeholder="https://jellyfin.example.com" onInput={(e) => setUrl((e.target as HTMLInputElement).value)} inputMode="url" /></label>
-          <label class="field"><span>Username</span><input value={user} onInput={(e) => setUser((e.target as HTMLInputElement).value)} autoComplete="username" /></label>
-          <label class="field"><span>Password</span><input type="password" value={pw} onInput={(e) => setPw((e.target as HTMLInputElement).value)} autoComplete="current-password" /></label>
-          <button class="btn primary" onClick={login} disabled={!url || !user}>Connect</button>
-        </>
-      )}
-      {msg && <p class="small">{msg}</p>}
-    </section>
-  );
-}
-
-export function ProvidersSection() {
-  const s = usePersisted(settings);
-  const stats = usePersisted(sourceStats);
-  return (
-    <section class="card-section">
-      <h2>Playback providers</h2>
-      <p class="muted small">
-        Only sources you can legally use are built in. Each is queried in parallel; one being down never blocks the others. Reliability is learned from your own
-        playback.
-      </p>
-      <ul class="prov-settings">
-        {ALL_PROVIDERS.map((p) => {
-          const on = s.providers[p.id]?.enabled !== false;
-          const st = stats[`p:${p.id}`];
-          return (
-            <li key={p.id}>
-              <label class="toggle">
-                <input type="checkbox" checked={on} onChange={(e) => set('providers', { ...s.providers, [p.id]: { enabled: (e.target as HTMLInputElement).checked } })} />
-                <span>
-                  <b>{p.name}</b> {!p.isConfigured() && <em class="muted small">(not configured)</em>}
-                  <div class="muted small">{p.description}</div>
-                  <div class="muted small">{p.legal}</div>
-                  {st && (
-                    <div class="small">
-                      {st.successes}/{st.attempts} starts · {st.stalls} stalls in {Math.round(st.watchSeconds / 60)} min · reliability {Math.round(reliability(st) * 100)}%
-                    </div>
-                  )}
-                </span>
-              </label>
-            </li>
-          );
-        })}
-      </ul>
-      <button class="link" onClick={() => sourceStats.set({})}>Reset learned reliability</button>
-    </section>
-  );
-}
-
 export function PlaybackSection() {
   const s = usePersisted(settings);
   const net = useNet();
@@ -169,8 +88,6 @@ export function Settings() {
     <div class="page settings">
       <h1>Settings</h1>
       <TmdbSection />
-      <JellyfinSection />
-      <ProvidersSection />
       <PlaybackSection />
       <section class="card-section">
         <h2>About</h2>

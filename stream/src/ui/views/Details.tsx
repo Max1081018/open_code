@@ -9,7 +9,9 @@ import { watchHref } from '../router';
 import { getSession, peekSession } from '../sessionCache';
 import type { SourceSession } from '../../core/sources/engine';
 import { downloads, downloadsSupported, startDownload } from '../../core/offline/downloads';
-import { videoDownloadId } from '../../core/providers/offline';
+import { videoDownloadId, refTitleKey } from '../../core/providers/offline';
+import { myLinks, addMyLink, removeMyLink, linkKey } from '../../core/providers/myLinks';
+import { sanitizeUrl, redactUrl } from '../../core/links/inspect';
 import { favorites, isFavorite, toggleFavorite } from '../../core/store/state';
 import type { Episode, TitleDetails } from '../../core/types';
 
@@ -30,6 +32,46 @@ function useAvailability(d: TitleDetails, ep?: Episode) {
 
 type Avail = ReturnType<typeof useAvailability>;
 
+/** Attach your own copy (NAS, a DRM-free purchase) to this exact title/episode. */
+function AddLink({ a, ep }: { a: Avail; ep?: Episode }) {
+  const [open, setOpen] = useState(false);
+  const [url, setUrl] = useState('');
+  const [err, setErr] = useState('');
+  const key = linkKey(refTitleKey(a.ref) || '', ep?.season, ep?.episode);
+  const mine = usePersisted(myLinks)[key] || [];
+  return (
+    <div class="add-link">
+      {mine.map((l) => (
+        <div key={l.url} class="small muted my-link">
+          <Icon name="link" size={14} /> {redactUrl(l.url)}
+          <button class="link small" onClick={() => { removeMyLink(key, l.url); a.recheck(); }}>Remove</button>
+        </div>
+      ))}
+      {!open ? (
+        <button class="link small" onClick={() => setOpen(true)}>+ Add your own link for this {ep ? 'episode' : 'title'}</button>
+      ) : (
+        <form
+          class="field-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const s = sanitizeUrl(url);
+            if (!s.url || s.error) return setErr(s.error || 'Invalid link');
+            addMyLink(key, { url: s.url, auth: s.authHeader });
+            setUrl('');
+            setOpen(false);
+            setErr('');
+            a.recheck();
+          }}
+        >
+          <input value={url} placeholder="https://… .m3u8 / .mpd / .mp4" onInput={(e) => setUrl((e.target as HTMLInputElement).value)} inputMode="url" autoComplete="off" />
+          <button class="btn small primary">Add</button>
+          {err && <span class="warn small">{err}</span>}
+        </form>
+      )}
+    </div>
+  );
+}
+
 function Availability({ a, ep }: { a: Avail; ep?: Episode }) {
   const { session, st } = a;
   return (
@@ -46,6 +88,7 @@ function Availability({ a, ep }: { a: Avail; ep?: Episode }) {
           <SourceList st={st} />
         </>
       ) : null}
+      <AddLink a={a} ep={ep} />
       <p class="muted small">Sources come only from providers you've enabled. Finding a title's information doesn't mean a playable copy exists.</p>
     </section>
   );

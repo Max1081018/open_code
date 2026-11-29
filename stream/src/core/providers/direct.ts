@@ -6,6 +6,7 @@
 import type { ContentRef, Protocol, StreamCandidate } from '../types';
 import { ProviderError } from '../types';
 import type { ProviderAdapter } from './types';
+import { authFor } from '../links/hostAuth';
 
 export function guessProtocol(url: string, contentType?: string | null): Protocol {
   const ct = (contentType || '').toLowerCase();
@@ -46,6 +47,7 @@ export const directProvider: ProviderAdapter = {
         url: ref.url.trim(),
         protocol,
         label: protocol === 'progressive' ? 'Direct file' : protocol.toUpperCase(),
+        headers: authFor(ref.url),
         subtitles: [],
       },
     ];

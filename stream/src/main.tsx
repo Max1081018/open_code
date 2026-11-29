@@ -2,6 +2,15 @@ import { render } from 'preact';
 import { App } from './ui/App';
 import './styles.css';
 
+// Android share sheet ("Share → OpenStream") arrives as ?url= / ?text= (manifest share_target).
+{
+  const q = new URLSearchParams(location.search);
+  const shared = q.get('url') || (q.get('text') || '').match(/https?:\/\/\S+/)?.[0];
+  if (q.has('share-target')) {
+    history.replaceState(null, '', location.pathname + (shared ? `#/link?url=${encodeURIComponent(shared)}` : '#/'));
+  }
+}
+
 render(<App />, document.getElementById('app')!);
 
 // Non-critical startup work runs after first paint, when the main thread is idle.
@@ -12,6 +21,8 @@ if ((window as any).Capacitor?.isNativePlatform?.()) import('./core/native').the
 idle(() => {
   // Account session + sync (supabase-js is only downloaded when a backend is configured).
   import('./core/sync/supabase').then(({ backendConfig }) => backendConfig() && import('./core/sync/account').then((m) => m.startAccount()));
+  // Background provider health checks (cheap pings with backoff for failing ones).
+  import('./core/providers/registry').then((m) => m.startHealthMonitor());
   // Finish downloads that were interrupted by closing the app.
   import('./core/offline/downloads').then((m) => m.resumeAll());
 });

@@ -81,8 +81,14 @@ export class SyncedMap<T> {
     private outbox: Outbox,
     /** Upper bound on live records (oldest evicted locally; tombstones still sync). */
     private maxLive = 5000,
+    /** Keys that must never leave this device (e.g. pasted links that may carry tokens). */
+    private localOnly: (key: string) => boolean = () => false,
   ) {
     this.recs = readJson<Record<string, Rec<T>>>(storageKey, {});
+  }
+
+  isLocalOnly(key: string) {
+    return this.localOnly(key);
   }
 
   /** Live (non-deleted) values. Stable object between changes (cheap for renders). */
@@ -150,7 +156,7 @@ export class SyncedMap<T> {
   private commit(dirtyKeys: string[], markDirty = true) {
     this.cache = null;
     writeJson(this.storageKey, this.recs);
-    if (markDirty) for (const k of dirtyKeys) this.outbox.mark(this.name, k);
+    if (markDirty) for (const k of dirtyKeys) if (!this.localOnly(k)) this.outbox.mark(this.name, k);
     this.listeners.forEach((l) => l());
   }
 

@@ -13,3 +13,6 @@ stream/test-results/
 stream/release/
 stream/.env.local
 stream/.env
+stream/src/graphify-out/cache/
+stream/src/graphify-out/graph.html
+stream/src/graphify-out/manifest.json

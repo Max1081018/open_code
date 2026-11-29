@@ -10,7 +10,7 @@ export interface AudioRendition {
 export interface Track {
   /** Stable id: provider:native-id */
   id: string;
-  provider: 'internet-archive' | 'jellyfin' | 'radio' | 'direct';
+  provider: 'internet-archive' | 'jellyfin' | 'plex' | 'radio' | 'direct' | 'commons' | 'jamendo';
   title: string;
   artist?: string;
   album?: string;
@@ -22,6 +22,8 @@ export interface Track {
   /** Lowest-bitrate first. */
   renditions: AudioRendition[];
   license?: string;
+  /** A file the source explicitly allows downloading (e.g. Jamendo audiodownload). */
+  download?: string;
 }
 
 export interface Album {

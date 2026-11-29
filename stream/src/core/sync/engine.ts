@@ -87,7 +87,7 @@ export class SyncEngine {
     this.remote = remote;
     if (first) {
       // Merge this device's existing library into the account.
-      for (const [name, m] of Object.entries(this.maps)) for (const k of Object.keys(m.records())) this.outbox.mark(name, k);
+      for (const [name, m] of Object.entries(this.maps)) for (const k of Object.keys(m.records())) if (!m.isLocalOnly?.(k)) this.outbox.mark(name, k);
       writeJson(seenKey, '1');
     }
     this.setStatus({ state: 'idle', error: undefined });
@@ -135,8 +135,9 @@ export class SyncEngine {
         const versions = new Map<string, number>();
         const rows: RemoteRow[] = [];
         for (const it of batch) {
-          const r: Rec<unknown> | undefined = this.maps[it.collection]?.record(it.key);
-          if (!r) continue;
+          const m = this.maps[it.collection];
+          const r: Rec<unknown> | undefined = m?.record(it.key);
+          if (!r || m.isLocalOnly?.(it.key)) continue;
           versions.set(`${it.collection}\u0000${it.key}`, r.u);
           rows.push({ collection: it.collection, key: it.key, value: r.d ? null : r.v, deleted: !!r.d, updated_ms: r.u });
         }

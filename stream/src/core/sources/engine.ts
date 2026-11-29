@@ -67,6 +67,7 @@ export class SourceSession {
   private pendingProbes = 0;
   private firstOkAt = 0;
   readonly startedAt = Date.now();
+  onProviderDone?: (id: string, ok: boolean, ms: number, error?: string) => void;
 
   constructor(
     readonly ref: ContentRef,
@@ -126,6 +127,7 @@ export class SourceSession {
       Promise.race([p.resolve(this.ref, { signal: pc.signal, bandwidthBps: net.bandwidthBps, maxHeight: this.opts.maxHeight, profile: this.opts.profile }), aborted])
         .then((cands) => {
           this.setProvider(p.id, { status: cands.length ? 'ok' : 'empty', count: cands.length, ms: Date.now() - t0, message: cands.length ? undefined : 'No sources' });
+          this.onProviderDone?.(p.id, true, Date.now() - t0);
           // Only one source in total: there is nothing to choose between, so skip
           // pre-verification (which would download the same bytes the player is
           // about to fetch) and let playback itself be the check.
@@ -144,6 +146,8 @@ export class SourceSession {
                   : String(err);
           const notFound = err instanceof ProviderError && (err.code === 'not-found' || err.code === 'unsupported');
           this.setProvider(p.id, { status: notFound ? 'empty' : 'error', message: msg, ms: Date.now() - t0 });
+          // "Not in this library" is a healthy answer; only real failures count against it.
+          this.onProviderDone?.(p.id, notFound, Date.now() - t0, notFound ? undefined : msg);
         })
         .finally(() => {
           clearTimeout(timer);
@@ -301,31 +305,28 @@ function rank(s: RankedSource): number {
   return s.score?.total ?? 0;
 }
 
-// ---------- provider registry ----------
+// ---------- sessions over the provider registry (core/providers/registry.ts) ----------
 
 import { directProvider } from '../providers/direct';
-import { internetArchiveProvider } from '../providers/internetArchive';
-import { jellyfinProvider } from '../providers/jellyfin';
 import { offlineProvider } from '../providers/offline';
+import { enabledProviders, recordHealth } from '../providers/registry';
 import { settings } from '../store/state';
 import { activeProfile } from '../quality';
 import type { ProfileParams } from '../playback/profiles';
 
-export const ALL_PROVIDERS: ProviderAdapter[] = [offlineProvider, jellyfinProvider, internetArchiveProvider, directProvider];
-
-export function enabledProviders(): ProviderAdapter[] {
-  const conf = settings.get().providers;
-  return ALL_PROVIDERS.filter((p) => conf[p.id]?.enabled !== false);
-}
+export { enabledProviders };
 
 export function openSession(ref: ContentRef, extra: Partial<SessionOpts> = {}): SourceSession {
   const s = settings.get();
-  const providers = ref.url ? [offlineProvider, directProvider] : enabledProviders().filter((p) => p.id !== 'direct');
-  return new SourceSession(ref, {
+  const providers = ref.url ? [offlineProvider, directProvider] : enabledProviders();
+  const session = new SourceSession(ref, {
     providers,
     maxHeight: activeProfile().maxHeight,
     profile: activeProfile(),
     preferredSubLang: s.subtitleLanguage,
     ...extra,
-  }).start();
+  });
+  // Every resolution doubles as a health sample for the provider.
+  session.onProviderDone = (id, ok, ms, err) => recordHealth(id, ok, ms, err);
+  return session.start();
 }

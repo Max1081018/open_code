@@ -67,7 +67,7 @@ export function Search({ initial }: { initial: string }) {
         class="searchbar"
         onSubmit={(e) => {
           e.preventDefault();
-          if (isUrl) go('play', { url: q.trim() });
+          if (isUrl) go('link', { url: q.trim() });
         }}
       >
         <Icon name={isUrl ? 'link' : 'search'} />
@@ -91,11 +91,11 @@ export function Search({ initial }: { initial: string }) {
       </form>
 
       {isUrl && (
-        <a class="url-card" href={href('play', { url: q.trim() })}>
+        <a class="url-card" href={href('link', { url: q.trim() })}>
           <Icon name="play" />
           <div>
             <b>Play this link</b>
-            <div class="muted small">HLS (.m3u8), DASH (.mpd), MP4, WebM or Ogg. The link is verified before playback.</div>
+            <div class="muted small">Video or audio: HLS, DASH, MP4, WebM, Ogg, MP3, AAC, FLAC. The link is checked and opened in the right player.</div>
           </div>
         </a>
       )}

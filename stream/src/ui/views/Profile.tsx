@@ -3,7 +3,7 @@ import { backendConfig, backendFromBuild, setRuntimeBackend, signInWithGoogle, s
 import { startAccount, syncEngine, accountError } from '../../core/sync/account';
 import type { SyncStatus } from '../../core/sync/engine';
 import { useUser, Avatar } from '../components/Avatar';
-import { TmdbSection, JellyfinSection, ProvidersSection, PlaybackSection } from './Settings';
+import { TmdbSection, PlaybackSection } from './Settings';
 import { Icon } from '../components/Icon';
 
 function useSync(): SyncStatus {
@@ -123,9 +123,15 @@ export function Profile() {
       <h1>Profile</h1>
       <Account />
       <PlaybackSection />
+      <a class="card-section nav-card" href="#/sources">
+        <span><b>Sources</b><span class="muted small">Free libraries, your Jellyfin / Emby / Plex servers, provider health</span></span>
+        <Icon name="chevron" />
+      </a>
+      <a class="card-section nav-card" href="#/library/downloads">
+        <span><b>Downloads</b><span class="muted small">Saved films and music, storage</span></span>
+        <Icon name="chevron" />
+      </a>
       <TmdbSection />
-      <JellyfinSection />
-      <ProvidersSection />
       <section class="card-section">
         <h2>About</h2>
         <p class="muted small">

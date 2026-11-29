@@ -18,7 +18,10 @@ export interface Settings {
   subtitlesOn: boolean;
   showDiagnostics: boolean;
   providers: Record<string, { enabled: boolean }>;
+  /** @deprecated migrated into the servers collection */
   jellyfin: { baseUrl: string; username: string; token: string; userId: string };
+  /** Jamendo API client id (free, from devportal.jamendo.com) for Creative Commons music. */
+  jamendoClientId: string;
 }
 
 export const defaultSettings: Settings = {
@@ -34,6 +37,7 @@ export const defaultSettings: Settings = {
   showDiagnostics: false,
   providers: {},
   jellyfin: { baseUrl: '', username: '', token: '', userId: '' },
+  jamendoClientId: '',
 };
 
 // ---------- synced collections (local-first; see synced.ts and sync/engine.ts) ----------
@@ -97,17 +101,22 @@ export interface Playlist {
   updatedAt: number;
 }
 
-export const progress = new SyncedMap<ProgressEntry>('progress', 'os.s.progress', outbox, 3000);
+/** Pasted links can contain private tokens: their progress stays on this device. */
+export const isPrivateKey = (k: string) => k.startsWith('url:') || k.startsWith('direct:');
+export const progress = new SyncedMap<ProgressEntry>('progress', 'os.s.progress', outbox, 3000, isPrivateKey);
 const watchlistMap = new SyncedMap<WatchItem>('watchlist', 'os.s.watchlist', outbox);
-export const favorites = new SyncedMap<Favorite>('favorites', 'os.s.favorites', outbox);
+export const favorites = new SyncedMap<Favorite>('favorites', 'os.s.favorites', outbox, 5000, (k) => k.includes(':direct:'));
 export const playlists = new SyncedMap<Playlist>('playlists', 'os.s.playlists', outbox);
 export const searchHistory = new SyncedDoc<string[]>(prefsMap, 'searchHistory', []);
 /** Recently played music + saved positions for long recordings. Track type lives in core/music. */
-export const played = new SyncedMap<{ track: any; position: number; at: number }>('played', 'os.s.played', outbox, 300);
+export const played = new SyncedMap<{ track: any; position: number; at: number }>('played', 'os.s.played', outbox, 300, isPrivateKey);
 
 // Every synced collection must be registered here (eagerly), or a pull that runs
 // before a lazy module loads would skip its rows and move the cursor past them.
-export const syncedCollections = { prefs: prefsMap, progress, watchlist: watchlistMap, favorites, playlists, played };
+/** Connected personal media servers (see core/servers/servers.ts). */
+export const servers = new SyncedMap<import('../servers/servers').MediaServer>('servers', 'os.s.servers', outbox, 50);
+
+export const syncedCollections = { prefs: prefsMap, progress, watchlist: watchlistMap, favorites, playlists, played, servers };
 
 /** Watchlist as a newest-first list (same shape the UI used before sync). */
 export const watchlist = {

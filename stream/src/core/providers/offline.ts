@@ -17,6 +17,8 @@ export function refTitleKey(ref: ContentRef): string | null {
   if (ref.tmdbId) return `tmdb:${ref.kind}:${ref.tmdbId}`;
   if (ref.iaId) return `ia:${ref.iaId}`;
   if (ref.jellyfinId) return `jf:${ref.jellyfinId}`;
+  if (ref.plexId) return `plex:${ref.plexId}`;
+  if (ref.libraryId) return ref.libraryId.startsWith('File:') ? `commons:${ref.libraryId}` : `nasa:${ref.libraryId}`;
   return null;
 }
 

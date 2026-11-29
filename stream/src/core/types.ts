@@ -2,7 +2,7 @@
  *  playback sources (where, if anywhere, it can legally be played). */
 
 export type MediaKind = 'movie' | 'tv';
-export type MetaSource = 'tmdb' | 'ia' | 'jellyfin';
+export type MetaSource = 'tmdb' | 'ia' | 'jellyfin' | 'plex' | 'commons' | 'nasa';
 
 export interface Title {
   /** Stable key, e.g. tmdb:movie:603, ia:night_of_the_living_dead_dvd, jf:<id> */
@@ -21,7 +21,12 @@ export interface Title {
   tmdbId?: number;
   imdbId?: string;
   iaId?: string;
+  /** Jellyfin/Emby item: "serverId/itemId" (a bare id = first server, legacy). */
   jellyfinId?: string;
+  /** Plex item: "serverId/ratingKey". */
+  plexId?: string;
+  /** Wikimedia Commons file title or NASA asset id, when the title came from there. */
+  libraryId?: string;
   source: MetaSource;
   /** Extra names used for fuzzy matching across providers. */
   altTitles?: string[];
@@ -75,6 +80,8 @@ export interface ContentRef {
   imdbId?: string;
   iaId?: string;
   jellyfinId?: string;
+  plexId?: string;
+  libraryId?: string;
   altTitles?: string[];
   season?: number;
   episode?: number;
@@ -130,6 +137,13 @@ export interface StreamCandidate {
   retarget?: (bitrateBps: number) => StreamCandidate;
   /** Target bitrate this transcode was requested at. */
   targetBitrate?: number;
+  /** Personal-server item behind this stream (for progress reporting). */
+  server?: { id: string; itemId: string; mediaSourceId?: string; playSessionId?: string };
+  /**
+   * A whole file that may be saved for offline use (licence/permission checked by
+   * the provider). Absent = streaming only.
+   */
+  download?: DownloadOption;
   /** Free-form diagnostics shown in the source panel. */
   notes?: string[];
 }
@@ -142,4 +156,18 @@ export class ProviderError extends Error {
     super(message);
     this.name = 'ProviderError';
   }
+}
+
+export interface DownloadOption {
+  url: string;
+  label: string;
+  /** Server supports Range, so interrupted downloads continue where they stopped. */
+  resumable: boolean;
+  sizeBytes?: number;
+  height?: number;
+  bitrate?: number;
+  mime?: string;
+  headers?: Record<string, string>;
+  /** Why this may be saved (licence or server permission). */
+  permission?: string;
 }

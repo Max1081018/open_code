@@ -114,3 +114,16 @@ describe('local-first sync', () => {
     expect((s.rows.get('progress\u0000movie:9')!.value as any).position).toBe(999);
   });
 });
+
+describe('private keys', () => {
+  it('never pushes local-only records (pasted links), even on first sign-in', async () => {
+    const s = fakeServer();
+    const outbox = createOutbox('lo.outbox');
+    const progress = new SyncedMap<any>('progress', 'lo.progress', outbox, 100, (k) => k.startsWith('url:'));
+    progress.set('url:https://cdn.example/v.m3u8?token=SECRET', { position: 5 });
+    progress.set('tmdb:movie:1', { position: 9 });
+    const engine = new SyncEngine({ progress }, outbox, { debounceMs: 1e9, ns: 'lo' });
+    await engine.attach('u9', s.remote);
+    expect([...s.rows.keys()]).toEqual(['progress\u0000tmdb:movie:1']);
+  });
+});

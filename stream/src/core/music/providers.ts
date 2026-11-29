@@ -16,7 +16,10 @@ import type { Album, AudioRendition, Track } from './types';
 import { getJson } from '../net/http';
 import { cached } from '../store/kv';
 import { settings } from '../store/state';
-import { authHeader } from '../providers/jellyfin';
+import { mbFetch, mbImage, mbItemsPath, mbKeyParam } from '../providers/jellyfin';
+import { plexMusicSearch } from '../providers/plex';
+import { commonsSearch, commonsLicense, commonsTitleName } from '../providers/libraries';
+import { mbServers, plexServers, splitRef, joinRef, type MediaServer } from '../servers/servers';
 import { iaThumb, stripHtml } from '../providers/internetArchive';
 import type { ProfileParams } from '../playback/profiles';
 
@@ -153,12 +156,7 @@ export async function iaAlbum(id: string, signal?: AbortSignal): Promise<Album> 
   };
 }
 
-// ---------------- Jellyfin ----------------
-
-function jf() {
-  const j = settings.get().jellyfin;
-  return j.baseUrl && j.token ? { base: j.baseUrl.replace(/\/+$/, ''), token: j.token, userId: j.userId } : null;
-}
+// ---------------- Jellyfin / Emby / Plex ----------------
 
 interface JfAudio {
   Id: string;
@@ -174,31 +172,30 @@ interface JfAudio {
   Type: string;
 }
 
-function jfTrack(c: NonNullable<ReturnType<typeof jf>>, i: JfAudio): Track {
-  const art = i.AlbumId && i.AlbumPrimaryImageTag ? `${c.base}/Items/${i.AlbumId}/Images/Primary?maxWidth=300&tag=${i.AlbumPrimaryImageTag}` : i.ImageTags?.Primary ? `${c.base}/Items/${i.Id}/Images/Primary?maxWidth=300&tag=${i.ImageTags.Primary}` : null;
+function mbTrack(s: MediaServer, i: JfAudio): Track {
+  const art = i.AlbumId && i.AlbumPrimaryImageTag ? mbImage(s, i.AlbumId, i.AlbumPrimaryImageTag) : mbImage(s, i.Id, i.ImageTags?.Primary);
   // The <audio> element cannot send headers, so the key goes in the URL here.
   const uni = (bitrate: number, label: string): AudioRendition => ({
-    url: `${c.base}/Audio/${i.Id}/universal?${new URLSearchParams({
-      UserId: c.userId,
+    url: `${s.baseUrl}/Audio/${i.Id}/universal?${new URLSearchParams({
+      UserId: s.userId || '',
       DeviceId: 'openstream-web',
       MaxStreamingBitrate: String(bitrate),
       Container: 'opus,webm|opus,mp3,aac,m4a|aac,ogg,flac',
       TranscodingContainer: 'mp3',
       TranscodingProtocol: 'http',
       AudioCodec: 'mp3',
-      ApiKey: c.token,
-    })}`,
+    })}&${mbKeyParam(s)}`,
     mime: 'audio/mpeg',
     bitrate,
     label,
   });
   return {
-    id: `jf:${i.Id}`,
+    id: `jf:${joinRef(s, i.Id)}`,
     provider: 'jellyfin',
     title: i.Name,
     artist: i.AlbumArtist || i.Artists?.[0],
-    album: i.Album,
-    albumId: i.AlbumId ? `jf:${i.AlbumId}` : undefined,
+    album: i.AlbumId ? i.Album : undefined,
+    albumId: i.AlbumId ? `jf:${joinRef(s, i.AlbumId)}` : undefined,
     artwork: art,
     durationSec: i.RunTimeTicks ? i.RunTimeTicks / 1e7 : undefined,
     // The server transcodes to whatever cap we ask; offer a ladder.
@@ -206,25 +203,86 @@ function jfTrack(c: NonNullable<ReturnType<typeof jf>>, i: JfAudio): Track {
   };
 }
 
-async function jfGet<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const c = jf()!;
-  return getJson<T>(`${c.base}${path}`, { signal, timeoutMs: 10_000, headers: { Authorization: authHeader(c.token) } });
-}
-
+/** Tracks from every connected server (Jellyfin, Emby and Plex), searched concurrently. */
 export async function jellyfinMusicSearch(query: string, signal?: AbortSignal): Promise<Track[]> {
-  const c = jf();
-  if (!c) return [];
-  const q = query ? `&searchTerm=${encodeURIComponent(query)}` : '&SortBy=DateCreated&SortOrder=Descending';
-  const d = await jfGet<{ Items: JfAudio[] }>(`/Items?Recursive=true&IncludeItemTypes=Audio&Limit=40${q}&userId=${c.userId}`, signal);
-  return d.Items.map((i) => jfTrack(c, i));
+  const q = query ? `searchTerm=${encodeURIComponent(query)}` : 'SortBy=DateCreated&SortOrder=Descending';
+  const lists = await Promise.allSettled([
+    ...mbServers().map((s) => mbFetch<{ Items: JfAudio[] }>(s, mbItemsPath(s, `Recursive=true&IncludeItemTypes=Audio&Limit=40&${q}`), { signal }).then((d) => d.Items.map((i) => mbTrack(s, i)))),
+    ...plexServers().map((s) => plexMusicSearch(s, query, signal) as Promise<Track[]>),
+  ]);
+  return lists.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
 }
 
-export async function jellyfinAlbum(albumId: string, signal?: AbortSignal): Promise<Album> {
-  const c = jf();
-  if (!c) throw new Error('Jellyfin not connected');
-  const d = await jfGet<{ Items: JfAudio[] }>(`/Items?ParentId=${albumId}&IncludeItemTypes=Audio&Recursive=true&SortBy=ParentIndexNumber,IndexNumber&userId=${c.userId}`, signal);
-  const tracks = d.Items.map((i) => jfTrack(c, i));
-  return { id: `jf:${albumId}`, provider: 'jellyfin', title: tracks[0]?.album || 'Album', artist: tracks[0]?.artist, artwork: tracks[0]?.artwork, tracks };
+export async function jellyfinAlbum(ref: string, signal?: AbortSignal): Promise<Album> {
+  const { server: s, itemId } = splitRef(ref, 'mb');
+  if (!s) throw new Error('That server is no longer connected');
+  const d = await mbFetch<{ Items: JfAudio[] }>(s, mbItemsPath(s, `ParentId=${itemId}&IncludeItemTypes=Audio&Recursive=true&SortBy=ParentIndexNumber,IndexNumber`), { signal });
+  const tracks = d.Items.map((i) => mbTrack(s, i));
+  return { id: `jf:${ref}`, provider: 'jellyfin', title: tracks[0]?.album || 'Album', artist: tracks[0]?.artist, artwork: tracks[0]?.artwork, tracks };
+}
+
+// ---------------- Wikimedia Commons audio ----------------
+
+export async function commonsMusicSearch(query: string, signal?: AbortSignal): Promise<Track[]> {
+  const hits = await commonsSearch(query, 'audio', signal, 20);
+  return hits
+    .filter((h) => /^audio\//.test(h.info.mime) || /^application\/ogg/.test(h.info.mime))
+    .map((h) => {
+      const lic = commonsLicense(h.info);
+      const mp3 = (h.info.derivatives || []).find((d) => /mpeg|mp3/.test(d.type));
+      const renditions: AudioRendition[] = [];
+      if (mp3) renditions.push({ url: mp3.src, mime: 'audio/mpeg', label: 'MP3', bitrate: mp3.bandwidth || 128_000 });
+      renditions.push({ url: h.info.url, mime: h.info.mime, label: h.info.mime.split('/')[1].toUpperCase(), bitrate: h.info.duration ? Math.round((h.info.size * 8) / h.info.duration) : undefined });
+      return {
+        id: `commons:${h.file}`,
+        provider: 'commons' as const,
+        title: commonsTitleName(h.file),
+        artist: lic,
+        durationSec: h.info.duration,
+        artwork: null,
+        renditions: renditions.filter((r) => canPlayAudio(r.mime)),
+        license: lic,
+      };
+    })
+    .filter((t) => t.renditions.length);
+}
+
+// ---------------- Jamendo (needs the user's free client id) ----------------
+
+interface JamendoTrack {
+  id: string;
+  name: string;
+  artist_name: string;
+  album_name?: string;
+  album_id?: string;
+  image?: string;
+  duration?: number;
+  audio: string;
+  audiodownload?: string;
+  audiodownload_allowed?: boolean;
+  license_ccurl?: string;
+}
+
+export async function jamendoSearch(query: string, signal?: AbortSignal): Promise<Track[]> {
+  const id = settings.get().jamendoClientId?.trim();
+  if (!id) return [];
+  const p = new URLSearchParams({ client_id: id, format: 'json', limit: '30', audioformat: 'mp32', include: 'licenses' });
+  if (query) p.set('search', query);
+  else p.set('order', 'popularity_week');
+  const d = await getJson<{ headers: { status: string; error_message?: string }; results: JamendoTrack[] }>(`https://api.jamendo.com/v3.0/tracks/?${p}`, { signal, timeoutMs: 10_000 });
+  if (d.headers.status !== 'success') throw new Error(d.headers.error_message || 'Jamendo error');
+  return d.results.map((t) => ({
+    id: `jamendo:${t.id}`,
+    provider: 'jamendo' as const,
+    title: t.name,
+    artist: t.artist_name,
+    album: t.album_name,
+    artwork: t.image || null,
+    durationSec: t.duration,
+    license: t.license_ccurl,
+    renditions: [{ url: t.audio, mime: 'audio/mpeg', bitrate: 96_000, label: 'MP3 96 kb/s' }],
+    download: t.audiodownload_allowed && t.audiodownload ? t.audiodownload : undefined,
+  }));
 }
 
 // ---------------- Radio Browser ----------------
@@ -241,25 +299,32 @@ interface RbStation {
   hls?: number;
 }
 
-let rbBase: string | null = null;
-async function radioBase(): Promise<string> {
-  if (rbBase) return rbBase;
-  // Official mirrors; pick one at random as the API docs ask.
-  const mirrors = ['https://de1.api.radio-browser.info', 'https://de2.api.radio-browser.info', 'https://fi1.api.radio-browser.info'];
-  rbBase = mirrors[Math.floor(Math.random() * mirrors.length)];
-  return rbBase;
+const RB_MIRRORS = ['https://de1.api.radio-browser.info', 'https://de2.api.radio-browser.info', 'https://fi1.api.radio-browser.info', 'https://at1.api.radio-browser.info'];
+let rbPreferred = Math.floor(Math.random() * RB_MIRRORS.length);
+
+/** Radio Browser runs several mirrors; try them in turn so one being down never matters. */
+async function radioGet<T>(path: string, signal?: AbortSignal): Promise<T> {
+  let last: unknown;
+  for (let i = 0; i < RB_MIRRORS.length; i++) {
+    const idx = (rbPreferred + i) % RB_MIRRORS.length;
+    try {
+      const r = await getJson<T>(`${RB_MIRRORS[idx]}${path}`, { signal, timeoutMs: 7000, retries: 0 });
+      rbPreferred = idx;
+      return r;
+    } catch (e) {
+      if (signal?.aborted) throw e;
+      last = e;
+    }
+  }
+  throw last;
 }
 
 export async function radioSearch(opts: { name?: string; tag?: string; limit?: number; signal?: AbortSignal; profile?: ProfileParams }): Promise<Track[]> {
-  const base = await radioBase();
   const p = new URLSearchParams({ limit: String(opts.limit ?? 30), hidebroken: 'true', order: 'clickcount', reverse: 'true' });
   if (opts.name) p.set('name', opts.name);
   if (opts.tag) p.set('tag', opts.tag);
-  const url = `${base}/json/stations/search?${p}`;
-  const list = await cached(`rb:${url}`, 3600_000, () => getJson<RbStation[]>(url, { signal: opts.signal, timeoutMs: 10_000 }).catch(async (e) => {
-    rbBase = null; // try another mirror next time
-    throw e;
-  }));
+  const path = `/json/stations/search?${p}`;
+  const list = await cached(`rb:${path}`, 3600_000, () => radioGet<RbStation[]>(path, opts.signal));
   const cap = opts.profile?.audioBitrate ? opts.profile.audioBitrate * 2.5 : Infinity;
   return list
     .filter((s) => s.url_resolved.startsWith('https://')) // http streams are blocked in a secure page
@@ -285,8 +350,7 @@ export async function radioSearch(opts: { name?: string; tag?: string; limit?: n
 /** Tell Radio Browser a station was played (the API asks clients to do this). */
 export async function radioClick(id: string) {
   try {
-    const base = await radioBase();
-    await fetch(`${base}/json/url/${id.replace('radio:', '')}`, { method: 'GET' });
+    await radioGet(`/json/url/${id.replace('radio:', '')}`);
   } catch {
     /* best effort */
   }

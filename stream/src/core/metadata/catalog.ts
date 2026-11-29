@@ -1,6 +1,7 @@
 /**
  * One façade over every metadata source. Keys say where a title's metadata lives:
- *   tmdb:movie:603 · ia:<identifier> · jf:<jellyfin id>
+ *   tmdb:movie:603 · ia:<identifier> · jf:<server>/<item> · plex:<server>/<ratingKey>
+ *   commons:File:<name> · nasa:<nasa_id>
  * Playable-source lookup is a separate step (sources/engine.ts): finding metadata
  * never implies a working stream, and lacking a stream never hides a title.
  */
@@ -8,6 +9,8 @@ import type { ContentRef, Episode, Title, TitleDetails } from '../types';
 import * as tmdb from './tmdb';
 import { iaMetadata, iaEpisodes, iaThumb, stripHtml, iaSearch, docToTitle } from '../providers/internetArchive';
 import { jellyfinEpisodes, jellyfinItem } from '../providers/jellyfin';
+import { plexEpisodes, plexItem } from '../providers/plex';
+import { commonsDetails, nasaDetails } from '../providers/libraries';
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
@@ -34,18 +37,33 @@ export async function getDetails(key: string, signal?: AbortSignal): Promise<Tit
     };
   }
   if (src === 'jf') {
-    const t = await jellyfinItem(a, signal);
+    const t = await jellyfinItem(key.slice(3), signal);
     const eps = t.kind === 'tv' ? await jellyfinEpisodes(t.jellyfinId!, signal) : [];
-    const seasons = [...new Set(eps.map((e) => e.season))].map((s) => ({ season: s, name: `Season ${s}`, episodeCount: eps.filter((e) => e.season === s).length }));
-    return { ...t, seasons: t.kind === 'tv' ? seasons : undefined };
+    return { ...t, seasons: t.kind === 'tv' ? seasonsOf(eps) : undefined };
   }
+  if (src === 'plex') {
+    const t = await plexItem(key.slice(5), signal);
+    const eps = t.kind === 'tv' ? await plexEpisodes(t.plexId!, signal) : [];
+    return { ...t, seasons: t.kind === 'tv' ? seasonsOf(eps) : undefined };
+  }
+  if (src === 'commons') {
+    const d = await commonsDetails(key.slice(8), signal);
+    return { ...d.title, genres: [d.license] };
+  }
+  if (src === 'nasa') return { ...(await nasaDetails(key.slice(5), signal)), genres: ['NASA', 'Public domain'] };
+  void a;
   throw new Error(`Unknown title key ${key}`);
+}
+
+function seasonsOf(eps: Episode[]) {
+  return [...new Set(eps.map((e) => e.season))].sort((x, y) => x - y).map((n) => ({ season: n, name: `Season ${n}`, episodeCount: eps.filter((e) => e.season === n).length }));
 }
 
 export async function getEpisodes(d: TitleDetails, season: number, signal?: AbortSignal): Promise<Episode[]> {
   if (d.source === 'tmdb' && d.tmdbId) return tmdb.season(d.tmdbId, season, signal);
   if (d.source === 'ia' && d.iaId) return iaEpisodes(await iaMetadata(d.iaId, signal)).filter((e) => e.season === season || season === 1);
   if (d.source === 'jellyfin' && d.jellyfinId) return (await jellyfinEpisodes(d.jellyfinId, signal)).filter((e) => e.season === season);
+  if (d.source === 'plex' && d.plexId) return (await plexEpisodes(d.plexId, signal)).filter((e) => e.season === season);
   return [];
 }
 
@@ -60,6 +78,8 @@ export function contentRef(d: TitleDetails | Title, ep?: Episode): ContentRef {
     imdbId: d.imdbId,
     iaId: d.iaId,
     jellyfinId: d.jellyfinId,
+    plexId: d.plexId,
+    libraryId: d.libraryId,
     altTitles: [d.originalTitle, ...(d.altTitles || [])].filter((x): x is string => !!x && x !== d.title).slice(0, 25),
     season: ep?.season,
     episode: ep?.episode,

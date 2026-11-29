@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'preact/compat';
 import { useEffect, useState } from 'preact/hooks';
-import { useRoute, href } from './router';
+import { useRoute, href, go } from './router';
 import { Icon } from './components/Icon';
 import { Spinner } from './components/Cards';
 import { useAdaptiveConcurrency, useNet } from './hooks';
@@ -17,6 +17,8 @@ const Library = lazy(() => import('./views/Library').then((m) => ({ default: m.L
 const Profile = lazy(() => import('./views/Profile').then((m) => ({ default: m.Profile })));
 const Music = lazy(() => import('./views/Music').then((m) => ({ default: m.Music })));
 const AlbumView = lazy(() => import('./views/Album').then((m) => ({ default: m.AlbumView })));
+const Sources = lazy(() => import('./views/Sources').then((m) => ({ default: m.Sources })));
+const LinkView = lazy(() => import('./views/Link').then((m) => ({ default: m.Link })));
 const NowPlaying = lazy(() => import('./views/NowPlaying').then((m) => ({ default: m.NowPlaying })));
 
 /** Bottom bar on phones (5 thumb-reachable tabs); Search and Profile live in the top bar. */
@@ -44,7 +46,7 @@ function section(top: string, sub?: string) {
   if (top === 'browse') return sub === 'tv' ? 'tv' : 'movies';
   if (top === 'anime' || top === 'trending') return 'movies';
   if (top === 'album' || top === 'nowplaying') return 'music';
-  if (top === 'settings') return 'profile';
+  if (top === 'settings' || top === 'sources') return 'profile';
   return top;
 }
 
@@ -61,6 +63,21 @@ export function App() {
     window.addEventListener('scroll', on, { passive: true });
     return () => window.removeEventListener('scroll', on);
   }, []);
+  // Paste a media link anywhere (outside text fields) to play it.
+  useEffect(() => {
+    const on = (e: ClipboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t?.closest?.('input, textarea, [contenteditable]')) return;
+      const text = e.clipboardData?.getData('text')?.trim() || '';
+      if (/^https?:\/\/\S+$/i.test(text)) {
+        e.preventDefault();
+        go('link', { url: text });
+      }
+    };
+    document.addEventListener('paste', on);
+    return () => document.removeEventListener('paste', on);
+  }, []);
+
   // New screen starts at the top, like a native app.
   useEffect(() => window.scrollTo(0, 0), [top, route.path[1]]);
 
@@ -101,6 +118,12 @@ export function App() {
       break;
     case 'library':
       view = <Library tab={route.path[1]} />;
+      break;
+    case 'sources':
+      view = <Sources />;
+      break;
+    case 'link':
+      view = <LinkView key={route.query.get('url')} url={route.query.get('url') || ''} />;
       break;
     case 'profile':
     case 'settings':

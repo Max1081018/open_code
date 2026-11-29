@@ -13,7 +13,7 @@
 import type { Title } from '../types';
 import * as tmdb from './tmdb';
 import { internetArchiveProvider } from '../providers/internetArchive';
-import { jellyfinProvider } from '../providers/jellyfin';
+import { registry, isEnabled } from '../providers/registry';
 import { bestSimilarity, parseQuery, titleKey, typoTolerantVariant, type ParsedQuery } from '../text';
 import { isAbort } from '../net/http';
 import { settings } from '../store/state';
@@ -57,6 +57,8 @@ export function mergeTitles(lists: { source: string; items: Title[] }[]): (Title
           imdbId: cur.imdbId ?? t.imdbId,
           iaId: cur.iaId ?? t.iaId,
           jellyfinId: cur.jellyfinId ?? t.jellyfinId,
+          plexId: cur.plexId ?? t.plexId,
+          libraryId: cur.libraryId ?? t.libraryId,
           poster: base.poster || cur.poster || t.poster,
           matchedVia: cur.matchedVia ?? t.matchedVia,
           sources: [...new Set([...cur.sources, source])],
@@ -77,7 +79,7 @@ export function rankHits(q: ParsedQuery, items: (Title & { sources: string[] })[
       const pop = t.source === 'tmdb' ? Math.log1p(t.popularity || 0) / Math.log1p(maxPop) : Math.min(1, Math.log10((t.popularity || 1) + 1) / 6);
       const yearScore = q.year ? (t.year === q.year ? 1 : t.year && Math.abs(t.year - q.year) <= 1 ? 0.5 : 0) : 0.5;
       const kindScore = q.kind ? (t.kind === q.kind ? 1 : 0) : 0.5;
-      const playable = t.sources.some((s) => s === 'jellyfin' || s === 'ia') ? 1 : 0;
+      const playable = t.sources.some((s) => s !== 'tmdb') ? 1 : 0;
       const score = 0.6 * relevance + 0.15 * pop + 0.1 * yearScore + 0.05 * kindScore + 0.1 * playable;
       return { ...t, score };
     })
@@ -141,8 +143,12 @@ export async function unifiedSearch(raw: string, { signal, onUpdate }: SearchOpt
   }
   if (settings.get().providers['internet-archive']?.enabled !== false)
     jobs.push(run('ia', () => internetArchiveProvider.search!(q.text, signal)));
-  if (jellyfinProvider.isConfigured() && settings.get().providers.jellyfin?.enabled !== false)
-    jobs.push(run('jellyfin', () => jellyfinProvider.search!(q.text, signal)));
+  // Every enabled provider that can search its own catalogue (servers, free libraries).
+  for (const { adapter } of registry()) {
+    if (!adapter.search || adapter.id === 'internet-archive' || !isEnabled(adapter.id) || !adapter.isConfigured()) continue;
+    const name = adapter.id.startsWith('server:') ? 'servers' : adapter.id;
+    jobs.push(run(`${name}:${adapter.id}`, () => adapter.search!(q.text, signal)));
+  }
   await Promise.all(jobs);
   return emit(true);
 }
