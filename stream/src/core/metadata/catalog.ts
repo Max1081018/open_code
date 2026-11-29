@@ -11,6 +11,7 @@ import { iaMetadata, iaEpisodes, iaThumb, stripHtml, iaSearch, docToTitle } from
 import { jellyfinEpisodes, jellyfinItem } from '../providers/jellyfin';
 import { plexEpisodes, plexItem } from '../providers/plex';
 import { commonsDetails, nasaDetails } from '../providers/libraries';
+import { indexedTitles } from '../offline/titleIndex';
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
@@ -46,11 +47,20 @@ export async function getDetails(key: string, signal?: AbortSignal): Promise<Tit
     const eps = t.kind === 'tv' ? await plexEpisodes(t.plexId!, signal) : [];
     return { ...t, seasons: t.kind === 'tv' ? seasonsOf(eps) : undefined };
   }
-  if (src === 'commons') {
-    const d = await commonsDetails(key.slice(8), signal);
-    return { ...d.title, genres: [d.license] };
+  if (src === 'commons' || src === 'nasa') {
+    try {
+      if (src === 'commons') {
+        const d = await commonsDetails(key.slice(8), signal);
+        return { ...d.title, genres: [d.license] };
+      }
+      return { ...(await nasaDetails(key.slice(5), signal)), genres: ['NASA', 'Public domain'] };
+    } catch (e) {
+      // The library is unreachable or rate-limiting: show what search already told us.
+      const known = (await indexedTitles()).find((t) => t.key === key);
+      if (known) return { ...known };
+      throw e;
+    }
   }
-  if (src === 'nasa') return { ...(await nasaDetails(key.slice(5), signal)), genres: ['NASA', 'Public domain'] };
   void a;
   throw new Error(`Unknown title key ${key}`);
 }

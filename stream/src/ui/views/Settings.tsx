@@ -3,6 +3,7 @@ import { settings, type Settings as S } from '../../core/store/state';
 import { getJson } from '../../core/net/http';
 import { usePersisted, useNet } from '../hooks';
 import { PROFILE_LABELS } from '../../core/playback/profiles';
+import { usage } from '../../core/usage';
 
 const fmtBps = (b: number) => (!b ? 'not measured yet' : b >= 1e6 ? `${(b / 1e6).toFixed(2)} Mb/s` : `${Math.round(b / 1e3)} kb/s`);
 
@@ -57,6 +58,8 @@ export function TmdbSection() {
 export function PlaybackSection() {
   const s = usePersisted(settings);
   const net = useNet();
+  const used = usePersisted(usage);
+  const month = used[new Date().toISOString().slice(0, 7)] || 0;
   return (
     <section class="card-section">
       <h2>Playback</h2>
@@ -74,6 +77,7 @@ export function PlaybackSection() {
         <span>Preferred subtitle language</span>
         <input value={s.subtitleLanguage} onChange={(e) => set('subtitleLanguage', (e.target as HTMLInputElement).value.slice(0, 2).toLowerCase())} placeholder="en" />
       </label>
+      <p class="small"><b>Data used this month (video and music on this device):</b> {month > 1e9 ? `${(month / 1e9).toFixed(2)} GB` : `${Math.round(month / 1e6)} MB`}</p>
       <p class="muted small">
         Connection right now: {net.quality} · {fmtBps(net.bandwidthBps)}
         {net.rttMs ? ` · ${Math.round(net.rttMs)} ms latency` : ''} · stability {Math.round(net.stability * 100)}%. Measured from real downloads; it can't make your

@@ -13,7 +13,7 @@
  * links (a NAS at home) are allowed because they are the user's own.
  */
 import { readCapped } from '../sources/probe';
-import { parseM3u8, parseMpd, sniffContainer } from '../sources/hlsParse';
+import { parseM3u8, parseMpd, sniffContainer, isVideoRep } from '../sources/hlsParse';
 import { guessProtocol } from '../providers/direct';
 
 export interface LinkTrack {
@@ -186,7 +186,7 @@ export async function inspectLink(raw: string, opts: { auth?: string; signal?: A
       const text = new TextDecoder().decode(bytes);
       if (/<ContentProtection\b/i.test(text)) return { ...base, drm: 'DRM-protected', error: 'This stream is DRM-protected. Protected streams can only be played by the service that owns them.' };
       const info = parseMpd(text);
-      const vids = info.representations.filter((r) => !r.mimeType || r.mimeType.startsWith('video') || r.height);
+      const vids = info.representations.filter(isVideoRep);
       base.levels = vids.map((r) => ({ height: r.height, bandwidth: r.bandwidth, codecs: r.codecs }));
       base.audioTracks = [...text.matchAll(/<AdaptationSet[^>]*(?:contentType="audio"|mimeType="audio\/[^"]*")[^>]*>/g)].map((m, i) => ({ name: m[0].match(/lang="([^"]*)"/)?.[1] || `Audio ${i + 1}`, lang: m[0].match(/lang="([^"]*)"/)?.[1] }));
       base.subtitles = [...text.matchAll(/<AdaptationSet[^>]*(?:contentType="text"|mimeType="(?:text\/vtt|application\/ttml\+xml)")[^>]*>/g)].map((m, i) => ({ name: m[0].match(/lang="([^"]*)"/)?.[1] || `Subtitles ${i + 1}`, lang: m[0].match(/lang="([^"]*)"/)?.[1] }));

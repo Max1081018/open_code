@@ -13,6 +13,7 @@ import { pickRendition, radioClick } from './providers';
 import { activeProfile } from '../quality';
 import { settings, played } from '../store/state';
 import { readJson, writeJson } from '../store/kv';
+import { downloadedUrl } from '../offline/downloads';
 
 export type Repeat = 'off' | 'all' | 'one';
 
@@ -158,7 +159,9 @@ class AudioPlayer {
     const t = this.current;
     if (!t) return;
     const a = this.audio();
-    const r = pickRendition(t, activeProfile());
+    // A downloaded copy plays from the device (offline, no data used).
+    const local = await downloadedUrl(`audio:${t.id}`);
+    const r = local ? { url: local, mime: 'audio/mpeg', label: 'On this device' } : pickRendition(t, activeProfile());
     this.hls?.destroy();
     this.hls = null;
     this.set({ buffering: true, error: undefined, rendition: r.label, position: at });

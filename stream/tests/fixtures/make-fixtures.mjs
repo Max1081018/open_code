@@ -7,6 +7,10 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), 'media');
 const DUR = Number(process.env.FIXTURE_SECONDS || 120);
+const ffq = (args) => execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...args], { stdio: 'inherit' });
+// Small extras that later versions of the tests need (cheap to make).
+mkdirSync(root, { recursive: true });
+if (!existsSync(join(root, 'audio.mp3'))) ffq(['-f', 'lavfi', '-i', 'sine=frequency=330:sample_rate=44100:duration=60', '-c:a', 'libmp3lame', '-b:a', '96k', join(root, 'audio.mp3')]);
 if (existsSync(join(root, 'hls', 'master.m3u8')) && !process.argv.includes('--force')) {
   console.log('fixtures exist (use --force to rebuild)');
   process.exit(0);

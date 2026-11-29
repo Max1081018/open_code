@@ -10,7 +10,7 @@
 import type { StreamCandidate } from '../types';
 import { fetchWithTimeout, anySignal, TimeoutError, isAbort } from '../net/http';
 import type { NetworkMonitor } from '../net/monitor';
-import { parseM3u8, parseMpd, sniffContainer, type Variant } from './hlsParse';
+import { parseM3u8, parseMpd, sniffContainer, isVideoRep, type Variant } from './hlsParse';
 
 export interface ProbeResult {
   ok: boolean;
@@ -219,7 +219,7 @@ export async function probe(c: StreamCandidate, opts: ProbeOpts = {}): Promise<P
     if (m.status >= 400) return fail(`Manifest HTTP ${m.status}`, { ttfbMs: m.ttfbMs });
     const info = parseMpd(new TextDecoder().decode(m.bytes));
     const variants = info.representations
-      .filter((r) => !r.mimeType || r.mimeType.startsWith('video'))
+      .filter(isVideoRep)
       .map((r) => ({ bandwidth: r.bandwidth, height: r.height, codecs: r.codecs, uri: c.url }));
     const supported = variants.some((v) => mseSupports(v.codecs));
     return {

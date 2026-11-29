@@ -430,6 +430,85 @@ async function appOfflineDownload() {
   });
 }
 
+/** Universal link player: paste-anywhere → inspector → the right player. */
+async function appLinks() {
+  return withPage({ name: 'links' }, async (page) => {
+    const out = {};
+    await page.goto(`http://localhost:${PORT.engine}/#/library`);
+    await page.waitForSelector('.page-title');
+    // Paste a link anywhere (not in a text field).
+    const t0 = Date.now();
+    await page.evaluate((u) => {
+      const dt = new DataTransfer();
+      dt.setData('text/plain', u);
+      document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true }));
+    }, `${FX}/m/-/hls/master.m3u8`);
+    await page.waitForFunction(() => document.querySelector('video')?.currentTime > 0.3, null, { timeout: 30000 });
+    out.pasteHlsToFirstFrameMs = Date.now() - t0;
+    out.hlsRoute = (await page.evaluate(() => location.hash)).slice(0, 12);
+    // Audio link → music player.
+    await page.goto(`http://localhost:${PORT.engine}/#/link?url=${encodeURIComponent(`${FX}/m/-/audio.mp3`)}`);
+    await page.waitForFunction(() => document.querySelector('audio')?.currentTime > 0.3, null, { timeout: 30000 });
+    out.audioRoute = await page.evaluate(() => location.hash);
+    // Inspector details for a link with problems.
+    await page.goto(`http://localhost:${PORT.engine}/#/link?url=${encodeURIComponent(`${FX}/m/html/hls/master.m3u8`)}`);
+    await page.waitForSelector('.link-report', { timeout: 20000 });
+    out.htmlLinkMessage = (await page.locator('.link-report').innerText()).split('\n').slice(0, 2).join(' / ');
+    await page.goto(`http://localhost:${PORT.engine}/#/link?url=${encodeURIComponent('javascript:alert(1)')}`);
+    await page.waitForSelector('.link-report', { timeout: 20000 });
+    out.unsafeLinkMessage = (await page.locator('.link-report').innerText()).split('\n').slice(0, 2).join(' / ');
+    return out;
+  });
+}
+
+/** Download manager on a hostile link: throttled, 30% of transfers cut mid-body. */
+async function appDownloadsV2() {
+  return withPage({ name: 'downloads-v2' }, async (page) => {
+    await fxReset();
+    await page.goto(`http://localhost:${PORT.engine}/#/library/downloads`);
+    await page.waitForSelector('.page-title');
+    const url = `${FX}/m/rate=600000,fail=0.3/mp4/240p.mp4`;
+    const r = await page.evaluate(async (u) => {
+      const d = await import('/src/core/offline/downloads.ts');
+      const t0 = performance.now();
+      const id1 = await d.startDownload({ id: 'video:test-a', url: u, kind: 'video', title: 'Flaky 240p', mime: 'video/mp4', ref: { key: 'url:' + u } });
+      // Same file requested again (another screen / double tap): must not download twice.
+      const id2 = await d.startDownload({ id: 'video:test-b', url: u, kind: 'video', title: 'Flaky 240p again', mime: 'video/mp4' });
+      let maxSpeed = 0;
+      let sawEta = false;
+      while (!['done', 'error'].includes(d.downloads.get()[id1].state)) {
+        const e = d.downloads.get()[id1];
+        maxSpeed = Math.max(maxSpeed, e.speed || 0);
+        if (e.speed && e.total) sawEta = true;
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      const e = d.downloads.get()[id1];
+      // Server-side byte count for this file alone (before the cancel test below).
+      const served = (await (await fetch('http://localhost:4300/control/stats')).json()).bytes;
+      // Cancel: start another and cancel it half-way.
+      const u2 = u.replace('240p', '480p');
+      await d.startDownload({ id: 'video:test-c', url: u2, kind: 'video', title: 'Cancel me' });
+      await new Promise((r) => setTimeout(r, 1500));
+      await d.cancelDownload('video:test-c');
+      return { servedForFile: served, state: e.state, error: e.error, totalBytes: e.total, ms: Math.round(performance.now() - t0), dedupSameId: id1 === id2, entries: Object.keys(d.downloads.get()).length, maxSpeedKBps: Math.round(maxSpeed / 1000), sawEta, resumable: e.resumable, history: d.downloads.history().map((h) => h.outcome) };
+    }, url);
+    const st = await fxStats();
+    // Overhead = bytes the server sent for this file beyond its size (re-fetched after cuts).
+    return { ...r, serverSentBytesInclCancelTest: st.bytes, cutConnections: st.cut, retryOverheadPct: r.totalBytes ? +(((r.servedForFile - r.totalBytes) / r.totalBytes) * 100).toFixed(1) : null };
+  });
+}
+
+/** Sources page: providers listed with health from real pings. */
+async function appSources() {
+  return withPage({ name: 'sources', viewport: { width: 393, height: 851 } }, async (page) => {
+    await page.goto(`http://localhost:${PORT.engine}/#/sources`);
+    await page.waitForSelector('.src-card');
+    await page.waitForTimeout(6000);
+    const cards = await page.locator('.src-card').evaluateAll((els) => els.map((e) => ({ name: e.querySelector('b')?.textContent, state: [...e.classList].find((c) => c.startsWith('st-')), metrics: e.querySelector('.src-metrics')?.textContent?.trim().slice(0, 60) })));
+    return { providers: cards };
+  });
+}
+
 async function searchTiming() {
   return withPage({ name: 'search' }, async (page) => {
     await page.goto(`http://localhost:${PORT.engine}/#/`);
@@ -492,6 +571,9 @@ async function main() {
       ['app-controls', appControls],
       ['app-offline-download', appOfflineDownload],
       ['search', searchTiming],
+      ['app-links', appLinks],
+      ['app-downloads-v2', appDownloadsV2],
+      ['app-sources', appSources],
     ]) {
       if (only.length && !only.includes(name)) continue;
       process.stdout.write(`▶ ${name} … `);

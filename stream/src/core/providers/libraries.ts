@@ -94,11 +94,15 @@ export function commonsLicenceAllowsCopy(lic: string) {
 
 export function commonsToTitle(file: string, info: CommonsInfo): Title {
   const em = info.extmetadata || {};
-  const y = parseInt(strip(em.DateTimeOriginal?.value).match(/\b(18|19|20)\d{2}\b/)?.[0] || '', 10);
+  // "Night of the Living Dead (1968)" → title + year, so the same film from other
+  // sources (TMDB, Internet Archive, your server) merges into one title.
+  const name = commonsTitleName(file);
+  const inName = name.match(/\s*\((18|19|20)\d{2}\)\s*$/);
+  const y = inName ? parseInt(inName[0].replace(/\D/g, ''), 10) : parseInt(strip(em.DateTimeOriginal?.value).match(/\b(18|19|20)\d{2}\b/)?.[0] || '', 10);
   return {
     key: `commons:${file}`,
     kind: 'movie',
-    title: commonsTitleName(file),
+    title: inName ? name.slice(0, inName.index).trim() : name,
     year: Number.isFinite(y) ? y : undefined,
     overview: strip(em.ImageDescription?.value).slice(0, 600),
     poster: info.thumburl || null,

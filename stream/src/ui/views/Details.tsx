@@ -13,7 +13,7 @@ import { videoDownloadId, refTitleKey } from '../../core/providers/offline';
 import { myLinks, addMyLink, removeMyLink, linkKey } from '../../core/providers/myLinks';
 import { sanitizeUrl, redactUrl } from '../../core/links/inspect';
 import { favorites, isFavorite, toggleFavorite } from '../../core/store/state';
-import type { Episode, TitleDetails } from '../../core/types';
+import type { DownloadOption, Episode, TitleDetails } from '../../core/types';
 
 const fmtDate = (d?: string) => (d ? new Date(d).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '');
 
@@ -128,6 +128,8 @@ function WatchButton({ a, watch, label }: { a: Avail; watch: string; label: stri
 
 function DownloadButton({ a, t, ep }: { a: Avail; t: TitleDetails; ep?: Episode }) {
   const dl = usePersisted(downloads);
+  const [pick, setPick] = useState(false);
+  const [err, setErr] = useState('');
   const id = videoDownloadId(t.key, ep?.season, ep?.episode);
   const e = dl[id];
   if (!downloadsSupported()) return null;
@@ -137,20 +139,47 @@ function DownloadButton({ a, t, ep }: { a: Avail; t: TitleDetails; ep?: Episode 
         <Icon name="download" size={18} /> {e.state === 'done' ? 'Downloaded' : e.state === 'error' ? 'Download failed' : `${e.total ? Math.round((e.bytes / e.total) * 100) : 0}%`}
       </a>
     );
-  // Only whole files can be saved (not adaptive streams), and only verified ones.
-  const file = a.st?.sources.find((s) => s.status === 'ok' && s.candidate.protocol === 'progressive' && s.candidate.providerId !== 'offline');
-  if (!file) return null;
-  const c = file.candidate.variants?.[0] && settings.get().qualityProfile !== 'max' ? { ...file.candidate, ...file.candidate.variants[0], id: file.candidate.id } : file.candidate;
+  // Only whole files the source allows saving (licence / server permission), from verified sources.
+  const opts: (DownloadOption & { provider: string })[] = [];
+  for (const s of a.st?.sources || []) {
+    if (s.status !== 'ok') continue;
+    for (const c of [s.candidate, ...(s.candidate.variants || [])]) if (c.download && !opts.some((o) => o.url === c.download!.url)) opts.push({ ...c.download, provider: s.candidate.providerName, height: c.download.height ?? c.height });
+  }
+  if (!opts.length) return null;
+  opts.sort((x, y) => (x.sizeBytes ?? x.bitrate ?? 0) - (y.sizeBytes ?? y.bitrate ?? 0));
+  const start = (o: (typeof opts)[number]) =>
+    startDownload({
+      id,
+      url: o.url,
+      headers: o.headers,
+      kind: 'video',
+      title: t.title,
+      subtitle: ep ? `S${ep.season} E${ep.episode}` : undefined,
+      image: t.poster,
+      mime: o.mime,
+      quality: `${o.label} · ${o.provider}`,
+      permission: o.permission,
+      expectedBytes: o.sizeBytes,
+      ref: { key: t.key, season: ep?.season, episode: ep?.episode },
+    }).then(() => setPick(false), (x) => setErr(String(x?.message || x)));
   return (
-    <button
-      class="btn"
-      title={`Save ${c.label} for offline viewing`}
-      onClick={() =>
-        startDownload({ id, url: c.url, headers: c.headers, kind: 'video', title: t.title, subtitle: ep ? `S${ep.season} E${ep.episode}` : undefined, image: t.poster, mime: c.mimeType, ref: { key: t.key, season: ep?.season, episode: ep?.episode } }).catch(() => {})
-      }
-    >
-      <Icon name="download" size={18} /> Download{c.sizeBytes ? ` (${Math.round(c.sizeBytes / 1e6)} MB)` : ''}
-    </button>
+    <span class="dl-picker">
+      <button class="btn" onClick={() => (opts.length === 1 ? start(opts[0]) : setPick(!pick))}>
+        <Icon name="download" size={18} /> Download{opts.length === 1 && opts[0].sizeBytes ? ` (${Math.round(opts[0].sizeBytes / 1e6)} MB)` : ''}
+      </button>
+      {pick && (
+        <div class="sheet-inline dl-options">
+          {opts.map((o) => (
+            <button key={o.url} class="opt" onClick={() => start(o)}>
+              <span>{o.label}{o.height ? ` · ${o.height}p` : ''} <span class="muted small">· {o.provider}{o.resumable ? '' : ' · no resume'}</span></span>
+              <span class="muted small">{o.sizeBytes ? `${(o.sizeBytes / 1e6).toFixed(0)} MB` : o.bitrate ? `${Math.round(o.bitrate / 1000)} kb/s` : ''}</span>
+            </button>
+          ))}
+          {opts[0]?.permission && <span class="muted small pad">Allowed by: {opts[0].permission}</span>}
+        </div>
+      )}
+      {err && <span class="warn small">{err}</span>}
+    </span>
   );
 }
 

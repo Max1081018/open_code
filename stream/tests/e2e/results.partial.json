@@ -1,11 +1,23 @@
 [
   {
-    "name": "app-controls",
+    "name": "app-downloads-v2",
     "app": {
-      "manualQualityHeight": 240,
-      "playbackRate": 1.5,
-      "keyboardSeekDelta": 10.5,
-      "backClosesMenuNotPlayer": true
+      "servedForFile": 4803868,
+      "state": "done",
+      "totalBytes": 4803868,
+      "ms": 9821,
+      "dedupSameId": true,
+      "entries": 1,
+      "maxSpeedKBps": 3896,
+      "sawEta": true,
+      "resumable": true,
+      "history": [
+        "cancelled",
+        "completed"
+      ],
+      "serverSentBytesInclCancelTest": 5603868,
+      "cutConnections": 1,
+      "retryOverheadPct": 0
     }
   }
 ]

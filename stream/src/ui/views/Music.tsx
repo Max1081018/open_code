@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
-import { iaMusicSearch, jellyfinMusicSearch, radioSearch, directTrack, isAudioUrl } from '../../core/music/providers';
+import { iaMusicSearch, jellyfinMusicSearch, radioSearch, directTrack, isAudioUrl, commonsMusicSearch, jamendoSearch } from '../../core/music/providers';
+import { settings } from '../../core/store/state';
 import { mbSearch } from '../../core/music/musicbrainz';
 import { favorites, played, playlists } from '../../core/store/state';
 import { jellyfinProvider } from '../../core/providers/jellyfin';
@@ -29,6 +30,7 @@ function Discover() {
   const records = useAsync((s) => iaMusicSearch('', { rows: 18, signal: s, extra: 'collection:(georgeblood)' }), []);
   const radio = useAsync((s) => radioSearch({ limit: 18, signal: s, profile: p }), []);
   const jf = useAsync((s) => (jellyfinProvider.isConfigured() ? jellyfinMusicSearch('', s) : Promise.resolve([])), []);
+  const jam = useAsync((s) => (settings.get().jamendoClientId ? jamendoSearch('', s).catch(() => []) : Promise.resolve([])), []);
   return (
     <>
       <div class="chips">
@@ -40,6 +42,12 @@ function Discover() {
         <section class="row">
           <div class="row-head"><h2>From your Jellyfin library</h2></div>
           <TrackList tracks={jf.data.slice(0, 8)} showArt />
+        </section>
+      )}
+      {!!jam.data?.length && (
+        <section class="row">
+          <div class="row-head"><h2>Popular on Jamendo this week</h2></div>
+          <TrackList tracks={jam.data.slice(0, 8)} showArt />
         </section>
       )}
       <AlbumRow title="Live concerts" r={live} />
@@ -87,6 +95,8 @@ function MusicSearch({ q }: { q: string }) {
   const jf = useAsync((s) => (d.length > 1 && !url && jellyfinProvider.isConfigured() ? jellyfinMusicSearch(d, s) : Promise.resolve([])), [d]);
   const radio = useAsync((s) => (d.length > 1 && !url ? radioSearch({ name: d, limit: 12, signal: s, profile: activeProfile() }) : Promise.resolve([])), [d]);
   const meta = useAsync((s) => (d.length > 2 && !url ? mbSearch(d, s) : Promise.resolve([])), [d]);
+  const commons = useAsync((s) => (d.length > 2 && !url ? commonsMusicSearch(d, s).catch(() => []) : Promise.resolve([])), [d]);
+  const jamendo = useAsync((s) => (d.length > 1 && !url && settings.get().jamendoClientId ? jamendoSearch(d, s) : Promise.resolve([])), [d]);
   return (
     <>
       <form class="searchbar" onSubmit={(e) => e.preventDefault()}>
@@ -101,6 +111,8 @@ function MusicSearch({ q }: { q: string }) {
       )}
       {!!jf.data?.length && <section class="row"><div class="row-head"><h2>Your library</h2></div><TrackList tracks={jf.data} showArt /></section>}
       {!!albums.data?.length && <Row title="Playable albums & concerts">{albums.data.map((a) => <AlbumCard key={a.id} a={a} />)}</Row>}
+      {!!jamendo.data?.length && <section class="row"><div class="row-head"><h2>Jamendo (Creative Commons)</h2></div><TrackList tracks={jamendo.data.slice(0, 12)} showArt /></section>}
+      {!!commons.data?.length && <section class="row"><div class="row-head"><h2>Wikimedia Commons recordings</h2></div><TrackList tracks={commons.data.slice(0, 10)} /></section>}
       {!!radio.data?.length && <Row title="Radio stations">{radio.data.map((t) => <StationCard key={t.id} t={t} list={radio.data!} />)}</Row>}
       {(meta.data?.length || meta.error) && d.length > 2 ? (
         <section class="row">

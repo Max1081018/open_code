@@ -100,6 +100,11 @@ export function parseM3u8(text: string, baseUrl: string): MasterPlaylist | Media
   return { type: 'media', targetDuration, segments, initUri, ended: lines.includes('#EXT-X-ENDLIST') };
 }
 
+/** A DASH representation is video if it says so, has a height, or uses a video codec. */
+export function isVideoRep(r: { height?: number; codecs?: string; mimeType?: string }) {
+  return !!(r.height || r.mimeType?.startsWith('video') || (r.codecs && /avc|hvc|hev|av01|vp0?9|vp8/.test(r.codecs)));
+}
+
 export interface DashInfo {
   representations: { bandwidth: number; height?: number; codecs?: string; mimeType?: string }[];
   durationSec?: number;

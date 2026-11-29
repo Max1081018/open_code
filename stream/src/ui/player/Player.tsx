@@ -9,6 +9,8 @@ import { readJson, writeJson } from '../../core/store/kv';
 import { useSession, ProviderStatus, SourceList } from '../components/SourceList';
 import { Icon } from '../components/Icon';
 import { usePersisted } from '../hooks';
+import { reportServerProgress } from '../../core/servers/serverSync';
+import { addUsage } from '../../core/usage';
 
 export interface PlayerProps {
   session: SourceSession;
@@ -73,6 +75,7 @@ export function Player(props: PlayerProps) {
   const [gesture, setGesture] = useState('');
   const [countdown, setCountdown] = useState<number | null>(null);
   const [mutedAutoplay, setMutedAutoplay] = useState(false);
+  const usageRef = useRef(0);
   const hideTimer = useRef<ReturnType<typeof setTimeout>>();
   const triedIds = useRef(new Set<string>());
   const nearEndFired = useRef(false);
@@ -142,7 +145,14 @@ export function Player(props: PlayerProps) {
       v,
       {
         onPhase: setPhase,
-        onStats: setStats,
+        onStats: (st) => {
+          setStats(st);
+          // Count media bytes toward this month's data usage as they arrive.
+          if (st.bytes > usageRef.current) {
+            addUsage(st.bytes - usageRef.current);
+            usageRef.current = st.bytes;
+          }
+        },
         onTracks: refreshTracks,
         onFailover: (r, pos) => failover(r, pos),
         onEnded: () => props.onEnded?.(),
@@ -165,7 +175,11 @@ export function Player(props: PlayerProps) {
     return () => {
       cancelled = true;
       const p = v.currentTime;
-      if (p > 0 && v.duration) props.onProgress?.(p, v.duration);
+      if (p > 0 && v.duration) {
+        props.onProgress?.(p, v.duration);
+        reportServerProgress(ctl.current, p, v.duration, 'stop');
+      }
+      addUsage((ctl.stats().bytes || 0) - usageRef.current);
       ctl.destroy();
     };
   }, []);
@@ -193,13 +207,18 @@ export function Player(props: PlayerProps) {
       if (now - lastSave > 5000 && v.duration && v.currentTime > 0) {
         lastSave = now;
         props.onProgress?.(v.currentTime, v.duration);
+        reportServerProgress(ctlRef.current?.current, v.currentTime, v.duration, 'progress', v.paused);
       }
       if (v.duration && v.duration - v.currentTime < 90 && !nearEndFired.current) {
         nearEndFired.current = true;
         props.onNearEnd?.();
       }
     };
-    const onPause = () => v.duration && props.onProgress?.(v.currentTime, v.duration);
+    const onPause = () => {
+      if (!v.duration) return;
+      props.onProgress?.(v.currentTime, v.duration);
+      reportServerProgress(ctlRef.current?.current, v.currentTime, v.duration, 'progress', true);
+    };
     v.addEventListener('timeupdate', on);
     v.addEventListener('durationchange', on);
     v.addEventListener('loadedmetadata', on);
@@ -511,6 +530,7 @@ export function Player(props: PlayerProps) {
         </div>
         <div class="ctl-row">
           <span class="time">{fmt(time.cur)} / {fmt(time.dur)}</span>
+          {stats && stats.bytes > 0 && <span class="data-chip" title="Data this stream has used">{stats.bytes > 1e9 ? `${(stats.bytes / 1e9).toFixed(2)} GB` : `${Math.round(stats.bytes / 1e6)} MB`}</span>}
           <button class="icon-btn hide-sm" onClick={() => (v().muted = !v().muted)} aria-label="Mute"><Icon name={muted || volume === 0 ? 'mute' : 'volume'} /></button>
           <span class="spacer" />
           <button class="chip-btn" onClick={() => setMenu(menu === 'sources' ? null : 'sources')}>Source</button>
@@ -593,6 +613,7 @@ export function Player(props: PlayerProps) {
           <div><span>Bandwidth</span>{fmtBps(stats.bandwidthBps)} · stability {Math.round(stats.stability * 100)}%</div>
           <div><span>Startup</span>{stats.startupMs != null ? `${Math.round(stats.startupMs)} ms` : '—'}</div>
           <div><span>Stalls</span>{stats.stalls} ({stats.stallSeconds.toFixed(1)} s)</div>
+          <div><span>Data</span>{(stats.bytes / 1e6).toFixed(1)} MB · avg {Math.round(stats.avgBitrate / 1000)} kb/s · profile {stats.profile}</div>
           <div><span>Frames</span>{stats.droppedFrames ?? 0} dropped / {stats.totalFrames ?? 0}</div>
           <details>
             <summary>Log</summary>

@@ -275,6 +275,9 @@ export function candidatesFromMetadata(id: string, meta: IaMetadata, ref: Pick<C
       bitrate: r.size && r.length ? Math.round((r.size * 8) / r.length) : undefined,
       subtitles: subs,
       notes: [`Mirror: ${new URL(root).host}`, title],
+      // Public-domain collections / CC-licensed items may be kept. Some data nodes block
+      // cross-origin reads; the download manager reports that if it happens.
+      download: { url: root + encodeURIComponent(r.name).replace(/%2F/g, '/'), label: `${r.height ? `${r.height}p ` : ''}${r.ext.toUpperCase()}`, resumable: true, sizeBytes: r.size || undefined, height: r.height || undefined, mime: r.ext === 'webm' ? 'video/webm' : 'video/mp4', permission: meta.metadata.licenseurl || 'Internet Archive public-domain collection' },
     }));
     // The candidate itself is the best rendition; variants hold the full ladder.
     const best = variants[variants.length - 1];

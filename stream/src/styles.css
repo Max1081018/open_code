@@ -351,3 +351,31 @@ body { touch-action: manipulation; }
 .setup summary { cursor: pointer; color: var(--accent); padding: 8px 0; }
 code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--bg-3); padding: 1px 5px; border-radius: 5px; word-break: break-all; }
 .np-controls .icon-btn.xl.np-play { background: var(--text) !important; color: var(--bg); }
+
+/* ===================== v3: sources, links, downloads ===================== */
+.src-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.src-card { padding: 12px; border-radius: 12px; background: var(--bg-3); border: 1px solid var(--line); display: grid; gap: 4px; }
+.src-card-head { display: flex; align-items: center; gap: 8px; }
+.src-card-head b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.src-card .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: none; }
+.src-card.st-ok .dot { background: var(--ok); }
+.src-card.st-bad .dot { background: var(--bad); }
+.src-card.st-off { opacity: 0.6; }
+.src-metrics { color: #cfcfd8; }
+.switch { position: relative; width: 44px; height: 26px; flex: none; }
+.switch input { position: absolute; inset: 0; opacity: 0; margin: 0; min-height: 0; cursor: pointer; z-index: 1; }
+.switch span { position: absolute; inset: 0; border-radius: 999px; background: #3a3a48; transition: background 0.2s; }
+.switch span::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform 0.2s; }
+.switch input:checked + span { background: var(--accent); }
+.switch input:checked + span::after { transform: translateX(18px); }
+.nav-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.nav-card span { display: flex; flex-direction: column; }
+.link-url { word-break: break-all; }
+.link-report.bad { border-color: #5a2a2a; }
+.link-facts { margin: 6px 0 10px; padding-left: 18px; display: grid; gap: 4px; }
+.add-link { margin: 10px 0 4px; }
+.my-link { display: flex; align-items: center; gap: 6px; word-break: break-all; }
+.dl-group h2 { margin: 18px 0 6px; font-size: 15px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.dl-picker { position: relative; display: inline-flex; flex-direction: column; }
+.dl-options { position: absolute; top: 100%; left: 0; z-index: 5; min-width: min(320px, 86vw); margin: 6px 0 0; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); }
+.data-chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); white-space: nowrap; }

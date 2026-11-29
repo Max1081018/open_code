@@ -98,7 +98,7 @@ export function TrackRow({ t, list, index, showArt }: { t: Track; list: Track[];
               class="opt"
               onClick={() => {
                 const r = t.renditions[0];
-                startDownload({ id: `audio:${t.id}`, url: r.url, headers: r.headers, kind: 'audio', title: t.title, subtitle: t.artist, image: t.artwork, mime: r.mime, ref: t }).catch(() => {});
+                startDownload({ id: `audio:${t.id}`, url: t.download || r.url, headers: r.headers, kind: 'audio', title: t.title, subtitle: t.artist, image: t.artwork, mime: t.download ? 'audio/mpeg' : r.mime, ref: t, permission: t.license }).catch(() => {});
                 setMenu(null);
               }}
             >
