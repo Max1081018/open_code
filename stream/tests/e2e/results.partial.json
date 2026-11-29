@@ -1,0 +1,11 @@
+[
+  {
+    "name": "app-controls",
+    "app": {
+      "manualQualityHeight": 240,
+      "playbackRate": 1.5,
+      "keyboardSeekDelta": 10.5,
+      "backClosesMenuNotPlayer": true
+    }
+  }
+]

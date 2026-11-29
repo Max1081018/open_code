@@ -21,6 +21,12 @@ function serviceWorker(): Plugin {
 export default defineConfig({
   plugins: [preact(), serviceWorker()],
   base: './',
+  // Pre-bundle every dependency at dev-server start (no mid-session reloads when a
+  // lazily loaded screen first imports one).
+  optimizeDeps: {
+    entries: ['index.html', 'tests/e2e/harness.html'],
+    include: ['preact', 'preact/hooks', 'preact/compat', 'hls.js', 'dashjs', '@supabase/supabase-js'],
+  },
   build: {
     target: 'es2019',
     // Keep the startup chunk tiny: players are split out and loaded only when needed.

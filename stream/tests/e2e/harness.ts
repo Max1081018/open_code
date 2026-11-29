@@ -84,6 +84,7 @@ function track(m: Metrics, start: number) {
   killUrl?: string;
   subtitles?: boolean;
   dataSaver?: boolean;
+  profile?: 'auto' | 'data-saver' | 'very-slow' | 'balanced' | 'high' | 'max';
 }) => {
   const start = performance.now();
   const m: Metrics = { mode: 'engine', stalls: 0, stallMs: 0, played: 0, wall: 0, heights: [], levelSwitches: 0, failovers: [], log: [] };
@@ -119,7 +120,7 @@ function track(m: Metrics, start: number) {
         );
       },
     },
-    { monitor, dataSaver: opts.dataSaver, stallTimeoutMs: 8000, hasAlternative: () => !!session.best(tried) },
+    { monitor, profile: opts.profile ?? 'auto', stallTimeoutMs: 8000, hasAlternative: () => !!session.best(tried) } as any,
   );
   const best = await session.waitForPlayable();
   m.ranking = session.snapshot.sources.map((s) => ({ id: s.candidate.id, status: s.status, score: s.score?.total, error: s.probe?.error }));

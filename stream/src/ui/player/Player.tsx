@@ -25,6 +25,9 @@ export interface PlayerProps {
 
 type Menu = null | 'quality' | 'speed' | 'subs' | 'audio' | 'sources';
 
+/** Resolves when a history.back() we issued has been processed. */
+let pendingBack: Promise<void> = Promise.resolve();
+
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const fmt = (s: number) => {
   if (!Number.isFinite(s)) return '--:--';
@@ -311,20 +314,30 @@ export function Player(props: PlayerProps) {
   };
 
   // ---- Android back button: close an open menu before leaving the player ----
-  const poppedRef = useRef(false);
   useEffect(() => {
     if (!menu) return;
-    history.pushState({ osMenu: 1 }, '');
-    poppedRef.current = false;
+    let popped = false;
+    let active = true;
     const on = () => {
-      poppedRef.current = true;
+      popped = true;
       setMenu(null);
     };
-    window.addEventListener('popstate', on, { once: true });
+    // A previous menu closed by a tap may still be popping its entry: wait for it,
+    // or that pop would immediately close this menu.
+    pendingBack.then(() => {
+      if (!active) return;
+      history.pushState({ osMenu: 1 }, '');
+      window.addEventListener('popstate', on, { once: true });
+    });
     return () => {
+      active = false;
       window.removeEventListener('popstate', on);
       // Closed with a button, not Back: drop the history entry we added.
-      if (!poppedRef.current && history.state?.osMenu) history.back();
+      if (!popped && history.state?.osMenu)
+        pendingBack = new Promise<void>((res) => {
+          window.addEventListener('popstate', () => res(), { once: true });
+          history.back();
+        });
     };
   }, [!!menu]);
 
