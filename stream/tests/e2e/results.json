@@ -1,5 +1,320 @@
 [
   {
+    "name": "slow-3g-hls",
+    "what": "HLS ladder on a 400 kb/s, 300 ms link",
+    "net": "3g-slow",
+    "engine": {
+      "mode": "engine",
+      "stalls": 0,
+      "stallMs": 0,
+      "played": 55.755467,
+      "wall": 63.30729999999981,
+      "heights": [
+        240
+      ],
+      "levelSwitches": 0,
+      "failovers": [],
+      "log": [
+        "8:04:06 AM Loading hls: hls via hls.js",
+        "8:04:07 AM HLS: 3 renditions, starting at 240p",
+        "8:04:11 AM First frame after 4542 ms",
+        "8:04:11 AM Quality → 240p"
+      ],
+      "ranking": [
+        {
+          "id": "hls",
+          "status": "ok",
+          "score": 0.49124205814779165
+        }
+      ],
+      "chosen": "hls",
+      "ttffMs": 7512.299999999814,
+      "bandwidthEstimate": 403874.13558040216,
+      "dropped": 0,
+      "total": 0,
+      "jsHeapMB": 5.1,
+      "nodes": 177
+    },
+    "baseline": {
+      "mode": "baseline",
+      "stalls": 0,
+      "stallMs": 0,
+      "played": 55.426997,
+      "wall": 60.00660000000009,
+      "heights": [
+        240
+      ],
+      "levelSwitches": 0,
+      "failovers": [],
+      "log": [],
+      "ttffMs": 4539.699999999721,
+      "dropped": 0,
+      "total": 0,
+      "jsHeapMB": 5.4,
+      "nodes": 177
+    }
+  },
+  {
+    "name": "bandwidth-drop",
+    "what": "HLS at 20 Mb/s that collapses to 700 kb/s after 15 s",
+    "net": "fast",
+    "engine": {
+      "mode": "engine",
+      "stalls": 0,
+      "stallMs": 0,
+      "played": 59.323797,
+      "wall": 60.1905,
+      "heights": [
+        720
+      ],
+      "levelSwitches": 0,
+      "failovers": [],
+      "log": [
+        "8:06:08 AM Loading hls: hls via hls.js",
+        "8:06:08 AM HLS: 3 renditions, starting at 720p",
+        "8:06:08 AM First frame after 678 ms",
+        "8:06:08 AM Quality → 720p"
+      ],
+      "ranking": [
+        {
+          "id": "hls",
+          "status": "ok",
+          "score": 0.8206790476190337
+        }
+      ],
+      "chosen": "hls",
+      "ttffMs": 827,
+      "bandwidthEstimate": 708061.8194235617,
+      "dropped": 0,
+      "total": 0,
+      "jsHeapMB": 5.7,
+      "nodes": 178
+    },
+    "baseline": {
+      "mode": "baseline",
+      "stalls": 0,
+      "stallMs": 0,
+      "played": 59.620996,
+      "wall": 60.0095,
+      "heights": [
+        240,
+        720
+      ],
+      "levelSwitches": 1,
+      "failovers": [],
+      "log": [],
+      "ttffMs": 211,
+      "dropped": 0,
+      "total": 0,
+      "jsHeapMB": 4.9,
+      "nodes": 177
+    }
+  },
+  {
+    "name": "lossy-jittery",
+    "what": "HLS at 1.5 Mb/s; 20% of segment downloads cut mid-transfer, up to 1.5 s jitter",
+    "net": "1.5m",
+    "engine": {
+      "mode": "engine",
+      "stalls": 0,
+      "stallMs": 0,
+      "played": 0,
+      "wall": 0,
+      "heights": [],
+      "levelSwitches": 0,
+      "failovers": [],
+      "log": [],
+      "ranking": [
+        {
+          "id": "hls",
+          "status": "failed",
+          "score": 0.013576530612244897,
+          "error": "Failed to fetch"
+        }
+      ],
+      "error": "no playable source",
+      "dropped": 0,
+      "total": 0,
+      "jsHeapMB": 4.1,
+      "nodes": 191
+    },
+    "baseline": {
+      "mode": "baseline",
+      "stalls": 0,
+      "stallMs": 0,
+      "played": 57.241287,
+      "wall": 60.0065,
+      "heights": [
+        240
+      ],
+      "levelSwitches": 0,
+      "failovers": [],
+      "log": [],
+      "ttffMs": 2725.3000000002794,
+      "dropped": 0,
+      "total": 0,
+      "jsHeapMB": 5.3,
+      "nodes": 178
+    }
+  },
+  {
+    "name": "high-latency",
+    "what": "HLS on a 3 Mb/s link with 1200 ms latency",
+    "net": "high-latency",
+    "engine": {
+      "mode": "engine",
+      "stalls": 0,
+      "stallMs": 0,
+      "played": 36.015293,
+      "wall": 45.322299999999814,
+      "heights": [
+        480
+      ],
+      "levelSwitches": 0,
+      "failovers": [],
+      "log": [
+        "8:09:16 AM Loading hls: hls via hls.js",
+        "8:09:17 AM HLS: 3 renditions, starting at 480p",
+        "8:09:21 AM First frame after 5173 ms",
+        "8:09:21 AM Quality → 480p"
+      ],
+      "ranking": [
+        {
+          "id": "hls",
+          "status": "ok",
+          "score": 0.716445886524818
+        }
+      ],
+      "chosen": "hls",
+      "ttffMs": 9267.399999999907,
+      "bandwidthEstimate": 3009786.3994235327,
+      "dropped": 0,
+      "total": 0,
+      "jsHeapMB": 5.4,
+      "nodes": 177
+    },
+    "baseline": {
+      "mode": "baseline",
+      "stalls": 0,
+      "stallMs": 0,
+      "played": 35.817385,
+      "wall": 40.00960000000009,
+      "heights": [
+        240,
+        480
+      ],
+      "levelSwitches": 1,
+      "failovers": [],
+      "log": [],
+      "ttffMs": 4152.399999999907,
+      "dropped": 0,
+      "total": 0,
+      "jsHeapMB": 4.7,
+      "nodes": 177
+    }
+  },
+  {
+    "name": "progressive-700k",
+    "what": "MP4-only source (240p/480p files) on 700 kb/s; baseline plays the 480p file directly",
+    "net": "700k",
+    "engine": {
+      "mode": "engine",
+      "stalls": 0,
+      "stallMs": 0,
+      "played": 59.934195,
+      "wall": 63.7035,
+      "heights": [
+        240
+      ],
+      "levelSwitches": 0,
+      "failovers": [],
+      "log": [
+        "8:10:40 AM Progressive ladder: starting at 240p for ~0.71 Mb/s",
+        "8:10:40 AM Loading mp4: 240p via native",
+        "8:10:42 AM First frame after 1690 ms"
+      ],
+      "ranking": [
+        {
+          "id": "mp4",
+          "status": "ok",
+          "score": 0.6882440317053619
+        }
+      ],
+      "chosen": "mp4",
+      "ttffMs": 3729.7999999998137,
+      "bandwidthEstimate": 698165.4879610768,
+      "dropped": 0,
+      "total": 0,
+      "jsHeapMB": 3.5,
+      "nodes": 177
+    },
+    "baseline": {
+      "mode": "baseline",
+      "stalls": 7,
+      "stallMs": 18155.800000000745,
+      "played": 39.83276,
+      "wall": 60.00089999999991,
+      "heights": [
+        480
+      ],
+      "levelSwitches": 0,
+      "failovers": [],
+      "log": [],
+      "ttffMs": 2043.2999999998137,
+      "dropped": 17,
+      "total": 966,
+      "jsHeapMB": 3.2,
+      "nodes": 173
+    }
+  },
+  {
+    "name": "source-selection",
+    "what": "Three sources: a fake one serving an HTML error page, a slow one (150 kB/s cap), a good one",
+    "net": "fast",
+    "engine": {
+      "mode": "engine",
+      "stalls": 0,
+      "stallMs": 0,
+      "played": 14.439931,
+      "wall": 15.206,
+      "heights": [
+        720
+      ],
+      "levelSwitches": 0,
+      "failovers": [],
+      "log": [
+        "8:12:42 AM Loading good: good via hls.js",
+        "8:12:42 AM HLS: 3 renditions, starting at 720p",
+        "8:12:43 AM Quality → 720p",
+        "8:12:43 AM First frame after 753 ms"
+      ],
+      "ranking": [
+        {
+          "id": "good",
+          "status": "ok",
+          "score": 0.7872807142857097
+        },
+        {
+          "id": "slow-server",
+          "status": "probing"
+        },
+        {
+          "id": "fake-html",
+          "status": "failed",
+          "score": 0.03098571428571429,
+          "error": "Not an HLS playlist"
+        }
+      ],
+      "chosen": "good",
+      "ttffMs": 910.5,
+      "bandwidthEstimate": 18544496.405729704,
+      "dropped": 0,
+      "total": 0,
+      "jsHeapMB": 6.4,
+      "nodes": 177
+    }
+  },
+  {
     "name": "failover",
     "what": "Best source dies after 12 s (HTTP 503); engine must continue on the next source at the same position",
     "net": "1.5m",
@@ -7,8 +322,8 @@
       "mode": "engine",
       "stalls": 0,
       "stallMs": 0,
-      "played": 36.570669,
-      "wall": 42.0125,
+      "played": 36.581395,
+      "wall": 42.023300000000276,
       "heights": [
         240,
         480,
@@ -20,45 +335,194 @@
           "reason": "source keeps failing (fragLoadError HTTP 503)",
           "from": "source-a",
           "to": "source-b",
-          "posBefore": 16.248226,
-          "recoverMs": 2331.600000000093,
-          "posAfter": 16.248866
+          "posBefore": 16.250202,
+          "recoverMs": 2325,
+          "posAfter": 16.250923
         }
       ],
       "log": [
-        "8:02:07 AM Loading source-a: source-a via hls.js",
-        "8:02:07 AM HLS: 3 renditions, starting at 240p",
-        "8:02:08 AM Quality → 240p",
-        "8:02:08 AM First frame after 1328 ms",
-        "8:02:20 AM Segment error: fragLoadError HTTP 503",
-        "8:02:21 AM Segment error: fragLoadError HTTP 503",
-        "8:02:22 AM Segment error: fragLoadError HTTP 503",
-        "8:02:24 AM Quality → 480p",
-        "8:02:24 AM Segment error: fragLoadError HTTP 503",
-        "8:02:24 AM Source failed: source keeps failing (fragLoadError HTTP 503)",
-        "8:02:24 AM Progressive ladder: starting at 240p for ~1.46 Mb/s",
-        "8:02:24 AM Loading source-b: 240p via native",
-        "8:02:27 AM First frame after 2327 ms"
+        "8:13:00 AM Loading source-a: source-a via hls.js",
+        "8:13:00 AM HLS: 3 renditions, starting at 240p",
+        "8:13:01 AM Quality → 240p",
+        "8:13:01 AM First frame after 1332 ms",
+        "8:13:13 AM Segment error: fragLoadError HTTP 503",
+        "8:13:14 AM Segment error: fragLoadError HTTP 503",
+        "8:13:15 AM Segment error: fragLoadError HTTP 503",
+        "8:13:17 AM Quality → 480p",
+        "8:13:17 AM Segment error: fragLoadError HTTP 503",
+        "8:13:17 AM Source failed: source keeps failing (fragLoadError HTTP 503)",
+        "8:13:17 AM Progressive ladder: starting at 240p for ~1.46 Mb/s",
+        "8:13:17 AM Loading source-b: 240p via native",
+        "8:13:19 AM First frame after 2320 ms"
       ],
       "ranking": [
         {
           "id": "source-a",
           "status": "ok",
-          "score": 0.803183017015706
+          "score": 0.8031280191971895
         },
         {
           "id": "source-b",
           "status": "ok",
-          "score": 0.7568823617118698
+          "score": 0.7568476898642355
         }
       ],
       "chosen": "source-a",
-      "ttffMs": 3214.0999999998603,
-      "bandwidthEstimate": 1495028.6462518936,
+      "ttffMs": 3220.9000000003725,
+      "bandwidthEstimate": 1494756.409487995,
       "dropped": 0,
       "total": 0,
       "jsHeapMB": 4.7,
       "nodes": 177
+    }
+  },
+  {
+    "name": "subtitles",
+    "what": "Subtitle fetch, parse and sync offset on an HLS source",
+    "net": "fast",
+    "engine": {
+      "mode": "engine",
+      "stalls": 0,
+      "stallMs": 0,
+      "played": 4.340388,
+      "wall": 5.229600000000093,
+      "heights": [
+        720
+      ],
+      "levelSwitches": 0,
+      "failovers": [],
+      "log": [
+        "8:13:40 AM Loading hls: hls via hls.js",
+        "8:13:40 AM HLS: 3 renditions, starting at 720p",
+        "8:13:41 AM First frame after 700 ms",
+        "8:13:41 AM Quality → 720p"
+      ],
+      "ranking": [
+        {
+          "id": "hls",
+          "status": "ok",
+          "score": 0.8626590476190383
+        }
+      ],
+      "chosen": "hls",
+      "cues": 24,
+      "ttffMs": 851.1000000000931,
+      "bandwidthEstimate": 19603662.456024926,
+      "dropped": 0,
+      "total": 0,
+      "jsHeapMB": 6.7,
+      "nodes": 266
+    }
+  },
+  {
+    "name": "dash",
+    "what": "DASH (fMP4, 2 video representations) on 1 Mb/s",
+    "net": "1m",
+    "engine": {
+      "mode": "engine",
+      "stalls": 0,
+      "stallMs": 0,
+      "played": 38.377459,
+      "wall": 40.485,
+      "heights": [
+        240
+      ],
+      "levelSwitches": 0,
+      "failovers": [],
+      "log": [
+        "8:13:46 AM Loading dash: dash via dash.js",
+        "8:13:48 AM First frame after 1922 ms"
+      ],
+      "ranking": [
+        {
+          "id": "dash",
+          "status": "ok",
+          "score": 0.6864923809523809
+        }
+      ],
+      "chosen": "dash",
+      "ttffMs": 2068.1999999997206,
+      "bandwidthEstimate": 904788.6913703422,
+      "dropped": 0,
+      "total": 0,
+      "jsHeapMB": 6.1,
+      "nodes": 177
+    }
+  },
+  {
+    "name": "low-end-device",
+    "what": "4x CPU throttling, 1.5 Mb/s, 360x740 viewport, HLS for 45 s",
+    "net": "1.5m",
+    "engine": {
+      "mode": "engine",
+      "stalls": 0,
+      "stallMs": 0,
+      "played": 43.684966,
+      "wall": 46.47179999999982,
+      "heights": [
+        240
+      ],
+      "levelSwitches": 0,
+      "failovers": [],
+      "log": [
+        "8:14:28 AM Loading hls: hls via hls.js",
+        "8:14:28 AM HLS: 3 renditions, starting at 240p",
+        "8:14:29 AM First frame after 1499 ms",
+        "8:14:29 AM Quality → 240p"
+      ],
+      "ranking": [
+        {
+          "id": "hls",
+          "status": "ok",
+          "score": 0.7043247327661403
+        }
+      ],
+      "chosen": "hls",
+      "ttffMs": 2751.7999999998137,
+      "bandwidthEstimate": 1504950.1181793802,
+      "dropped": 0,
+      "total": 0,
+      "jsHeapMB": 4.9,
+      "nodes": 177
+    },
+    "baseline": {
+      "mode": "baseline",
+      "stalls": 0,
+      "stallMs": 0,
+      "played": 43.463538,
+      "wall": 45.0305,
+      "heights": [
+        240
+      ],
+      "levelSwitches": 0,
+      "failovers": [],
+      "log": [],
+      "ttffMs": 1539,
+      "dropped": 0,
+      "total": 0,
+      "jsHeapMB": 4.9,
+      "nodes": 178
+    }
+  },
+  {
+    "name": "app-disconnect",
+    "app": {
+      "ttffMs": 12276,
+      "positionBeforeOffline": 15.305688,
+      "positionWhenOffline": 35.919059,
+      "offlineUi": "You're offline.Playback will resume from 0:35 when the connection returns.",
+      "recoverMs": 5054,
+      "positionAfter": 37.931729,
+      "jsHeapMB": 5.8,
+      "nodes": 275
+    }
+  },
+  {
+    "name": "app-controls",
+    "app": {
+      "manualQualityHeight": 240,
+      "playbackRate": 1.5,
+      "keyboardSeekDelta": 10.5
     }
   }
 ]

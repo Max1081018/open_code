@@ -18,6 +18,7 @@ function statusText(r: RankedSource) {
   if (r.status === 'probing') return 'Verifying…';
   if (r.status === 'failed') return r.probe?.error || 'Not playable';
   const p = r.probe!;
+  if (p.verified === 'none') return 'Only source · checked during playback';
   const parts = [p.verified === 'media' ? 'Verified' : 'Manifest OK', `${Math.round(p.ttfbMs)} ms`, fmtBps(p.throughputBps)];
   if (r.score?.playHeight) parts.push(`~${r.score.playHeight}p`);
   return parts.join(' · ');

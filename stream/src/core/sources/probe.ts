@@ -189,7 +189,10 @@ export async function probe(c: StreamCandidate, opts: ProbeOpts = {}): Promise<P
       if (pl.type !== 'media' || !pl.segments.length) return fail('Playlist has no segments', { verified: 'manifest', variants, ttfbMs: m.ttfbMs });
       const seg = pl.segments[0];
       const range: [number, number] | undefined = seg.byterange ? [seg.byterange.offset, seg.byterange.offset + Math.min(seg.byterange.length, sample) - 1] : undefined;
-      const s = await readCapped(pl.initUri && !range ? pl.initUri : seg.uri, sample, { ...base, range });
+      // A segment's first 128 KB is enough to identify the container and sample
+      // throughput; hls.js downloads the segment again, so keep this small.
+      const segSample = Math.min(sample, 128 * 1024);
+      const s = await readCapped(pl.initUri && !range ? pl.initUri : seg.uri, segSample, { ...base, range });
       if (s.status >= 400) return fail(`Segment HTTP ${s.status}`, { verified: 'manifest', variants, ttfbMs: m.ttfbMs });
       const container = sniffContainer(s.bytes);
       const ok = container === 'ts' || container === 'mp4';

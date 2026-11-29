@@ -119,10 +119,17 @@ export class SourceSession {
       const onAbort = () => pc.abort();
       this.ctrl.signal.addEventListener('abort', onAbort, { once: true });
       const timer = setTimeout(() => pc.abort(new TimeoutError(p.id, p.timeoutMs)), p.timeoutMs);
-      p.resolve(this.ref, { signal: pc.signal, bandwidthBps: net.bandwidthBps, maxHeight: this.opts.maxHeight })
+      // Race against the abort too: a misbehaving adapter that ignores its signal
+      // must not be able to hold the whole session open.
+      const aborted = new Promise<never>((_, rej) => pc.signal.addEventListener('abort', () => rej(pc.signal.reason), { once: true }));
+      Promise.race([p.resolve(this.ref, { signal: pc.signal, bandwidthBps: net.bandwidthBps, maxHeight: this.opts.maxHeight }), aborted])
         .then((cands) => {
           this.setProvider(p.id, { status: cands.length ? 'ok' : 'empty', count: cands.length, ms: Date.now() - t0, message: cands.length ? undefined : 'No sources' });
-          for (const c of cands) this.addCandidate(c);
+          // Only one source in total: there is nothing to choose between, so skip
+          // pre-verification (which would download the same bytes the player is
+          // about to fetch) and let playback itself be the check.
+          const solo = this.pendingProviders === 1 && this.state.sources.length === 0 && cands.length === 1;
+          for (const c of cands) this.addCandidate(c, solo);
         })
         .catch((err) => {
           if (this.ctrl.signal.aborted) return;
@@ -150,8 +157,14 @@ export class SourceSession {
     return this;
   }
 
-  addCandidate(c: StreamCandidate) {
+  addCandidate(c: StreamCandidate, skipProbe = false) {
     if (this.state.sources.some((s) => s.candidate.id === c.id)) return;
+    if (skipProbe) {
+      this.state.sources.push({ candidate: c, status: 'ok', probe: { ok: true, verified: 'none', ttfbMs: 0, throughputBps: 0, bytes: 0, totalMs: 0 } });
+      if (!this.firstOkAt) this.firstOkAt = Date.now();
+      this.rescore();
+      return;
+    }
     const entry: RankedSource = { candidate: c, status: 'queued' };
     this.state.sources.push(entry);
     this.pendingProbes++;
@@ -161,7 +174,10 @@ export class SourceSession {
         async () => {
           this.update(c.id, { status: 'probing' });
           this.emit();
-          return probe(c, { signal: this.ctrl.signal, timeoutMs: 12_000, sampleBytes, monitor: this.monitor });
+          const run = () => probe(c, { signal: this.ctrl.signal, timeoutMs: 12_000, sampleBytes, monitor: this.monitor });
+          const first = await run();
+          // One retry for transient failures (cut connection, timeout, 5xx).
+          return !first.ok && isTransient(first.error) ? run() : first;
         },
         Priority.Playback,
         this.ctrl.signal,
@@ -216,7 +232,11 @@ export class SourceSession {
   }
 
   best(exclude: Set<string> = new Set()): RankedSource | undefined {
-    return this.state.sources.find((s) => s.status === 'ok' && !s.runtimeFailed && !exclude.has(s.candidate.id));
+    const ok = this.state.sources.find((s) => s.status === 'ok' && !s.runtimeFailed && !exclude.has(s.candidate.id));
+    if (ok || !this.state.done) return ok;
+    // Last resort: a source whose probe failed only for network reasons may still
+    // play (the player retries segments); one that served the wrong content won't.
+    return this.state.sources.find((s) => s.status === 'failed' && !s.runtimeFailed && !exclude.has(s.candidate.id) && isTransient(s.probe?.error));
   }
 
   /**
@@ -236,13 +256,17 @@ export class SourceSession {
         if (b && !timer) timer = setTimeout(() => finish(this.best()), Math.max(0, grace - (Date.now() - this.firstOkAt)));
       };
       let unsub: (() => void) | undefined;
+      let finished = false;
       const finish = (b?: RankedSource) => {
+        if (finished) return;
+        finished = true;
         if (timer) clearTimeout(timer);
         unsub?.();
-        unsub = undefined;
         resolve(b);
       };
-      unsub = this.subscribe(check);
+      unsub = this.subscribe((s) => !finished && check(s));
+      // subscribe() calls back synchronously; if that already finished, unsubscribe now.
+      if (finished) unsub();
       this.ctrl.signal.addEventListener('abort', () => finish(undefined), { once: true });
     });
   }
@@ -256,6 +280,11 @@ export class SourceSession {
   abort() {
     this.ctrl.abort();
   }
+}
+
+export function isTransient(err?: string): boolean {
+  if (!err) return false;
+  return /timed out|failed to fetch|fetch failed|network|terminated|reset|aborted|HTTP 5\d\d|Media element error 2/i.test(err);
 }
 
 function rank(s: RankedSource): number {

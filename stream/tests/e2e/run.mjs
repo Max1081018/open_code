@@ -88,6 +88,13 @@ const scenarios = [
     engine: { candidates: [hls('html', 'fake-html'), hls('rate=150000', 'slow-server'), hls('-', 'good')], durationMs: 15000 },
   },
   {
+    name: 'multi-source-slow',
+    what: 'Two equivalent HLS sources on the 400 kb/s link: measures what verifying both costs before the first frame',
+    net: '3g-slow',
+    engine: { candidates: [hls('-', 'mirror-1'), hls('ttfb=200', 'mirror-2')], durationMs: 40000 },
+    baseline: { url: `${FX}/m/-/hls/master.m3u8`, protocol: 'hls', durationMs: 40000 },
+  },
+  {
     name: 'failover',
     what: 'Best source dies after 12 s (HTTP 503); engine must continue on the next source at the same position',
     net: '1.5m',
