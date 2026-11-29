@@ -32,7 +32,7 @@ function BackendSetup() {
       <ol class="muted small">
         <li>Create a project at supabase.com, then run <code>supabase/migrations/0001_user_data.sql</code> in its SQL editor.</li>
         <li>Authentication → Providers → Google: enable it with an OAuth client ID/secret from Google Cloud Console.</li>
-        <li>Authentication → URL configuration: add <code>{redirectUrl()}</code> as a redirect URL.</li>
+        <li>Authentication → URL configuration: add <code>{redirectUrl()}</code> (and <code>app.openstream://auth-callback</code> for the Android app) as redirect URLs.</li>
       </ol>
       <label class="field"><span>Project URL</span><input value={url} placeholder="https://xxxx.supabase.co" onInput={(e) => setUrl((e.target as HTMLInputElement).value)} inputMode="url" /></label>
       <label class="field"><span>Anon (public) key</span><input value={key} onInput={(e) => setKey((e.target as HTMLInputElement).value)} autoComplete="off" /></label>

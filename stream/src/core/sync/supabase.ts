@@ -72,6 +72,14 @@ export function redirectUrl(): string {
 
 export async function signInWithGoogle() {
   const sb = await supabase();
+  const { isNative, nativeOAuth, OAUTH_REDIRECT } = await import('../native');
+  if (isNative()) {
+    // APK: system browser + deep link back (see native.ts and AndroidManifest).
+    const { data, error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: OAUTH_REDIRECT, skipBrowserRedirect: true } });
+    if (error) throw error;
+    await nativeOAuth(data.url);
+    return;
+  }
   const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: redirectUrl() } });
   if (error) throw error;
 }

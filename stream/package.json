@@ -9,15 +9,24 @@
     "preview": "vite preview --port 4173",
     "test": "vitest run",
     "test:e2e": "node tests/e2e/run.mjs",
-    "fixtures": "node tests/fixtures/make-fixtures.mjs"
+    "fixtures": "node tests/fixtures/make-fixtures.mjs",
+    "test:db": "bash tests/db/run.sh",
+    "icons": "node scripts/make-icons.cjs && node scripts/android-assets.cjs",
+    "android:sync": "npm run build && npx cap sync android",
+    "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug"
   },
   "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/browser": "^7.0.5",
+    "@capacitor/core": "^7.6.11",
     "@supabase/supabase-js": "^2.119.2",
     "dashjs": "^4.7.4",
     "hls.js": "^1.7.4",
     "preact": "^10.29.8"
   },
   "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
     "@preact/preset-vite": "^2.10.6",
     "fake-indexeddb": "^6.2.8",
     "typescript": "^5.9.3",

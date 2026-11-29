@@ -1,4 +1,4 @@
-name: OpenStream (web)
+name: OpenStream (web + Android)
 
 on:
   push:
@@ -14,6 +14,10 @@ jobs:
     defaults:
       run:
         working-directory: stream
+    env:
+      # Optional: set these as repository variables to bake accounts into the build.
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,8 +27,42 @@ jobs:
           cache-dependency-path: stream/package-lock.json
       - run: npm ci
       - run: npm test
+      - name: Database migration (RLS + sync) on PostgreSQL
+        run: |
+          sudo apt-get install -y -qq postgresql >/dev/null
+          bash tests/db/run.sh
       - run: npm run build
       - uses: actions/upload-artifact@v4
         with:
-          name: openstream-dist
+          name: openstream-web
           path: stream/dist
+
+  android-apk:
+    needs: test-and-build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: stream
+    env:
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: stream/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run build && npx cap sync android
+      - name: Build debug APK
+        working-directory: stream/android
+        run: ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenStream-apk
+          path: stream/android/app/build/outputs/apk/debug/app-debug.apk

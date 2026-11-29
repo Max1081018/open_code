@@ -10,3 +10,6 @@ stream/node_modules/
 stream/dist/
 stream/tests/fixtures/media/
 stream/test-results/
+stream/release/
+stream/.env.local
+stream/.env

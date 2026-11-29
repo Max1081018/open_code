@@ -2,7 +2,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
-const pub = path.join(__dirname, '..', '..', 'public');
+const pub = path.join(__dirname, '..', 'public');
 const svg = fs.readFileSync(path.join(pub, 'icon.svg'), 'utf8');
 const out = (process.argv[2] && path.resolve(process.argv[2])) || path.join(pub, 'icons');
 (async () => {
