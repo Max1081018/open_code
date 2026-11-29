@@ -241,12 +241,19 @@ export class PlaybackController {
    * the same position.
    */
   private onSoftError(detail: string) {
-    const now = Date.now();
-    this.softErrors = [...this.softErrors.filter((e) => now - e.t < 20_000), { t: now, detail }];
+    this.softErrors = [...this.softErrors, { t: Date.now(), detail }];
     this.log(`Segment error: ${detail}`);
+    this.checkFailing();
+  }
+
+  /** Runs on every error AND every tick: engines back off between retries for many
+   *  seconds, so waiting for the next error event can let the buffer run dry. */
+  private checkFailing() {
+    const now = Date.now();
+    this.softErrors = this.softErrors.filter((e) => now - e.t < 30_000);
     const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
-    if (offline || this.softErrors.length < 3 || !this.opts.hasAlternative?.()) return;
-    if (this.bufferAhead() < 12) this.fail(`source keeps failing (${detail})`);
+    if (offline || this.softErrors.length < 3 || this.failedOver || !this.opts.hasAlternative?.()) return;
+    if (this.bufferAhead() < 12) this.fail(`source keeps failing (${this.softErrors[this.softErrors.length - 1].detail})`);
   }
 
   private onOnline() {
@@ -293,6 +300,7 @@ export class PlaybackController {
     }
 
     if (!v.paused) this.bytesSecs += 1;
+    if (this.softErrors.length) this.checkFailing();
     this.maybeRetarget(ahead);
     this.engine?.tick?.({ estimateBps: this.monitor.snapshot().bandwidthBps, bufferSec: ahead });
 

@@ -130,7 +130,7 @@ export class Governor {
     } else if (fit > this.cap && this.cap < hardCap) {
       const next = ladder[this.cap + 1];
       const healthy = a.bufferSec >= Math.min(15, profile.forwardSec * 0.5);
-      if (usable >= next.bitrate * 1.2 && healthy) {
+      if (usable >= next.bitrate * 1.1 && healthy) {
         if (!this.upSince) this.upSince = t;
         if (t - this.upSince >= profile.upHoldSec * 1000 && t - this.lastChange >= profile.upHoldSec * 1000) {
           this.cap += 1;

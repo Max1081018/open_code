@@ -129,6 +129,9 @@ function track(m: Metrics, start: number) {
     stop();
     return m;
   }
+  // Furthest position reached (a source switch briefly resets currentTime).
+  let maxPos = 0;
+  video.addEventListener('timeupdate', () => (maxPos = Math.max(maxPos, video.currentTime)));
   await play(best.candidate, 0);
   if (opts.subtitles && best.candidate.subtitles[0]) {
     const r = new SubtitleRenderer(video);
@@ -141,7 +144,7 @@ function track(m: Metrics, start: number) {
   }
   await new Promise((r) => setTimeout(r, opts.durationMs));
   stop();
-  m.played = video.currentTime;
+  m.played = Math.max(video.currentTime, maxPos);
   m.wall = (performance.now() - start) / 1000;
   m.log = ctl.stats().log;
   m.bandwidthEstimate = monitor.snapshot().bandwidthBps;

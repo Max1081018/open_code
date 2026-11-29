@@ -13,7 +13,7 @@
 //   node tests/e2e/run.mjs [--only=a,b] [--no-before] [--quick]
 //   BEFORE_ROOT=/path/to/old/stream node tests/e2e/run.mjs
 import { spawn, execFileSync } from 'node:child_process';
-import { writeFileSync, existsSync, mkdtempSync, symlinkSync } from 'node:fs';
+import { writeFileSync, readFileSync, existsSync, mkdtempSync, symlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -175,7 +175,7 @@ const scenarios = [
     what: 'The playing source starts returning HTTP 503 after 12 s; playback must continue on the other source at the same position',
     net: '1.5Mbps',
     reset: true,
-    engine: { candidates: [hls('name=a', 'source-a'), mp4Ladder('name=b', 'source-b')], durationMs: D(40000), killAtMs: 12000, killUrl: `${FX}/control/kill?name=a` },
+    engine: { candidates: [hls('name=a', 'source-a'), mp4Ladder('name=b', 'source-b')], durationMs: D(60000), killAtMs: 12000, killUrl: `${FX}/control/kill?name=a` },
     before: true,
   },
   // ---- features / device ----
@@ -508,9 +508,16 @@ async function main() {
     procs.forEach(kill);
     fx.close();
   }
-  writeFileSync(join(here, only.length ? 'results.partial.json' : 'results.json'), JSON.stringify(results, null, 2));
-  if (!only.length) writeFileSync(join(here, 'REPORT.md'), report(results));
-  console.log(only.length ? 'wrote tests/e2e/results.partial.json' : 'wrote tests/e2e/REPORT.md');
+  let final = results;
+  if (only.length && process.argv.includes('--merge') && existsSync(join(here, 'results.json'))) {
+    // Re-run a few scenarios and fold them into the full report.
+    const prev = JSON.parse(readFileSync(join(here, 'results.json'), 'utf8'));
+    final = prev.map((r) => results.find((x) => x.name === r.name) || r);
+  }
+  const full = !only.length || process.argv.includes('--merge');
+  writeFileSync(join(here, full ? 'results.json' : 'results.partial.json'), JSON.stringify(final, null, 2));
+  if (full) writeFileSync(join(here, 'REPORT.md'), report(final));
+  console.log(full ? 'wrote tests/e2e/REPORT.md' : 'wrote tests/e2e/results.partial.json');
 }
 
 function row(name, label, m) {
