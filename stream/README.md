@@ -92,7 +92,7 @@ Single runs in a shared container, Chromium with CDP throttling:
 - **Progressive-only source at 700 kb/s:** the engine started on the 240p file and played 60 s with **0 stalls**. A plain `<video>` on the 480p file stalled **7 times (18 s)** and got through only 40 s.
 - **Single-source HLS:** startup matches stock hls.js (4.5 s on 400 kb/s / 300 ms; about 1.5 s on the low-end profile). Neither stalled. On 1200 ms latency the engine is about 1 s slower, because it starts at 480p, not 240p.
 - **Source verification has a cost:** with two candidate sources on a 400 kb/s link, first frame came at 6.6 s against 4.5 s for a player that blindly trusts one URL. That's the price of proving the second source works. On fast links it's under 1 s, and a fake source serving an HTML error page was rejected.
-- **Failover:** when the playing source started returning HTTP 503, the engine switched before the buffer ran out, at the same position, with no counted stall.
+- **Failover:** when the playing source started returning HTTP 503, the engine switched before the buffer ran out and resumed at exactly the same position (16.3 s). The switch itself is a 2.3 s rebuffer while the new source loads.
 - **Disconnection:** after 25 s offline the UI says so, keeps the position, and playback resumed 5 s after the connection returned.
 - **Lossy link** (20 % of segment transfers cut, up to 1.5 s jitter): both players played through without stalls. An earlier engine version failed to start here, which is why probes now retry transient failures.
 - **Memory:** about 5–6 MB of JS heap during playback.
