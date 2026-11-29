@@ -2,10 +2,27 @@
 
 A mobile-first streaming app for films, series, music and radio, built to start fast and keep playing on slow, unstable connections and low-end Android phones. It installs as an app (PWA, or the Android APK), saves everything locally, and syncs your library across devices when you sign in with Google.
 
-It doesn't host media. It plays from **legitimate sources only**:
+It doesn't host media. It plays from **legitimate sources only**, all searched at once and ranked by how well they actually play on your connection:
 
-| Source | What it plays | How it was verified |
-|---|---|---|
+| Source | What it plays | Setup | How it was verified |
+|---|---|---|---|
+| **Internet Archive** | Public-domain / CC films, classic TV, Live Music Archive concerts, netlabels, 78 rpm records | none | Live |
+| **Wikimedia Commons** | Public-domain / CC films, documentaries and recordings, pre-encoded VP9 down to ~175 kb/s, plus DASH | none | Live (Wikimedia rate-limits browser traffic from datacenter IPs, see limits) |
+| **NASA Image and Video Library** | Public-domain space and science video | none | Live |
+| **Radio Browser** | Public radio stations' own HTTPS streams | none | Live (with mirror failover) |
+| **Jellyfin** (any number of servers) | Your films, series and music, re-encoded by the server to your connection | sign in once | Live against demo.jellyfin.org (playback, downloads, two-way resume sync) |
+| **Emby** | Same as Jellyfin (shared API) | sign in once | Written to Emby's API; no live Emby server was available |
+| **Plex** | Your Plex libraries via Plex's PIN sign-in | sign in on plex.tv | Written to Plex's public API; no live Plex server was available |
+| **Jamendo** | 600k+ Creative Commons tracks | free client ID | Written to Jamendo API v3 (needs your key) |
+| **Direct links** | HLS, DASH, MP4, WebM, Ogg, MP3, AAC, FLAC, Opus | paste | Fixture tests |
+| **My links** | Your own URL attached to a specific title/episode (e.g. a NAS copy) | per title | Fixture tests |
+| **Downloads** | Copies saved on this device | — | Fixture tests incl. offline playback |
+
+Metadata comes from **TMDB** (films and series; your own free key) and **MusicBrainz + Cover Art Archive** (music; no key). A title can have several playback providers at once — the title page lists every verified version (e.g. your Jellyfin copy, an Internet Archive copy, a Commons encode, your own link) and plays the best. Metadata never implies playability: the Watch button only enables after a real source has been verified, and "no playable source" is shown separately from "title not found".
+
+**Not supported, by design:** VidSrc, Videasy, VidPro, StreamX and similar embed/scraper sites, DRM-protected streams, and free ad-supported services without a public third-party playback API (Pluto TV, Tubi). A licensed source with a real API plugs into the provider registry (`src/core/providers/registry.ts`).
+
+---|---|---|
 | **Jellyfin** | Your own server's films, series and music, re-encoded by the server to the bitrate your connection sustains | Live against the public demo server (Jellyfin 12.4) |
 | **Internet Archive** | Public-domain / Creative Commons films and classic TV; Live Music Archive concerts, netlabel releases, 78 rpm records | Live (search, metadata, video and audio playback, subtitles) |
 | **Radio Browser** | Public radio stations' own HTTPS streams | Live |
@@ -36,6 +53,22 @@ Everything works without an account or any keys: Internet Archive films and musi
 - **Profile → Continue with Google:** appears once accounts are configured (see below).
 
 ---
+
+## Sources, links and downloads
+
+**Sources page (Profile → Sources).** Every provider with its status (live health pings with backoff for failing ones, plus every real resolution), last successful check, response time, playback success rate and average startup, supported formats and content types, and an on/off switch. Free libraries are on by default; personal servers appear when connected. Connect Jellyfin/Emby (URL + login, or "Use the public demo"), Plex (Sign in with Plex — PIN flow on plex.tv, all your servers are added), and optional keys (Jamendo).
+
+**Personal libraries.** Library → Servers browses each server's movies, shows and music. While you watch a server's stream, OpenStream reports the position to the server (Jellyfin/Emby Sessions API, Plex timeline), so the server's own apps resume at the same point; resume points from the server (e.g. watched on a TV) are imported into Continue watching. Servers don't keep resume points under ~5 % of the runtime (server rule).
+
+**Paste a link, play.** Paste any media URL anywhere in the app (outside a text box), in Search, or share it to OpenStream from another Android app (share target). The link inspector reads the real bytes and reports type, format, quality levels, audio tracks, subtitles, live/on-demand, size, seekability, DRM and whether it needs a login — then opens the video or music player. Clear errors for web pages, DRM, dead links, http-in-https, and servers that block other apps (no CORS). Credentials in URLs are moved into a header; per-host login headers are kept on the device only; tokens are redacted on screen; pasted links and their progress are never synced. There is no OpenStream backend, so there's no server that could be used for SSRF — requests go from your device to the link's host.
+
+**Downloads (Library → Downloads).** Offered only where a licence or permission allows it (public domain / CC licences from the source's own metadata, your server when its user policy allows downloads, Jamendo's download flag, direct files). Quality picker with sizes. Range-chunked (chunk ≈ 8 s of measured throughput) with per-chunk retries and backoff; waits for the network and continues by itself; bytes are written in place and flushed per chunk (OPFS sync access handles in a worker), so nothing received is downloaded twice — measured 0 % re-downloaded bytes on a link that cut 30 % of transfers. One download at a time on slow links. Dedupe by URL, storage check before starting, Active/Paused/Completed/Failed sections, speed and time left, cancel, delete, history, and "save a copy to device". Downloaded copies are a playback source, so they play offline automatically.
+
+**Data usage.** The player shows how much data the current stream has used; Profile shows this month's total.
+
+## Graphify (code knowledge graph)
+
+The architecture is tracked with [Graphify](https://github.com/Graphify-Labs/graphify): `graphify update src` rebuilds the AST graph (no LLM, ~4 s); `src/graphify-out/GRAPH_REPORT.md` lists core abstractions, communities and import cycles (none). Before changing a component, check what it affects, e.g. `graphify affected "openSession()" --graph src/graphify-out/graph.json`. In Claude Code the `/graphify` skill is installed with `graphify install --platform claude`.
 
 ## Accounts and sync (Google sign-in)
 
@@ -186,6 +219,10 @@ All numbers come from `tests/e2e/REPORT.md` and `tests/e2e/jellyfin-results.json
 ## Known limits
 
 - **TMDB:** not exercised live here (no key was available). It's written to TMDB's documented v3 API.
+- **Emby, Plex and Jamendo:** implemented to their documented APIs but not exercised live (no Emby/Plex server or Jamendo key was available here). Jellyfin was tested live.
+- **Wikimedia Commons:** rate-limits browser user agents from datacenter IP addresses (HTTP 429, which the browser reports as a CORS failure). The app sends Wikimedia's `Api-User-Agent` header, caches responses, reports the limit in Sources, and falls back to search data for title pages. Phones on home or mobile networks are normally not affected, but this couldn't be verified from here.
+- **NASA media and some Internet Archive data nodes:** don't allow cross-origin reads, so they play but can't be downloaded in-app (the app says so).
+- **Downloads:** continue while the app is open and resume when it's reopened. True background downloading after the app is closed isn't implemented.
 - **Google sign-in:** verified up to the redirect to Supabase's Google authorize endpoint (PKCE). The full round trip needs your own Supabase project and Google OAuth client.
 - **APK:** built and structurally verified (package, SDK level, bundled web app), but not run on a device or emulator. This container has no KVM. Background audio in the APK depends on the system WebView. The installed PWA in Chrome is the better-tested path for lock-screen/background audio.
 - **iOS Safari:** HLS plays natively, so custom auth headers can't be sent. Jellyfin HLS needs a server that accepts `ApiKey` in the URL.
