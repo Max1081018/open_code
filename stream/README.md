@@ -1,107 +1,172 @@
 # OpenStream
 
-A mobile-first streaming PWA built to start fast and keep playing on slow, unstable connections and low-end Android phones.
+A mobile-first streaming app for films, series, music and radio, built to start fast and keep playing on slow, unstable connections and low-end Android phones. It installs as an app (PWA, or the Android APK), saves everything locally, and syncs your library across devices when you sign in with Google.
 
-It doesn't host video. It plays from **legitimate sources only**:
+It doesn't host media. It plays from **legitimate sources only**:
 
-| Provider | What it plays | Status |
+| Source | What it plays | How it was verified |
 |---|---|---|
-| **Jellyfin** | Your own media server, with server-side transcoding to adaptive HLS | Verified against the public demo server (Jellyfin 12.4) |
-| **Internet Archive** | Public-domain and Creative Commons films and classic TV | Verified live (search, metadata, playback, subtitles) |
-| **Direct link** | Any HLS (`.m3u8`), DASH (`.mpd`), MP4, WebM or Ogg URL you paste | Verified with fixtures |
+| **Jellyfin** | Your own server's films, series and music, re-encoded by the server to the bitrate your connection sustains | Live against the public demo server (Jellyfin 12.4) |
+| **Internet Archive** | Public-domain / Creative Commons films and classic TV; Live Music Archive concerts, netlabel releases, 78 rpm records | Live (search, metadata, video and audio playback, subtitles) |
+| **Radio Browser** | Public radio stations' own HTTPS streams | Live |
+| **Direct links** | Any HLS (`.m3u8`), DASH (`.mpd`), MP4, WebM, Ogg or audio URL you paste | Fixture tests |
+| **Downloads** | Copies you saved on the device (where the source allows saving) | Fixture tests, including offline playback |
 
-Metadata (search, posters, seasons, episodes, cast) comes from **TMDB** with your own free API key. Without a key the app still works: it browses and searches the Internet Archive and your Jellyfin library.
+Metadata comes from **TMDB** (films and series; needs your own free key) and **MusicBrainz + Cover Art Archive** (music; no key). Metadata never implies a playable copy: the Watch button only enables after a real source has been verified.
 
-**Not supported, by design:** VidSrc, Videasy, VidPro, StreamX and similar embed/scraper sites. They aggregate copyrighted films and TV without a licence, so integrating them would break the "legally accessible" requirement. The provider interface makes it easy to add licensed sources, such as a service with a real API you have rights to, or another media server like Plex or Emby.
+**Not supported, by design:** VidSrc, Videasy, VidPro, StreamX and similar embed/scraper sites, and DRM-protected services. They're unlicensed or not technically legitimate to integrate. The provider interface (`src/core/providers/types.ts`) is where a licensed source with a real API would plug in.
 
-## Run it
+---
+
+## Install and use
+
+### On Android: install the app
+
+**Option A, the PWA (recommended):** open the app's URL in Chrome and tap **Install app** (or ⋮ → *Add to Home screen*). You get a standalone app with an icon, splash screen, dark system bars, an offline shell, lock-screen music controls (Media Session) and background audio.
+
+**Option B, the APK:** install `OpenStream-debug.apk` (from this delivery, from the CI artifact **OpenStream-apk**, or built with `npm run android:apk`). You'll need to allow *Install unknown apps* for your file manager or browser. It's a debug build signed with a development key, not a Play Store release.
+
+### First run
+
+Everything works without an account or any keys: Internet Archive films and music, radio, and links.
+
+- **Profile → Metadata (TMDB):** paste a free key from themoviedb.org → Settings → API to search and browse every film and series.
+- **Profile → Jellyfin server:** server URL, username and password. To try it, use `https://demo.jellyfin.org/stable`, user `demo`, empty password.
+- **Profile → Playback → Quality & data profile:** *Automatic* (default), *Data saver*, *Very slow connection*, *Balanced*, *High quality* or *Maximum*.
+- **Profile → Continue with Google:** appears once accounts are configured (see below).
+
+---
+
+## Accounts and sync (Google sign-in)
+
+Accounts use **Supabase** (Auth + Postgres, free tier is plenty). It was chosen over Firebase because the app's data model maps naturally to one row-level-secured table, it needs no SDK at startup (supabase-js is lazy-loaded), and it's self-hostable.
+
+**One-time setup (about 10 minutes):**
+
+1. Create a project at [supabase.com](https://supabase.com).
+2. **SQL editor:** run [`supabase/migrations/0001_user_data.sql`](supabase/migrations/0001_user_data.sql). It creates one table with row-level security (each user sees only their own rows) and a `sync_push` function that merges with last-writer-wins.
+3. **Google Cloud Console** → APIs & Services → Credentials → *Create OAuth client ID* (Web application). Add the authorized redirect URI `https://<your-project>.supabase.co/auth/v1/callback`.
+4. **Supabase** → Authentication → Providers → **Google**: enable it and paste the client ID and secret.
+5. **Supabase** → Authentication → URL Configuration: add your app URL (e.g. `https://you.github.io/open_code/`) and `app.openstream://auth-callback` (for the APK) to *Redirect URLs*.
+6. Give the app the project URL and **anon** key, in one of two ways:
+   - **At build time:** copy `.env.example` to `.env.local` and fill it in, or set GitHub repository *variables* `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` for CI builds.
+   - **At run time:** Profile → *Set up accounts* (stored on that device only).
+
+The anon key is designed to be public, and access control is enforced by RLS on the server. **Never** put the `service_role` key in the app.
+
+**What syncs:** watchlist, continue watching / playback positions, completed episodes, history, favourite films, shows, songs and stations, playlists, recently played music, search history, and every setting. That includes quality profile, subtitle and audio preferences, playback speed, TMDB key and connected Jellyfin server.
+
+> The Jellyfin session token is stored in your own RLS-protected row. Sign out on the server side if you need to revoke it.
+
+**How it syncs (local-first):**
+
+1. Every change is saved locally first and queued in an outbox.
+2. When signed in and online, the outbox is pushed: on change (debounced), on reconnect, on returning to the app, and every 60 s.
+3. Remote changes are pulled with a server cursor.
+4. Conflicts are resolved by last write wins, enforced on the server, so a device that was offline for a week can't overwrite newer progress from another device.
+5. Deletions sync as tombstones.
+6. On first sign-in, the device's existing library is merged into the account.
+
+Without an account, everything still persists locally.
+
+---
+
+## Deploy
+
+The production build is static files (`npm run build` → `dist/`), so any static host works.
+
+- **GitHub Pages:** `.github/workflows/stream-pages.yml` builds and deploys on push to `main`. Enable it under Settings → Pages → Source: *GitHub Actions*.
+- **Netlify / Vercel / Cloudflare Pages:** build command `npm run build`, publish directory `stream/dist`, base directory `stream`.
+- **Any server:** serve `dist/` over HTTPS. HTTPS is required for install, the service worker and Google sign-in.
+
+`.github/workflows/stream.yml` runs the unit tests and the database migration test on PostgreSQL, builds the web app, and builds the Android APK (artifact **OpenStream-apk**).
+
+## Develop
 
 ```bash
 cd stream
 npm install
-npm run dev          # http://localhost:5173
-npm run build        # production build in dist/ (static files; host anywhere)
-npm test             # unit tests
-npm run fixtures     # generate test media with ffmpeg (once)
-npm run test:e2e     # network-condition suite -> tests/e2e/REPORT.md
+npm run dev            # http://localhost:5173
+npm test               # unit tests (vitest)
+npm run test:db        # migration + RLS + LWW tests on a throwaway PostgreSQL
+npm run fixtures       # generate test media with ffmpeg (once)
+npm run test:e2e       # network-condition benchmarks -> tests/e2e/REPORT.md
+node tests/e2e/jellyfin-bitrate.mjs   # real-server transcode bitrate check
+npm run android:apk    # debug APK (needs JDK 21 + Android SDK; ANDROID_HOME)
+npm run icons          # regenerate PWA + Android icons from public/icon.svg
 ```
 
-Open **Settings** to add a TMDB key, connect a Jellyfin server (or try `https://demo.jellyfin.org/stable`, user `demo`, empty password), and toggle providers.
+---
 
-## Why a web app (PWA), not native Android
+## How it's built
 
-The repository's existing apps are native Kotlin, but this container has no Android SDK, so a native player couldn't be compiled, run or measured here. A PWA could be tested end to end: real Chromium, real network throttling and real servers. It installs to an Android home screen, and on a low-end phone it costs:
+**Stack.** Preact + TypeScript + Vite, a PWA with a precaching service worker, and Capacitor 7 for the Android shell. hls.js and dash.js are lazy-loaded only when a source needs them, and supabase-js only when accounts are configured.
 
-- **~25 KB gzipped** of startup JavaScript (Preact, router, home screen). Every other screen is code-split.
-- **hls.js (~187 KB gz)** and **dash.js (~239 KB gz)** download only when a source needs them. hls.js starts downloading in parallel with source verification, not after it.
-- System fonts only, no `backdrop-filter`, `content-visibility` on rows, and smaller images on slow links or with data saver on.
-
-The engine (`src/core`) has no UI dependencies. A native Media3/ExoPlayer front-end could reuse its provider logic, scoring and policies as a spec. That would be the next step if a native app is wanted.
-
-## Architecture
+**Startup bundle.** About 32 KB gzipped JS plus 6 KB CSS. A cold start transferred **45 KB** and painted in about **0.5 s** at 100 KB/s with 4× CPU throttling (see the report).
 
 ```
 src/core/
-  net/        http (timeouts, cancellation, retry + jittered backoff), monitor (throughput/RTT/stability), scheduler (priority + adaptive concurrency)
-  providers/  jellyfin, internetArchive, direct: one ProviderAdapter interface
+  net/        http (timeouts, cancellation, retry with jittered backoff), monitor (throughput/RTT/stability), scheduler
+  providers/  jellyfin, internetArchive, direct, offline (downloads): one ProviderAdapter interface
   sources/    probe (real-byte verification), scoring, stats (learned reliability), engine (multi-source session)
-  playback/   controller (one <video>, any engine), engines (hls.js / dash.js / native), policy (buffer + bitrate), subtitles
-  metadata/   tmdb, catalog (one façade over TMDB / IA / Jellyfin), search (unified fuzzy pipeline)
-  store/      persisted settings, progress, watchlist, history; IndexedDB TTL cache
-src/ui/       Preact views and the player
-tests/        unit (vitest), fixtures (ffmpeg + fault-injecting server), e2e (Playwright + CDP throttling)
+  playback/   controller, engines (hls.js / dash.js / native), profiles (quality profiles + bitrate governor),
+              capabilities (codec/hardware decode detection), policy (buffers), subtitles
+  music/      providers (IA audio, Jellyfin music, Radio Browser, direct), musicbrainz, player (queue, Media Session)
+  metadata/   tmdb, catalog, search (unified fuzzy pipeline)
+  store/      synced collections (local-first records, outbox), kv (localStorage + IndexedDB TTL cache)
+  sync/       engine (push/pull/LWW), supabase (auth + transport), account (session + triggers)
+  offline/    downloads (OPFS, Range resume), titleIndex (offline search)
+src/ui/       screens: Home, Movies, TV, Music, Search, Library, Profile, title page, player, Now Playing
+android/      Capacitor project (icons, splash, deep links)
+supabase/     database migration
+tests/        unit, db, fixtures, e2e
 ```
+
+### Bandwidth engine
+
+- **Quality profiles** set one budget for every layer: rendition ceiling, bitrate cap, ABR safety margin, up-switch hold time, forward buffer, server transcode targets (video and audio bitrate, segment length) and artwork size. *Automatic* follows the measured connection, the browser's Save-Data hint and the screen size (a phone never fetches pixels it can't show).
+- **Sustainable-bitrate governor** (on top of hls.js ABR): caps the usable rungs from a conservative throughput estimate × the profile's safety margin. It drops immediately, and before the buffer runs dry. It rises one rung at a time, only after the estimate has held above the next rung for the profile's hold time with a healthy buffer. This avoids oscillation. hls.js also judges rungs by the real measured segment bitrate (`abrMaxWithRealBitrate`).
+- **Codec capability:** `MediaCapabilities.decodingInfo` (`smooth`, `powerEfficient`) at the actual resolution and bitrate prunes renditions the device can't decode smoothly. Software-decoded HEVC/AV1/VP9 is dropped on low-end devices when H.264 exists. Codecs that fail in real playback are remembered and avoided.
+- **Server-side transcodes (Jellyfin):** asks for an explicit video bitrate, audio bitrate, size and segment length, re-encoding instead of stream-copying when the budget is below twice the source's bitrate. It asks for HEVC with fMP4 segments only when the device decodes HEVC in hardware. The player re-targets the transcode down quickly, or up slowly, at the same position when the link changes.
+- **Progressive files:** whole-file renditions (e.g. Internet Archive 240p/480p derivatives) form a ladder with the same stall-driven down / headroom-driven up logic.
+- **Audio:** the lowest rendition that meets the profile's audio target. Internet Archive Ogg Vorbis runs at about 97 kb/s against about 186 kb/s for MP3, and Jellyfin transcodes to 64/128/192 kb/s.
+- **Buffers:** deeper on unstable links (rides out dips), short with Data saver (bytes buffered past where you stop are wasted), and capped by `deviceMemory` on low-end phones.
+- **Accounting:** the player diagnostics show bytes downloaded and average bitrate.
 
 ### Source intelligence
 
-1. Every enabled provider is queried **concurrently**, each with its own timeout. A dead provider never blocks the others.
-2. Each candidate is **verified by downloading real bytes**: the first ~96–256 KB of a file (smaller on slow links), or the HLS master, the cheapest variant playlist and its first segment. The container is sniffed (MP4/WebM/Ogg/TS), so a fast HTTP 200 that's really an HTML error page is rejected. Codecs are checked with `MediaSource.isTypeSupported`. Hosts without CORS on `GET` (some Internet Archive data nodes) are verified by decoding the first frame in a detached `<video>`.
-3. Probe concurrency is capped by measured network quality, so verification doesn't split a slow link.
-4. **Scoring** weighs sustainability above responsiveness: can this link carry the bitrate (the lowest rung for adaptive streams)? It also counts estimated startup, the quality reachable, **learned reliability** (start success rate, stalls per minute, stall time from your own playback history per provider and host), subtitles, and adaptivity. The weights shift toward "never stall" as the link gets worse.
-5. Playback starts as soon as one source is clearly good, or a short grace period after the first verified one. The rest stay ranked.
-6. **Failover:** a fatal error, a long stall, repeated stalls with no lower rendition, or a source that keeps failing segments while the buffer drains triggers a switch to the next verified source **at the same position**. Manual switching is in the player's Source menu.
+- **Concurrent resolution:** all providers are queried in parallel, each with its own timeout (enforced even if an adapter ignores its abort signal).
+- **Real-byte verification:** every candidate is checked by downloading real bytes and sniffing the container. Probes are small (16–48 KB on slow or unmeasured links). A single source skips verification, since there's nothing to choose between.
+- **Scoring:** sustainability counts above responsiveness, alongside learned reliability per provider and host, subtitles and adaptivity.
+- **Early start, early failover:** playback starts as soon as one source is clearly good. If a source keeps failing segments while the buffer drains, the player switches before the stall, at the same position.
 
-### Playback on bad networks
+### Players
 
-- **Adaptive bitrate (HLS/DASH):** start on the rung that fits about 65% of measured bandwidth (lowest when unknown). Down-switch eagerly and up-switch conservatively (`abrBandWidthUpFactor` 0.5–0.7). Renditions are capped to the player size and dropped if the device drops frames.
-- **Progressive files:** whole-file renditions (e.g. Internet Archive's 240p / 480p derivatives) form a ladder. The player down-switches on stalls and up-switches only with a large buffer and headroom, always seeking to the same position.
-- **Buffer policy:** 30 s forward normally, 40–45 s on slow or unstable links, 20 s with data saver. A byte cap comes from `navigator.deviceMemory` (12 MB on 1 GB phones), with a short back-buffer on low-end devices.
-- **Network monitor:** dual-EWMA throughput (2 s / 5 s half-lives, conservative minimum), median RTT, stability (coefficient of variation plus failures), sudden-drop detection, and online/offline events.
-- **Resilience:** segment retries with exponential backoff and jitter, TTFB and load timeouts scaled to latency, decoder recovery (`recoverMediaError`, codec swap), resume at the same position after going offline, and offline-aware stall handling.
-- **Startup:** sources verified on the details page are reused when you press Watch. If autoplay with sound is blocked, playback starts muted with a "Tap to unmute" button. The next episode's sources are verified while the current one finishes.
+- **Video:** auto/manual quality, speed, subtitles (SRT/VTT, auth headers) with live sync, audio tracks, PiP, fullscreen with landscape lock, skip intro/outro (Jellyfin media segments or chapters), double-tap seek, swipe brightness/volume, keyboard shortcuts, next/previous episode with autoplay, resume, and a diagnostics overlay. The Android back button closes menus before leaving the player.
+- **Music:** separate and lightweight, using one `<audio>` element. Queue (reorder, remove, play next), repeat off/all/one, shuffle, speed, seeking, resume of long recordings, favourites, playlists, recently played, a persistent mini player, and Now Playing. Media Session provides lock-screen and notification controls, plus headset buttons. Network errors retry at the same position.
 
-None of this raises your actual bandwidth. It decides how much to ask for and when.
+### Offline and poor internet
 
-### Player
+- **App shell:** precached, so the app opens and navigates with no connection.
+- **Data:** metadata is cached in IndexedDB, artwork in a bounded cache, and watchlist, history and playlists are stored locally.
+- **Offline search:** searches a local index of every title the app has shown.
+- **Recovery:** reconnection triggers sync, downloads and playback recovery.
+- **Downloads:** use OPFS, resume with Range, and check quota. They're offered only for whole files from sources that allow cross-origin reads, which covers your Jellyfin server and many direct links. Some Internet Archive data nodes refuse, and the app says so instead of pretending. Online-only streams are never presented as available offline.
 
-Auto and manual quality, speed, subtitles (SRT/VTT, fetched with auth headers) with live ±0.5 s sync, audio tracks, picture-in-picture, fullscreen with landscape lock, skip intro/recap/outro (when Jellyfin media segments or chapter names exist), double-tap ±10 s, vertical swipe for brightness (left; a video filter, since the web can't set system brightness) and volume (right), keyboard shortcuts (`space/k j l ← → ↑ ↓ f m c n p i < >`), next/previous episode with an autoplay countdown, resume position, and a diagnostics overlay (engine, rendition, buffer, bandwidth, stability, startup time, stalls, dropped frames, event log).
-
-### Search
-
-Queries are parsed for years, `s01e03`, "season 2" and "episode 5". The pipeline fans out to TMDB titles, TMDB people (actor/director names return their filmography), the Internet Archive and Jellyfin. If results are weak it retries with a typo-tolerant prefix query. Results are normalised (accents, punctuation, articles, roman numerals), merged across sources by TMDB/IMDb id or title+year, and ranked with fuzzy matching (Damerau–Levenshtein + trigrams + word prefixes) against titles, original titles and alternative/translated titles. Results stream in as each source answers. Input is debounced, the previous query is cancelled, local suggestions appear before the network answers, search history is kept, and responses are cached in IndexedDB.
+---
 
 ## Testing
 
-- `npm test`: unit tests for matching, manifest parsing, container sniffing, scoring, reliability, network monitor, scheduler, retry, buffer and bitrate policy, subtitles, Internet Archive file analysis, Jellyfin matching, and search merge and rank.
-- `npm run test:e2e`: real Chromium playing ffmpeg-generated media under CDP network throttling and server-side fault injection (cut connections, jitter, dead sources, fake HTML sources). It compares against a baseline player and writes **[tests/e2e/REPORT.md](tests/e2e/REPORT.md)** with the measured results.
-
-## Measured results (summary of tests/e2e/REPORT.md)
-
-Single runs in a shared container, Chromium with CDP throttling:
-
-- **Progressive-only source at 700 kb/s:** the engine started on the 240p file and played 60 s with **0 stalls**. A plain `<video>` on the 480p file stalled **7 times (18 s)** and got through only 40 s.
-- **Single-source HLS:** startup matches stock hls.js (4.5 s on 400 kb/s / 300 ms; about 1.5 s on the low-end profile). Neither stalled. On 1200 ms latency the engine is about 1 s slower, because it starts at 480p, not 240p.
-- **Source verification has a cost:** with two candidate sources on a 400 kb/s link, first frame came at 6.6 s against 4.5 s for a player that blindly trusts one URL. That's the price of proving the second source works. On fast links it's under 1 s, and a fake source serving an HTML error page was rejected.
-- **Failover:** when the playing source started returning HTTP 503, the engine switched before the buffer ran out and resumed at exactly the same position (16.3 s). The switch itself is a 2.3 s rebuffer while the new source loads.
-- **Disconnection:** after 25 s offline the UI says so, keeps the position, and playback resumed 5 s after the connection returned.
-- **Lossy link** (20 % of segment transfers cut, up to 1.5 s jitter): both players played through without stalls. An earlier engine version failed to start here, which is why probes now retry transient failures.
-- **Memory:** about 5–6 MB of JS heap during playback.
+- **Unit (`npm test`):** matching, manifests, sniffing, scoring, reliability, network monitor, scheduler, retry, buffer policy, quality profiles and governor, codecs, transcode targets, subtitles, Internet Archive file analysis, Jellyfin matching, search ranking, source sessions, and two-device sync (offline edits, conflicts, tombstones, in-flight edits).
+- **Database (`npm run test:db`):** applies the migration to a real PostgreSQL with Supabase-equivalent `auth.uid()` and roles. Checks per-user isolation, spoofing rejection, anonymous denial, last-writer-wins and tombstones.
+- **E2E (`npm run test:e2e`):** real Chromium under CDP throttling and server-side fault injection, comparing this version, the previous version and stock players. Results are in **[tests/e2e/REPORT.md](tests/e2e/REPORT.md)**, with the real-server Jellyfin check in `tests/e2e/jellyfin-results.json`.
 
 ## Known limits
 
-- **TMDB:** written to TMDB's v3 API but not exercised live here (no key was available). Internet Archive and Jellyfin were tested against the real services.
-- **Startup with several sources on very slow links:** about 2 s slower than trusting a single URL blindly (see above).
-- **iOS Safari:** HLS uses native playback. Custom auth headers can't be sent there, so Jellyfin HLS on iOS needs a server that accepts `ApiKey` in the URL.
+- **TMDB:** not exercised live here (no key was available). It's written to TMDB's documented v3 API.
+- **Google sign-in:** verified up to the redirect to Supabase's Google authorize endpoint (PKCE). The full round trip needs your own Supabase project and Google OAuth client.
+- **APK:** built and structurally verified (package, SDK level, bundled web app), but not run on a device or emulator. This container has no KVM. Background audio in the APK depends on the system WebView. The installed PWA in Chrome is the better-tested path for lock-screen/background audio.
+- **iOS Safari:** HLS plays natively, so custom auth headers can't be sent. Jellyfin HLS needs a server that accepts `ApiKey` in the URL.
 - **Brightness gesture:** dims or brightens the video, not the screen.
-- **Skip intro:** needs Jellyfin intro detection (media segments) or chapter names. Other sources carry no such metadata.
-- **Internet Archive episode detection:** best-effort, based on file names and the `classic_tv` collection.
+- **Commercial music:** usually isn't available from the legitimate free sources. Music search shows MusicBrainz information plus whatever is genuinely playable.
+- **MusicBrainz:** allows about 1 request per second and is sometimes busy. Music information then degrades gracefully, while playable results are unaffected.
