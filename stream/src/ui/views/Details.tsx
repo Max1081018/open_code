@@ -1,0 +1,166 @@
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import { getDetails, getEpisodes, contentRef } from '../../core/metadata/catalog';
+import { progress, watchlist, toggleWatchlist, playbackKey, getProgress, settings } from '../../core/store/state';
+import { useAsync, usePersisted, useNet } from '../hooks';
+import { Spinner, Empty, TitleRow } from '../components/Cards';
+import { Icon } from '../components/Icon';
+import { ProviderStatus, SourceList, useSession } from '../components/SourceList';
+import { watchHref } from '../router';
+import { getSession, peekSession } from '../sessionCache';
+import type { Episode, TitleDetails } from '../../core/types';
+
+const fmtDate = (d?: string) => (d ? new Date(d).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '');
+
+function Availability({ d, ep }: { d: TitleDetails; ep?: Episode }) {
+  const ref = useMemo(() => contentRef(d, ep), [d.key, ep?.season, ep?.episode]);
+  const net = useNet();
+  const s = usePersisted(settings);
+  // Verifying costs a few hundred KB per source; ask first on metered/slow links.
+  const auto = !s.dataSaver && net.quality !== 'very-poor' && net.quality !== 'offline';
+  const [session, setSession] = useState(() => peekSession(ref) || (auto ? getSession(ref) : undefined));
+  useEffect(() => setSession(peekSession(ref) || (auto ? getSession(ref) : undefined)), [ref]);
+  const st = useSession(session);
+  return (
+    <section class="availability">
+      <div class="row-head">
+        <h2>Playback sources{ep ? ` · S${ep.season} E${ep.episode}` : ''}</h2>
+        {session && st?.done && <button class="link" onClick={() => setSession(getSession(ref, true))}>Re-check</button>}
+      </div>
+      {!session ? (
+        <button class="btn" onClick={() => setSession(getSession(ref))}>Check available sources</button>
+      ) : st ? (
+        <>
+          <ProviderStatus st={st} />
+          <SourceList st={st} />
+        </>
+      ) : null}
+      <p class="muted small">Sources come only from providers you've enabled. Metadata from TMDB doesn't mean a playable copy exists.</p>
+    </section>
+  );
+}
+
+function Episodes({ d, season, onSeason }: { d: TitleDetails; season: number; onSeason: (n: number) => void }) {
+  usePersisted(progress);
+  const eps = useAsync((s) => getEpisodes(d, season, s), [d.key, season]);
+  return (
+    <section class="episodes">
+      <div class="row-head">
+        <h2>Episodes</h2>
+        {d.seasons && d.seasons.length > 1 && (
+          <select value={season} onChange={(e) => onSeason(+(e.target as HTMLSelectElement).value)} aria-label="Season">
+            {d.seasons.map((s) => (
+              <option key={s.season} value={s.season}>
+                {s.name} ({s.episodeCount})
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+      {eps.loading && <Spinner />}
+      {eps.error && <p class="muted">Couldn't load episodes: {eps.error}</p>}
+      <ol class="ep-list">
+        {eps.data?.map((e) => {
+          const p = getProgress(playbackKey(d.key, e.season, e.episode));
+          const aired = !e.airDate || new Date(e.airDate) <= new Date();
+          return (
+            <li key={`${e.season}-${e.episode}`} class={`ep ${aired ? '' : 'unaired'}`}>
+              <a href={watchHref(d.key, e.season, e.episode)}>
+                <div class="ep-thumb">
+                  {e.still ? <img src={e.still} alt="" loading="lazy" width={160} height={90} /> : <span>{e.episode}</span>}
+                  {p && p.duration > 0 && <div class="progress"><span style={{ width: `${Math.min(100, (p.position / p.duration) * 100)}%` }} /></div>}
+                </div>
+                <div class="ep-body">
+                  <div class="ep-title">
+                    {e.episode}. {e.title}
+                  </div>
+                  <div class="muted small">{[fmtDate(e.airDate), e.runtime ? `${e.runtime} min` : null, aired ? null : 'Not yet aired'].filter(Boolean).join(' · ')}</div>
+                  {e.overview && <p class="ep-overview">{e.overview}</p>}
+                </div>
+              </a>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+export function Details({ titleKey }: { titleKey: string }) {
+  const d = useAsync((s) => getDetails(titleKey, s), [titleKey]);
+  const wl = usePersisted(watchlist);
+  usePersisted(progress);
+  const [season, setSeason] = useState<number | null>(null);
+
+  if (d.loading && !d.data) return <Spinner label="Loading details" />;
+  if (d.error || !d.data) return <Empty title="Couldn't load this title">{d.error}</Empty>;
+  const t = d.data;
+  const isTv = t.kind === 'tv';
+  const firstSeason = t.seasons?.find((s) => s.season > 0)?.season ?? t.seasons?.[0]?.season ?? 1;
+  const curSeason = season ?? firstSeason;
+  // Resume the most recently watched episode, else start at S1E1.
+  const entries = Object.values(progress.get()).filter((p) => p.titleKey === t.key).sort((a, b) => b.updatedAt - a.updatedAt);
+  const last = entries[0];
+  const movieProgress = !isTv ? getProgress(t.key) : undefined;
+  const inList = wl.some((x) => x.key === t.key);
+  const watch = isTv ? watchHref(t.key, last?.season ?? firstSeason, last?.episode ?? 1) : watchHref(t.key);
+  const resumeLabel = isTv
+    ? last
+      ? `Resume S${last.season} E${last.episode}`
+      : `Watch S${firstSeason} E1`
+    : movieProgress && movieProgress.position > 10 && movieProgress.position < movieProgress.duration - 30
+      ? `Resume from ${Math.floor(movieProgress.position / 60)}:${String(Math.floor(movieProgress.position % 60)).padStart(2, '0')}`
+      : 'Watch now';
+
+  return (
+    <div class="details">
+      <section class={`detail-hero ${t.backdrop ? '' : 'no-backdrop'}`} style={t.backdrop ? { backgroundImage: `url(${t.backdrop})` } : undefined}>
+        <div class="hero-shade" />
+        <div class="detail-head">
+          {t.poster && <img class="detail-poster" src={t.poster} alt="" width={185} height={278} />}
+          <div>
+            <h1>{t.title}</h1>
+            {t.originalTitle && t.originalTitle !== t.title && <div class="muted">{t.originalTitle}</div>}
+            <p class="hero-meta">
+              {[t.year, isTv ? 'Series' : 'Film', t.runtime ? `${t.runtime} min` : null, t.rating ? `★ ${t.rating.toFixed(1)}` : null, ...(t.genres || []).slice(0, 3)].filter(Boolean).join(' · ')}
+            </p>
+            {t.tagline && <p class="tagline">{t.tagline}</p>}
+            <div class="hero-actions">
+              <a class="btn primary big" href={watch}>
+                <Icon name="play" size={20} /> {resumeLabel}
+              </a>
+              <button class="btn" onClick={() => toggleWatchlist(t)} aria-pressed={inList}>
+                <Icon name={inList ? 'check' : 'plus'} size={18} /> {inList ? 'In watchlist' : 'Watchlist'}
+              </button>
+              {t.trailerYouTubeKey && (
+                <a class="btn" href={`https://www.youtube.com/watch?v=${t.trailerYouTubeKey}`} target="_blank" rel="noopener noreferrer">
+                  Trailer
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+      <div class="page">
+        {t.overview && <p class="overview">{t.overview}</p>}
+        {!!t.crew?.length && <p class="muted small">{t.crew.map((c) => `${c.role}: ${c.name}`).join(' · ')}</p>}
+        <Availability d={t} ep={isTv ? { season: last?.season ?? firstSeason, episode: last?.episode ?? 1, title: '' } : undefined} />
+        {isTv && <Episodes d={t} season={curSeason} onSeason={setSeason} />}
+        {!!t.cast?.length && (
+          <section class="row">
+            <div class="row-head"><h2>Cast</h2></div>
+            <div class="row-scroll">
+              {t.cast.map((c) => (
+                <a key={c.name} class="person" href={`#/search?q=${encodeURIComponent(c.name)}`}>
+                  {c.profile ? <img src={c.profile} alt="" loading="lazy" width={80} height={80} /> : <span class="avatar">{c.name[0]}</span>}
+                  <b>{c.name}</b>
+                  <span class="muted small">{c.role}</span>
+                </a>
+              ))}
+            </div>
+          </section>
+        )}
+        <TitleRow title="More like this" items={t.related} />
+      </div>
+    </div>
+  );
+}

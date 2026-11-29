@@ -41,6 +41,7 @@ export interface ControllerEvents {
   /** The current source cannot continue; position is where to resume. */
   onFailover?: (reason: string, position: number) => void;
   onEnded?: () => void;
+  onAutoplayMuted?: () => void;
 }
 
 export interface ControllerOpts {
@@ -155,9 +156,16 @@ export class PlaybackController {
     this.ev.onTracks?.();
     if (autoplay) {
       this.video.play().catch((e) => {
-        // Autoplay with sound can be blocked; the UI shows a play button instead.
-        this.log(`Autoplay blocked: ${e?.name || e}`);
-        this.setPhase('paused');
+        if (token !== this.loadToken) return;
+        if (e?.name !== 'NotAllowedError') return this.log(`play() failed: ${e?.name || e}`);
+        // Browsers block autoplay with sound without a recent tap. Start muted rather
+        // than waiting: the picture is the slow part; unmuting is instant.
+        this.log('Autoplay with sound blocked; starting muted');
+        this.video.muted = true;
+        this.video.play().then(
+          () => this.ev.onAutoplayMuted?.(),
+          () => this.setPhase('paused'),
+        );
       });
     }
   }

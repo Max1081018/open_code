@@ -131,7 +131,16 @@ export async function probe(c: StreamCandidate, opts: ProbeOpts = {}): Promise<P
   });
   try {
     if (c.protocol === 'progressive') {
-      const r = await readCapped(c.url, sample, { ...base, range: [0, sample - 1] });
+      let r: Read;
+      try {
+        r = await readCapped(c.url, sample, { ...base, range: [0, sample - 1] });
+      } catch (err) {
+        // fetch() is subject to CORS but <video> is not. Many file hosts (including
+        // some Internet Archive data nodes) omit CORS headers on GET, so verify by
+        // actually loading the file in a throwaway media element instead.
+        if (err instanceof TypeError && typeof document !== 'undefined' && !c.headers) return await probeMediaElement(c, timeoutMs, opts);
+        throw err;
+      }
       if (r.status >= 400) {
         opts.monitor?.addFailure();
         return fail(`HTTP ${r.status}`, { ttfbMs: r.ttfbMs });
@@ -227,4 +236,64 @@ export async function probe(c: StreamCandidate, opts: ProbeOpts = {}): Promise<P
     if (err instanceof TimeoutError) return fail(`Timed out after ${err.ms} ms`);
     return fail(err instanceof Error ? err.message : String(err));
   }
+}
+
+/** Verify a progressive file by decoding its first frame in a detached <video>. */
+export function probeMediaElement(c: StreamCandidate, timeoutMs: number, opts: ProbeOpts = {}): Promise<ProbeResult> {
+  const now = opts.now ?? perfNow;
+  return new Promise((resolve, reject) => {
+    const v = document.createElement('video');
+    v.muted = true;
+    v.preload = 'auto';
+    v.playsInline = true;
+    const t0 = now();
+    let metaAt = 0;
+    const done = (r: ProbeResult) => {
+      clearTimeout(timer);
+      opts.signal?.removeEventListener('abort', onAbort);
+      v.removeAttribute('src');
+      v.load(); // stop the download and release the decoder
+      resolve(r);
+    };
+    const onAbort = () => {
+      clearTimeout(timer);
+      v.removeAttribute('src');
+      v.load();
+      reject(opts.signal?.reason ?? new DOMException('Aborted', 'AbortError'));
+    };
+    opts.signal?.addEventListener('abort', onAbort, { once: true });
+    const timer = setTimeout(() => {
+      opts.monitor?.addFailure();
+      done({ ok: false, verified: 'none', ttfbMs: metaAt ? metaAt - t0 : 0, throughputBps: 0, bytes: 0, totalMs: now() - t0, error: `Timed out after ${timeoutMs} ms (media element)` });
+    }, timeoutMs);
+    // Note: time-to-metadata spans several round trips (redirects, moov box), so it
+    // is reported as ttfb for scoring but never fed to the monitor as an RTT.
+    v.addEventListener('loadedmetadata', () => {
+      metaAt = now();
+    });
+    v.addEventListener('canplay', () => {
+      const end = now();
+      const bufSec = v.buffered.length ? v.buffered.end(0) - v.buffered.start(0) : 0;
+      const body = end - t0;
+      // Buffer growth x bitrate approximates bytes received. Only trust it over a
+      // meaningful window; otherwise report throughput as unknown (0).
+      const bytes = c.bitrate && body > 400 && bufSec > 0.5 ? (bufSec * c.bitrate) / 8 : 0;
+      if (bytes) opts.monitor?.addTransfer(bytes, body);
+      done({
+        ok: v.videoHeight > 0 || v.videoWidth > 0 || v.duration > 0,
+        verified: 'media',
+        ttfbMs: (metaAt || end) - t0,
+        throughputBps: bytes >= 16_000 ? (bytes * 8 * 1000) / body : 0,
+        bytes: Math.round(bytes),
+        totalMs: end - t0,
+        container: 'media-element',
+        rangeSupport: v.seekable.length > 0 && v.seekable.end(0) > 0,
+      });
+    });
+    v.addEventListener('error', () => {
+      opts.monitor?.addFailure();
+      done({ ok: false, verified: 'none', ttfbMs: 0, throughputBps: 0, bytes: 0, totalMs: now() - t0, error: `Media element error ${v.error?.code ?? ''}`.trim() });
+    });
+    v.src = c.url;
+  });
 }

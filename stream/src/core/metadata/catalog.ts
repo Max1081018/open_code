@@ -30,7 +30,7 @@ export async function getDetails(key: string, signal?: AbortSignal): Promise<Tit
       iaId: id,
       source: 'ia',
       seasons: eps.length > 1 ? [{ season: 1, name: 'Videos in this item', episodeCount: eps.length }] : undefined,
-      genres: ([] as string[]).concat(m.metadata.collection || []).slice(0, 3),
+      genres: ([] as string[]).concat(m.metadata.subject || []).flatMap((x) => x.split(/[;,]/)).map((x) => x.trim()).filter((x) => x && x.length < 24).slice(0, 3),
     };
   }
   if (src === 'jf') {

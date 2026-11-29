@@ -59,7 +59,7 @@ export interface IaMetadata {
   d2?: string;
   dir?: string;
   files: IaFile[];
-  metadata: { identifier: string; title?: string | string[]; year?: string; date?: string; description?: string | string[]; collection?: string | string[]; licenseurl?: string };
+  metadata: { identifier: string; title?: string | string[]; year?: string; date?: string; description?: string | string[]; collection?: string | string[]; subject?: string | string[]; licenseurl?: string; runtime?: string };
 }
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -97,6 +97,8 @@ export async function iaSearch(query: string, opts: { rows?: number; signal?: Ab
   const parts = [`mediatype:(movies)`, LEGAL_FILTER];
   if (query) parts.unshift(`(title:(${q(query)}) OR subject:(${q(query)}))`);
   if (opts.extra) parts.push(opts.extra);
+  // The Archive flags low-quality / spammy uploads with "deemphasize".
+  parts.push('-collection:(deemphasize)');
   const params = new URLSearchParams({ q: parts.join(' AND '), rows: String(opts.rows ?? 20), output: 'json' });
   ['identifier', 'title', 'year', 'downloads', 'description', 'collection'].forEach((f) => params.append('fl[]', f));
   params.append('sort[]', opts.sort ?? 'downloads desc');
@@ -180,9 +182,17 @@ export function episodeFromName(name: string): { season?: number; episode?: numb
   return {};
 }
 
+/**
+ * Treat an item as a series only when it really looks like one: a classic_tv
+ * item, or several files named like episodes. DVD rips split into VTS_01_1..3
+ * are parts of one film, not episodes.
+ */
 export function iaEpisodes(meta: IaMetadata): Episode[] {
   const groups = groupVideos(meta.files);
   if (groups.length < 2) return [];
+  const coll = ([] as string[]).concat(meta.metadata.collection || []);
+  const episodic = groups.filter((g) => episodeFromName(g.base).episode != null).length >= 2;
+  if (!coll.includes('classic_tv') && !episodic) return [];
   return groups.map((g, i) => {
     const parsed = episodeFromName(g.base);
     return {
@@ -240,7 +250,10 @@ export function candidatesFromMetadata(id: string, meta: IaMetadata, ref: Pick<C
   } else {
     group = groups.reduce((a, b) => (b.length > a.length ? b : a));
   }
-  const renditions = group.renditions.filter((r) => canPlay(r.ext));
+  let renditions = group.renditions.filter((r) => canPlay(r.ext));
+  // Theora (.ogv) is software-decoded almost everywhere: heavy on low-end phones.
+  // Use it only when there is no H.264/VP9 rendition.
+  if (renditions.some((r) => r.ext !== 'ogv')) renditions = renditions.filter((r) => r.ext !== 'ogv');
   if (!renditions.length) return [];
   const subs = subtitlesFor(meta, id, group.base);
   const title = first(meta.metadata.title) || id;

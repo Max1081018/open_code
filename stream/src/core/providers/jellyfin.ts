@@ -18,6 +18,7 @@ import { ProviderError } from '../types';
 import { fetchWithTimeout, HttpError } from '../net/http';
 import { settings } from '../store/state';
 import { bestSimilarity } from '../text';
+import { hasTmdb } from '../metadata/tmdb';
 import type { ProviderAdapter, ResolveContext } from './types';
 
 const CLIENT = 'OpenStream';
@@ -139,7 +140,8 @@ function itemToTitle(c: JellyfinConfig, it: JfItem): Title {
   const p = it.ProviderIds || {};
   const img = it.ImageTags?.Primary ? `${c.baseUrl}/Items/${it.Id}/Images/Primary?maxWidth=300&tag=${it.ImageTags.Primary}` : null;
   return {
-    key: p.Tmdb ? `tmdb:${it.Type === 'Series' ? 'tv' : 'movie'}:${p.Tmdb}` : `jf:${it.Id}`,
+    // Use TMDB's richer metadata when the user has a key; otherwise the server's own.
+    key: p.Tmdb && hasTmdb() ? `tmdb:${it.Type === 'Series' ? 'tv' : 'movie'}:${p.Tmdb}` : `jf:${it.Id}`,
     kind: it.Type === 'Series' ? 'tv' : 'movie',
     title: it.Name,
     originalTitle: it.OriginalTitle,
