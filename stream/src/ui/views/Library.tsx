@@ -1,4 +1,4 @@
-import { continueWatching, recentlyWatched, progress, watchlist, recent } from '../../core/store/state';
+import { continueWatching, recentlyWatched, progress, watchlist } from '../../core/store/state';
 import { usePersisted } from '../hooks';
 import { Grid, Empty, Poster } from '../components/Cards';
 import { href, watchHref } from '../router';
@@ -12,7 +12,6 @@ const TABS = [
 export function Library({ tab = 'watchlist' }: { tab?: string }) {
   const wl = usePersisted(watchlist);
   usePersisted(progress);
-  usePersisted(recent);
   const cont = continueWatching();
   const rec = recentlyWatched();
   return (
@@ -47,7 +46,7 @@ export function Library({ tab = 'watchlist' }: { tab?: string }) {
               ))}
             </div>
             <div class="center pad">
-              <button class="btn" onClick={() => { progress.set({}); recent.set([]); }}>Clear history</button>
+              <button class="btn" onClick={() => progress.clear()}>Clear history</button>
             </div>
           </>
         ) : (

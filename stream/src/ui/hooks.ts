@@ -1,9 +1,13 @@
 import { useEffect, useState, useRef, useCallback } from 'preact/hooks';
-import type { Persisted } from '../core/store/kv';
 import { networkMonitor, type NetSnapshot } from '../core/net/monitor';
 import { scheduler, concurrencyFor } from '../core/net/scheduler';
 
-export function usePersisted<T>(p: Persisted<T>): T {
+export interface Observable<T> {
+  get(): T;
+  subscribe(l: () => void): () => void | boolean;
+}
+
+export function usePersisted<T>(p: Observable<T>): T {
   const [v, setV] = useState(p.get());
   useEffect(() => p.subscribe(() => setV(p.get())), [p]);
   return v;

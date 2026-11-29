@@ -1,5 +1,6 @@
 /** User state: settings, playback progress, watchlist, history, search history. */
-import { Persisted } from './kv';
+import { readJson } from './kv';
+import { createOutbox, SyncedDoc, SyncedMap } from './synced';
 import type { Title, ContentRef } from '../types';
 import type { ProfileName } from '../playback/profiles';
 
@@ -35,16 +36,26 @@ export const defaultSettings: Settings = {
   jellyfin: { baseUrl: '', username: '', token: '', userId: '' },
 };
 
-export const settings = new Persisted<Settings>('os.settings', defaultSettings);
-// Merge in defaults for keys added after a user first saved settings.
+// ---------- synced collections (local-first; see synced.ts and sync/engine.ts) ----------
+
+export const outbox = createOutbox();
+const prefsMap = new SyncedMap<any>('prefs', 'os.s.prefs', outbox);
+
+export const settings = new SyncedDoc<Settings>(prefsMap, 'settings', defaultSettings);
 {
-  // Merge in defaults for keys added after a user first saved settings, and migrate
-  // the old dataSaver / maxHeight pair into a quality profile.
-  const cur = settings.get() as Settings & { dataSaver?: boolean; maxHeight?: unknown };
+  // One-time migration from the pre-sync storage, then merge in defaults for keys
+  // added later and turn the old dataSaver / maxHeight pair into a quality profile.
+  const legacy = readJson<(Settings & { dataSaver?: boolean; maxHeight?: unknown }) | null>('os.settings', null);
+  const cur = (prefsMap.value('settings') ?? legacy ?? defaultSettings) as Settings & { dataSaver?: boolean; maxHeight?: unknown };
   const migrated: Partial<Settings> = {};
   if (!cur.qualityProfile) migrated.qualityProfile = cur.dataSaver ? 'data-saver' : cur.maxHeight && cur.maxHeight !== 'auto' && +cur.maxHeight <= 360 ? 'very-slow' : 'auto';
   const { dataSaver: _d, maxHeight: _m, ...rest } = cur;
-  settings.set({ ...defaultSettings, ...rest, ...migrated, jellyfin: { ...defaultSettings.jellyfin, ...cur.jellyfin } });
+  const next = { ...defaultSettings, ...rest, ...migrated, jellyfin: { ...defaultSettings.jellyfin, ...cur.jellyfin } };
+  if (JSON.stringify(next) !== JSON.stringify(prefsMap.value('settings'))) {
+    // Defaults merged on load must not look newer than a real edit on another device.
+    const r = prefsMap.record('settings');
+    prefsMap.set('settings', next, r ? r.u : legacy ? 1 : undefined);
+  }
 }
 
 export interface ProgressEntry {
@@ -58,25 +69,74 @@ export interface ProgressEntry {
   season?: number;
   episode?: number;
   episodeTitle?: string;
+  /** Watched to (near) the end. */
+  completed?: boolean;
 }
 
-export const progress = new Persisted<Record<string, ProgressEntry>>('os.progress', {});
-export const watchlist = new Persisted<Title[]>('os.watchlist', []);
-export const recent = new Persisted<string[]>('os.recent', []); // progress keys, newest first
-export const searchHistory = new Persisted<string[]>('os.searchHistory', []);
+export interface WatchItem {
+  title: Title;
+  addedAt: number;
+}
+
+export interface Favorite {
+  kind: 'title' | 'track' | 'station';
+  id: string;
+  name: string;
+  subtitle?: string;
+  image?: string | null;
+  /** Enough to play/open it again (Title, Track, …). */
+  data: unknown;
+  addedAt: number;
+}
+
+export interface Playlist {
+  id: string;
+  name: string;
+  /** Track ids in order; full tracks are kept in `tracks`. */
+  tracks: unknown[];
+  updatedAt: number;
+}
+
+export const progress = new SyncedMap<ProgressEntry>('progress', 'os.s.progress', outbox, 3000);
+const watchlistMap = new SyncedMap<WatchItem>('watchlist', 'os.s.watchlist', outbox);
+export const favorites = new SyncedMap<Favorite>('favorites', 'os.s.favorites', outbox);
+export const playlists = new SyncedMap<Playlist>('playlists', 'os.s.playlists', outbox);
+export const searchHistory = new SyncedDoc<string[]>(prefsMap, 'searchHistory', []);
+
+export const syncedCollections = { prefs: prefsMap, progress, watchlist: watchlistMap, favorites, playlists };
+
+/** Watchlist as a newest-first list (same shape the UI used before sync). */
+export const watchlist = {
+  get(): Title[] {
+    return Object.values(watchlistMap.get())
+      .sort((a, b) => b.addedAt - a.addedAt)
+      .map((w) => w.title);
+  },
+  has: (key: string) => !!watchlistMap.value(key),
+  subscribe: (l: () => void) => watchlistMap.subscribe(l),
+};
+
+// One-time migration of pre-sync local data.
+{
+  const oldProgress = readJson<Record<string, ProgressEntry> | null>('os.progress', null);
+  if (oldProgress && !Object.keys(progress.records()).length) for (const [k, e] of Object.entries(oldProgress)) progress.set(k, e, e.updatedAt || 1);
+  const oldWl = readJson<Title[] | null>('os.watchlist', null);
+  if (oldWl && !Object.keys(watchlistMap.records()).length) oldWl.forEach((t, i) => watchlistMap.set(t.key, { title: t, addedAt: oldWl.length - i }, 1 + i));
+  const oldSearch = readJson<string[] | null>('os.searchHistory', null);
+  if (oldSearch && !prefsMap.record('searchHistory')) prefsMap.set('searchHistory', oldSearch, 1);
+}
 
 export function playbackKey(titleKey: string, season?: number, episode?: number) {
   return season != null && episode != null ? `${titleKey}:s${season}:e${episode}` : titleKey;
 }
 
-export function saveProgress(e: Omit<ProgressEntry, 'updatedAt'>) {
-  const entry = { ...e, updatedAt: Date.now() };
-  progress.update((p) => ({ ...p, [e.key]: entry }));
-  recent.update((r) => [e.key, ...r.filter((k) => k !== e.key)].slice(0, 100));
+export function saveProgress(e: Omit<ProgressEntry, 'updatedAt' | 'completed'>) {
+  const completed = e.duration > 0 && e.position > e.duration - Math.min(60, e.duration * 0.05);
+  progress.set(e.key, { ...e, completed, updatedAt: Date.now() });
 }
 
 export function getProgress(key: string): ProgressEntry | undefined {
-  return progress.get()[key];
+  return progress.value(key);
 }
 
 /** Resume point, or 0 when nearly finished / barely started. */
@@ -100,20 +160,30 @@ export function continueWatching(): ProgressEntry[] {
 }
 
 export function recentlyWatched(): ProgressEntry[] {
-  const p = progress.get();
   const seen = new Set<string>();
-  const out: ProgressEntry[] = [];
-  for (const k of recent.get()) {
-    const e = p[k];
-    if (!e || seen.has(e.titleKey)) continue;
-    seen.add(e.titleKey);
-    out.push(e);
-  }
-  return out;
+  return Object.values(progress.get())
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .filter((e) => (seen.has(e.titleKey) ? false : (seen.add(e.titleKey), true)))
+    .slice(0, 100);
 }
 
 export function toggleWatchlist(t: Title) {
-  watchlist.update((w) => (w.some((x) => x.key === t.key) ? w.filter((x) => x.key !== t.key) : [t, ...w]));
+  if (watchlistMap.value(t.key)) watchlistMap.delete(t.key);
+  else watchlistMap.set(t.key, { title: t, addedAt: Date.now() });
+}
+
+export function favoriteKey(kind: Favorite['kind'], id: string) {
+  return `${kind}:${id}`;
+}
+
+export function toggleFavorite(f: Omit<Favorite, 'addedAt'>) {
+  const k = favoriteKey(f.kind, f.id);
+  if (favorites.value(k)) favorites.delete(k);
+  else favorites.set(k, { ...f, addedAt: Date.now() });
+}
+
+export function isFavorite(kind: Favorite['kind'], id: string) {
+  return !!favorites.value(favoriteKey(kind, id));
 }
 
 export function addSearchHistory(q: string) {
