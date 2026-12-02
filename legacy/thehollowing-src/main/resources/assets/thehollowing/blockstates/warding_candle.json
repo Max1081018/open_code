@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "thehollowing:block/warding_candle"
+    },
+    "lit=true": {
+      "model": "thehollowing:block/warding_candle_lit"
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "thesmile",
+  "version": "${version}",
+  "name": "THE SMILE",
+  "description": "A survival horror mod about an intelligence that watches, remembers, deceives and occasionally lets you see it. Almost black, red eyes, a white grin made of disconnected pixels, and no way to kill it. You are not meant to win fights. You are meant to notice it.",
+  "authors": [
+    "THE SMILE"
+  ],
+  "contact": {},
+  "license": "MIT",
+  "icon": "assets/thesmile/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "dev.thesmile.TheSmile"
+    ],
+    "client": [
+      "dev.thesmile.client.TheSmileClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

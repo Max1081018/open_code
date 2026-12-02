@@ -1,0 +1,35 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "thehollowing:block/warding_candle_lit",
+    "wax": "thehollowing:block/warding_candle_lit",
+    "flame": "thehollowing:block/warding_candle_flame"
+  },
+  "elements": [
+    {
+      "from": [6, 0, 6],
+      "to": [10, 7, 10],
+      "faces": {
+        "down": { "texture": "#wax", "cullface": "down" },
+        "up": { "texture": "#wax" },
+        "north": { "texture": "#wax" },
+        "south": { "texture": "#wax" },
+        "west": { "texture": "#wax" },
+        "east": { "texture": "#wax" }
+      }
+    },
+    {
+      "from": [7.2, 7, 7.2],
+      "to": [8.8, 10, 8.8],
+      "shade": false,
+      "faces": {
+        "north": { "texture": "#flame" },
+        "south": { "texture": "#flame" },
+        "west": { "texture": "#flame" },
+        "east": { "texture": "#flame" },
+        "up": { "texture": "#flame" },
+        "down": { "texture": "#flame" }
+      }
+    }
+  ]
+}

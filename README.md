@@ -1,190 +1,191 @@
-# Open Code apps
+# THE SMILE
 
-Two native Kotlin apps with Jetpack Compose in one Gradle project. No accounts,
-no analytics, no tracking. **Wingman** stays entirely on the device except for the
-one screen you deliberately send to a model you configured; **Halo Camera** never
-touches the network at all.
+A psychological horror mod for Minecraft Java 1.21.1 (Fabric). It is not a monster
+that spawns and runs at you. It is an intelligence that lives in the world: it
+watches, it remembers where you go, and it occasionally makes its presence known in
+ways you cannot quite prove.
 
-| App | Module | What it is |
-| --- | --- | --- |
-| **Wingman** | `:app` | A private notebook for keeping Discord friendships organised, plus an optional reply coach. |
-| **Halo Camera** | `:camera` | A native camera app with on-device AI, video recording and a full editor. |
+It is also playable on Android through DroidBridge Launcher, as a normal Fabric mod
+jar.
 
----
+## Requirements
 
-## Wingman
-
-A wingman for keeping your Discord friendships organised. Native Kotlin, Jetpack
-Compose and Room. No account, no analytics. The notebook is offline; the optional
-reply coach talks to a model provider **you** configure, and only when you press
-the button.
-
-### What it does
-
-- **Friend notebook** — name, Discord handle, vibe, interests, communication style and private notes
-- **Consent tracking** — Not started / Agreed / Active / Paused, shown on every card and inside each chat
-- **Two-sided chat log** — record what you said *and* what they said, per friend
-- **Screen-aware scan** — arm a scan from Wingman, switch to Discord (or any chat app), and Wingman reads the visible messages via an AccessibilityService. Capture is automatic, one-shot, and only while armed. A manual paste fallback is always available.
-- **AI personality profile** — the captured chat is analysed (with the person's name) into a saved profile: summary, vibe, interests, communication style, green/red flags, confidence, and three suggested replies (curious / playful / direct). Select a saved person, scan again, and the profile is updated.
-- **Wingman profile** — a summary, vibe, interests, confidence score and suggested opener generated on-device from the notes and chat history you saved
-- **Reply coach** — paste or edit the last few messages, and get an honest read of where the conversation is, the signals behind it, and three replies in your own voice with the reasoning for each
-- **Search, edit, undo delete** — including full restore of a friend's chat history and profile
-- **Themes** — Auto / Light / Dark, remembered across launches
-
-### The reply coach
-
-Press **Coach** inside any chat. The transcript is pre-filled from the messages
-you logged and is fully editable. Lines beginning `Me:` are yours; everything
-else counts as theirs.
-
-You get back:
-
-- **Where this is at** — what they actually seem to want from the conversation, including when the honest answer is "she's being polite"
-- **Signals** — the specific things in the chat that led to that read
-- **Three options** — `curious`, `playful` and `direct`, each with a one-line reason, each tappable into your message box
-- **Worth knowing** — a warning when the right move is to not send anything
-
-The coach will not write compliments about appearance, pet names, invented shared
-history, stacked questions, or paragraphs when they wrote one line. If the chat is
-one-sided it says so instead of manufacturing cleverness.
-
-It works with Pollinations free AI out of the box (no key needed, shared queue so
-the first reply can take up to about a minute). You can also add a free key for
-Gemini, Groq, OpenRouter or any OpenAI-compatible endpoint. Model fallbacks are
-tried automatically so a renamed model never becomes a permanent 404. If the free
-provider is busy or offline, Wingman falls back to an on-device read and tells you
-honestly that it did not come from a model.
-
-It works with any OpenAI-compatible `/chat/completions` endpoint (OpenAI,
-OpenRouter, Groq, your own server), so you bring your own key and model.
-
-### What the coach sends, exactly
-
-Only three things leave the phone, and only when you press **Read the room**:
-
-1. the transcript in the box,
-2. your "how you text" note,
-3. their communication-style note from their profile.
-
-Names, Discord handles and your private notes about them are **not** in the
-request. The API key is stored with `EncryptedSharedPreferences` (Android
-keystore) and is not written to Room or to logs. There is no other network call
-in the app.
-
-
----
-
-## Halo Camera
-
-A real camera app: CameraX capture, video recording with audio, a 5-pass
-computational-photography pipeline, ML Kit scene understanding and subject
-segmentation — all on device. Aimed at the Redmi Note 9 Pro (Android 12) and
-designed to look and feel like a flagship camera.
-
-### Capture
-
-- CameraX 1.4.2 image capture at sensor quality (maximize-quality mode, JPEG q100),
-  tap to focus, double-tap to flip lenses, pinch to zoom with 0.5x–max presets
-- **Video recording** — HD/FHD/4K selector with 12/22/45 Mbps bitrates, 24/30/60 fps,
-  pause & resume mid-clip, live mute toggle, live recording pill with elapsed
-  time, audio when the mic permission is granted
-- Front / back lens switch, flash off / on / auto, torch (gated on real flash units)
-- 3 s and 10 s self-timer, rule-of-thirds grid, manual exposure (EV) control
-- Capture modes: Photo, Portrait, Night and Pro
-- Sora + Inter type, dark halo design language, haptic feedback
-
-### AI (all on device, always offline)
-
-- **Auto AI** — ML Kit image labelling + histogram stats classify the scene
-  (night, low light, portrait, landscape, food, document, backlit, golden hour)
-  and apply a matching recipe immediately after capture
-- **AI vision pass** — a multi-pass detail/contrast/colour lift in
-  `data/ImagePipeline.kt`
-- **Night boost** — gamma shadow lifting + temporal-ish denoise
-- **Smart HDR** — highlight shoulder + shadow lift to rescue skies
-- **Detail boost** — edge-aware unsharp masking that survives zooming
-- **Portrait bokeh** — ML Kit *selfie segmentation* produces a real subject
-  mask (bundled model, no download); the backdrop is blurred around it, with a
-  graceful radial fallback when no subject is found
-- **Beautify** — edge-aware skin smoothing that keeps texture
-
-### Editor
-
-- Tabbed panel: Looks / Light / Color / Detail / AI / Crop
-- **24 looks** with live-filter thumbnails and an intensity slider
-- Exposure, contrast, highlights, shadows, fade, saturation, warmth, tint,
-  clarity, sharpen, denoise, grain, vignette
-- Rotating 90°, horizontal flip, aspect-ratio crop (full / 1:1 / 4:5 / 3:2 / 16:9)
-  — the crop respects rotation, so a 3:2 pick stays 3:2 after a 90° turn
-- RGB histogram overlay, before/after wipe slider, hold-to-compare original
-- AI relight — lift the subject and dim the background using the portrait mask
-- Full-resolution render on save with JPEG q100, EXIF camera/date stamps and an
-  OOM fallback path
-
-### Library
-
-- Photo + video grid with video duration badges
-- Long-press multi-select, select-all, batch export to the system gallery,
-  batch share (mixed photos and videos in one chooser), delete
-- In-app video player (Media3 / ExoPlayer) with controls and export
-
-The enhancement pipeline is plain Kotlin pixel maths (`data/ImagePipeline.kt`);
-`AutoEnhance`, `ColorOps` and image statistics are covered by JVM unit tests.
-
-### Privacy
-
-Photos live in app-private storage (`files/photos/`), videos in
-(`files/videos/`). ML Kit models are bundled. Nothing is uploaded; the app
-declares only `CAMERA`, `RECORD_AUDIO` and legacy-storage `WRITE_EXTERNAL_STORAGE`
-(maxSdk 28) — no internet permission.
-
-See `docs/superpowers/specs/2026-11-02-ai-camera-design.md` for the design.
-
----
-
-## Install
-
-Latest debug builds are attached to releases:
-
-```
-https://github.com/Max1081018/open_code/releases/latest
-```
-
-Direct links for a given tag:
-
-```
-https://github.com/Max1081018/open_code/releases/download/v2.4.0/Wingman.apk
-https://github.com/Max1081018/open_code/releases/download/v2.4.0/HaloCamera.apk
-```
-
-Debug builds are signed with a pinned debug keystore (restored from the Actions
-cache), so one build installs over the previous one. Builds from before v2.4.1
-used a throwaway key per CI run, so if you have an older Wingman installed,
-uninstall it once and then install the new one.
+- Minecraft Java **1.21.1**
+- **Fabric Loader** 0.16+ and **Fabric API** 0.116+ for 1.21.1
+- Java **21**
+- No other mods, no external services, no API keys. Everything is offline.
 
 ## Build
 
-CI builds and tests both modules on every push to `main`
-(`.github/workflows/build-apk.yml`). Pushing a `v*` tag attaches both APKs to a
-GitHub release.
-
-```sh
-git tag v2.4.0
-git push origin v2.4.0
+```bash
+./gradlew build
 ```
 
-Locally, with a JDK 17 and Android SDK installed:
+Output: `build/libs/thesmile-1.0.0.jar` (~250 KB — code, four skins, eleven
+synthesised sounds, icon). Nothing is downloaded at runtime.
 
-```sh
-gradle testDebugUnitTest
-gradle assembleDebug
+## Install (desktop)
+
+1. Install Fabric 1.21.1.
+2. Put `thesmile-1.0.0.jar` and Fabric API in `.minecraft/mods/`.
+3. Launch. Nothing spawns until a world has been played for a while.
+
+## Install (DroidBridge Launcher, Android)
+
+1. In DroidBridge Launcher, create an instance for **Minecraft 1.21.1** with
+   **Fabric** and select a **Java 21** runtime (Java 17 will not run 1.21.1).
+2. Install **Fabric API** for 1.21.1 into that instance.
+3. Copy `thesmile-1.0.0.jar` into the instance's `mods` folder (the launcher's
+   *Open folder → mods*, or import the jar from storage).
+4. Launch the instance. It runs on the renderer the launcher already uses; there
+   are no shaders, no custom OpenGL, and no client-side native code, so nothing
+   extra is required.
+
+No APK is produced by this project: DroidBridge (like other Java launchers) runs
+the desktop mod jar directly. The deliverable is the jar above.
+
+## Playing it
+
+```
+/give @s thesmile:smile_spawn_egg
 ```
 
-## Stack
+or, with cheats:
 
-- Kotlin 1.9.24, AGP 8.5.2, Gradle 8.7, JDK 17
-- Jetpack Compose (BOM 2024.06.00), Material 3
-- Room 2.6.1 with KSP (`:app`)
-- androidx.security-crypto 1.1.0 for keystore-backed key storage (`:app`)
-- CameraX 1.3.4 with ExifInterface (`:camera`)
-- minSdk 24, targetSdk 34
+```
+/smile summon                  put one somewhere you cannot see
+/smile info                    what it currently knows and feels
+/smile places                  where it thinks you live, mine and build
+/smile state OBSERVE|STALK|DECEIVE|INTERFERE|HUNT|RETREAT
+/smile event SILHOUETTE|TUNNEL|ROOF|DIG|DOOR|WINDOW|SIGN|CHAT|PARTICLE|PRESENCE
+/smile sign                    leave writing in a nearby cave
+/smile escalate 0-100          set its attention toward you
+/smile quiet <minutes>         force a quiet period
+/smile ghost                   one unexplained event, immediately
+/smile glitch                  a brief screen disturbance
+/smile save                    write its memory to disk now
+/smile reset | /smile clear
+```
+
+`config/thesmile.json` holds every tunable. The defaults are the intended
+experience; you never need to open it.
+
+## What is in it
+
+### The body
+
+Vanilla player proportions, vanilla 64×64 skin layout, black body, glowing red
+eyes and a white notched grin. Four skins are the entire facial animation (red,
+white, blink, no face), rendered emissively so the face stays visible with no light
+at all. The renderer builds the pose every frame: walk/run blend, a still pose, a
+lean-and-peek pose, head tracking with slow scanning and rare twitches.
+
+### The intelligence
+
+`SmileBrain` is a decision loop, not a mob AI: perceive → remember → decide → act,
+across seven behaviours. It freezes when you look straight at it, moves only when
+you do not, closes distance while you look away, uses cover when you sweep the area,
+opens doors out of sight, and hunts only when pressure, darkness and distance all
+line up. It can lose you: hunting follows a last-known position, and if that fails
+it retreats and leaves.
+
+`SmileMemory` (on the entity, in NBT) holds last-seen position, a lossy map of where
+you spend time, how often you looked for it, whether you hide indoors, and how many
+times you approached it.
+
+`SmilePlaces` (in the world save, per player) is the long memory: places you visit,
+places you mine, places you build. Broken blocks and placed blocks feed it directly
+through Fabric's interaction events. It is written to
+`<world>/thesmile_state.json` and reloaded on start.
+
+### The director
+
+`SmileDirector` paces everything per player: attention rises in darkness, at night,
+underground and indoors, drains in daylight; encounters cost quiet periods (default
+6 minutes); bodies are capped; a session's first minutes are safe. Nothing is
+scripted to a fixed timetable — the director rolls rarely, and most rolls do nothing
+at all.
+
+### The events
+
+`SmileEvents` is a weighted table with per-event cooldowns (6–25 minutes) and
+context conditions, and it never repeats the same trick twice in a row:
+
+- **SILHOUETTE** — a body at the edge of sight that removes itself.
+- **TUNNEL** — something standing further down the cave you are in.
+- **ROOF** — footsteps on the roof above you.
+- **DIG** — digging from a direction with no tunnel in it.
+- **DOOR** — a door, trapdoor, gate or lever moved where you cannot see it.
+- **WINDOW** — dust and pressure outside a window at night.
+- **SIGN** — cave writing.
+- **CHAT** — one short line, in the dark, alone.
+- **PARTICLE**, **PRESENCE** — dust or air where nothing is standing.
+
+### Sound
+
+Eleven synthesised sounds plus the world's own block sounds: footsteps use the
+actual step sound of the block being walked on, are scheduled as a rhythm rather
+than played instantly, and attenuate with distance (nothing at 32 blocks). Roof
+steps come from the roof. Cave digging uses the stone break sound at a hidden
+position. Silence is used deliberately — a state change is not always announced.
+
+### Caves
+
+Underground is detected from sky light, block light and depth. Caves can produce
+writing (`SmileSigns`, fourteen lines, never visible from where you stand), distant
+digging and placement sounds, and appearances deeper in the tunnel you are already
+in. Signs are rare and placed only in real, dark, reachable cave space.
+
+### Chat
+
+`SmileChat` sends one of fourteen short lines, at most once every 4 minutes to
+2 hours, only when you are alone and in the dark, and only after it has seen you
+before. Most sessions get nothing.
+
+## Verification
+
+The project builds and is tested headlessly against a live dedicated server, because
+the verification container has no GPU and therefore no OpenGL 3.2 context.
+
+```bash
+THESMILE_QA_HEADLESS=1 ./gradlew runServer
+```
+
+It creates a flat arena and a sealed two-chamber cave, spawns a real player entity,
+runs the actual brain and director, and writes `run/thesmile_qa_headless.txt`. The
+last run: **47/47 checks passed, 0 exceptions**, covering
+
+- spawn, freezing while observed, moving only while unobserved,
+- memory of sightings, stalking distance and movement,
+- interference with a hidden trapdoor,
+- hunting and the grab, memory surviving save/reload,
+- presence and attention,
+- place memory (visits, mining, building) surviving a world save and reload,
+- a body placed in sight at the edge of a sightline and removed on its own,
+- roof/presence/particle/digging events,
+- underground detection, cave sign placement and sign text,
+- chat output, material footstep resolution and sound scheduling.
+
+Not verified, and not claimed: rendering, HUD effects, animation timing and the
+audio mix have never been seen or heard, because no graphical client can start in
+this environment.
+
+For a machine with a display, a client-side scenario harness exists that captures
+real screenshots at exact moments:
+
+```bash
+THESMILE_QA=1 ./gradlew runClient --args="--quickPlaySingleplayer <world>"
+```
+
+Screenshots are written to `run/screenshots/thesmile/`.
+
+## Limitations
+
+- World manipulation is deliberately limited to doors, trapdoors, gates, levers,
+  sound and cave signs. It never breaks player builds and never edits blocks you
+  placed.
+- Unnatural tunnel generation is not implemented. Carving new geometry near an
+  arbitrary base risks destroying builds, which the design forbids; caves are
+  used instead of rewritten.
+- `legacy/` contains the earlier prototype from this repository and is not
+  compiled or included in the jar.

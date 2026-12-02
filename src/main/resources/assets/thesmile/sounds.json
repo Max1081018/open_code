@@ -1,0 +1,68 @@
+{
+  "step": {
+    "subtitle": "thesmile.subtitle.step",
+    "sounds": [
+      "thesmile:step"
+    ]
+  },
+  "breath": {
+    "subtitle": "thesmile.subtitle.breath",
+    "sounds": [
+      "thesmile:breath"
+    ]
+  },
+  "distant": {
+    "subtitle": "thesmile.subtitle.distant",
+    "sounds": [
+      "thesmile:distant"
+    ]
+  },
+  "whisper": {
+    "subtitle": "thesmile.subtitle.whisper",
+    "sounds": [
+      "thesmile:whisper"
+    ]
+  },
+  "sting": {
+    "subtitle": "thesmile.subtitle.sting",
+    "sounds": [
+      "thesmile:sting"
+    ]
+  },
+  "observe_start": {
+    "subtitle": "thesmile.subtitle.observe_start",
+    "sounds": [
+      "thesmile:observe_start"
+    ]
+  },
+  "observe_end": {
+    "subtitle": "thesmile.subtitle.observe_end",
+    "sounds": [
+      "thesmile:observe_end"
+    ]
+  },
+  "hunt": {
+    "subtitle": "thesmile.subtitle.hunt",
+    "sounds": [
+      "thesmile:hunt"
+    ]
+  },
+  "vanish": {
+    "subtitle": "thesmile.subtitle.vanish",
+    "sounds": [
+      "thesmile:vanish"
+    ]
+  },
+  "presence": {
+    "subtitle": "thesmile.subtitle.presence",
+    "sounds": [
+      "thesmile:presence"
+    ]
+  },
+  "silence": {
+    "subtitle": "thesmile.subtitle.silence",
+    "sounds": [
+      "thesmile:silence"
+    ]
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "thehollowing",
+  "version": "${version}",
+  "name": "The Hollowing",
+  "description": "A slow-burn psychological horror mod. Something tall walks the dark and only moves when you are not looking at it. Watch it, ward your base, keep your dread down.",
+  "authors": [
+    "The Hollowing"
+  ],
+  "contact": {},
+  "license": "MIT",
+  "icon": "assets/thehollowing/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "dev.hollowing.TheHollowing"
+    ],
+    "client": [
+      "dev.hollowing.client.HollowingClient"
+    ]
+  },
+  "mixins": [
+    "thehollowing.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

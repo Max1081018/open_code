@@ -1,8 +1,8 @@
 .gradle/
 build/
-local.properties
+run/
+out/
 *.iml
 .idea/
-captures/
-.DS_Store
-.signing/
+.vscode/
+*.log

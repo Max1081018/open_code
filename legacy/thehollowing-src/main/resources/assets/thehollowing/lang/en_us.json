@@ -1,0 +1,16 @@
+{
+  "entity.thehollowing.hollowed": "The Hollowed",
+  "item.thehollowing.hollowed_spawn_egg": "The Hollowed Spawn Egg",
+  "item.thehollowing.hollow_lantern": "Hollow Lantern",
+  "item.thehollowing.hollow_lantern.tooltip": "It gives off no light. Nothing comes near you while you carry it, and yet you never feel alone.",
+  "block.thehollowing.warding_candle": "Warding Candle",
+  "message.thehollowing.immune": "It does not bleed.",
+  "subtitles.thehollowing.whisper": "Something whispers",
+  "subtitles.thehollowing.heartbeat": "Your heart hammers",
+  "subtitles.thehollowing.sting": "The Hollowed finds you",
+  "subtitles.thehollowing.ambience": "The air presses in",
+  "subtitles.thehollowing.presence": "Something breathes",
+  "subtitles.thehollowing.freeze": "Bone grinds",
+  "subtitles.thehollowing.step": "A step",
+  "subtitles.thehollowing.candle_snuff": "Candle gutters"
+}

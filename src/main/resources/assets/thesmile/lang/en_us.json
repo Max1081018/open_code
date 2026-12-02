@@ -1,0 +1,15 @@
+{
+  "entity.thesmile.smile": "THE SMILE",
+  "item.thesmile.smile_spawn_egg": "THE SMILE Spawn Egg",
+  "thesmile.subtitle.step": "a footstep",
+  "thesmile.subtitle.breath": "breathing",
+  "thesmile.subtitle.distant": "something far away",
+  "thesmile.subtitle.whisper": "whispering",
+  "thesmile.subtitle.sting": "it is here",
+  "thesmile.subtitle.observe_start": "something is looking",
+  "thesmile.subtitle.observe_end": "it stopped",
+  "thesmile.subtitle.hunt": "running",
+  "thesmile.subtitle.vanish": "gone",
+  "thesmile.subtitle.presence": "presence",
+  "thesmile.subtitle.silence": "silence"
+}

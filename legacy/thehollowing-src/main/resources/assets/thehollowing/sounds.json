@@ -1,0 +1,62 @@
+{
+  "whisper1": {
+    "subtitle": "subtitles.thehollowing.whisper",
+    "sounds": [
+      "thehollowing:whisper1"
+    ]
+  },
+  "whisper2": {
+    "subtitle": "subtitles.thehollowing.whisper",
+    "sounds": [
+      "thehollowing:whisper2"
+    ]
+  },
+  "whisper3": {
+    "subtitle": "subtitles.thehollowing.whisper",
+    "sounds": [
+      "thehollowing:whisper3"
+    ]
+  },
+  "heartbeat": {
+    "subtitle": "subtitles.thehollowing.heartbeat",
+    "sounds": [
+      "thehollowing:heartbeat"
+    ]
+  },
+  "sting": {
+    "subtitle": "subtitles.thehollowing.sting",
+    "sounds": [
+      "thehollowing:sting"
+    ]
+  },
+  "ambience": {
+    "subtitle": "subtitles.thehollowing.ambience",
+    "sounds": [
+      "thehollowing:ambience"
+    ]
+  },
+  "presence": {
+    "subtitle": "subtitles.thehollowing.presence",
+    "sounds": [
+      "thehollowing:presence"
+    ]
+  },
+  "freeze": {
+    "subtitle": "subtitles.thehollowing.freeze",
+    "sounds": [
+      "thehollowing:freeze"
+    ]
+  },
+  "step": {
+    "subtitle": "subtitles.thehollowing.step",
+    "sounds": [
+      "thehollowing:step"
+    ]
+  },
+  "candle_snuff": {
+    "subtitle": "subtitles.thehollowing.candle_snuff",
+    "sounds": [
+      "thehollowing:candle_snuff"
+    ]
+  }
+}

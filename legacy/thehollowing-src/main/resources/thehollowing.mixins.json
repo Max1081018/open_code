@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "dev.hollowing.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "FogMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

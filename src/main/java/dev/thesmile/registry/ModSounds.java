@@ -1,0 +1,49 @@
+package dev.thesmile.registry;
+
+import dev.thesmile.TheSmile;
+import net.minecraft.registry.Registries;
+import net.minecraft.registry.Registry;
+import net.minecraft.sound.SoundEvent;
+import net.minecraft.util.Identifier;
+
+/**
+ * All of the mod's audio. Every sound here was synthesised for this mod, not
+ * sampled from anywhere, and every one of them is quiet on purpose: the horror
+ * comes from almost not hearing something.
+ */
+public final class ModSounds {
+    /** Its footstep. Barely audible, and wrong. */
+    public static final SoundEvent STEP = register("step");
+    /** Slow, too regular breathing. */
+    public static final SoundEvent BREATH = register("breath");
+    /** Low distant rumble that could be anything. */
+    public static final SoundEvent DISTANT = register("distant");
+    /** A whisper where nobody is standing. */
+    public static final SoundEvent WHISPER = register("whisper");
+    /** The rare sting when it is right there. */
+    public static final SoundEvent STING = register("sting");
+    /** A low swell when it starts watching. */
+    public static final SoundEvent OBSERVE_START = register("observe_start");
+    /** The quiet click of it deciding to stop watching. */
+    public static final SoundEvent OBSERVE_END = register("observe_end");
+    /** Rising pressure when it starts hunting. */
+    public static final SoundEvent HUNT = register("hunt");
+    /** Downward sweep as it leaves. */
+    public static final SoundEvent VANISH = register("vanish");
+    /** Barely-there air tone when it is close. */
+    public static final SoundEvent PRESENCE = register("presence");
+    /** The sound a face makes when nothing is behind it. */
+    public static final SoundEvent SILENCE = register("silence");
+
+    private ModSounds() {
+    }
+
+    private static SoundEvent register(String path) {
+        Identifier identifier = TheSmile.id(path);
+        return Registry.register(Registries.SOUND_EVENT, identifier, SoundEvent.of(identifier));
+    }
+
+    public static void init() {
+        // Static initialisers do all of the registration.
+    }
+}
