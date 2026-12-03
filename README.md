@@ -152,8 +152,9 @@ queue of dialogue lines or a saved story flag.
 proportions, red eyes and white grin are unchanged. It is quiet, it watches, it
 warns — and its warnings are almost unreadable.
 
-**White Smile** is new: a solid white head with a spectral, translucent body,
-its own model, its own animations, its own brain and its own dialogue.
+**White Smile** is new: a solid white head with dark eyes and a dark grin, on a
+spectral, translucent body (the exact negative of the black face), its own model,
+its own animations, its own brain and its own dialogue.
 
 ```
 /smile story          the chapter, the flags and what it currently wants

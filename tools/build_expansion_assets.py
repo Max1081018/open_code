@@ -58,15 +58,21 @@ def px(image, x, y, colour):
         image.putpixel((x, y), tuple(colour[:3]) + ((colour[3] if len(colour) > 3 else 255),))
 
 
-def white_skin(body_alpha, eyes, grin_white=True, body=(196, 196, 192)):
-    """A white Steve skin: solid head, and a body at the given alpha."""
+def white_skin(body_alpha, features, body=(196, 196, 192)):
+    """A white Steve skin: solid head, and a body at the given alpha.
+
+    Only the head block of the skin sheet (0..32, 0..16) is the head. The old
+    check covered most of the sheet, which painted the whole body fully opaque
+    and made the spectral ghost look like a solid white person. The face is the
+    negative of the black one: dark eyes and a dark grin on a white head, which
+    is how the reference looks.
+    """
     image = blank(64, 64, (0, 0, 0, 0))
-    rnd = random.Random(eyes[0] + body_alpha)
+    rnd = random.Random(features[0] + body_alpha)
     head = (226, 226, 222, 255)
     for y in range(64):
         for x in range(64):
-            # The head is in the top area; everything else is the body.
-            is_head = 8 <= x < 48 and 8 <= y < 40
+            is_head = x < 32 and y < 16
             noise = rnd.randint(-4, 4)
             colour = (max(0, min(255, body[0] + noise)),
                       max(0, min(255, body[1] + noise)),
@@ -79,27 +85,28 @@ def white_skin(body_alpha, eyes, grin_white=True, body=(196, 196, 192)):
             image.putpixel((x, y), colour)
 
     ox, oy = HEAD_FRONT
-    # Eyes.
+    # Eyes, dark, same places as the black face.
     for x in (1, 2, 5, 6):
         for y in (2, 3):
-            px(image, ox + x, oy + y, eyes)
-    # The grin is the same disconnected-pixel grin as the black one, in white.
-    if grin_white:
-        grind = (236, 236, 232, 255)
-        for x in (1, 6):
-            px(image, ox + x, oy + 4, grind)
-        for x in (1, 2, 4, 5):
-            px(image, ox + x, oy + 5, grind)
-        for x in (2, 3, 4, 5):
-            px(image, ox + x, oy + 6, grind)
+            px(image, ox + x, oy + y, features)
+    # The same disconnected grin as the black one, mirrored into the dark.
+    for x in (1, 6):
+        px(image, ox + x, oy + 4, features)
+    for x in (1, 2, 4, 5):
+        px(image, ox + x, oy + 5, features)
+    for x in (2, 3, 4, 5):
+        px(image, ox + x, oy + 6, features)
+    # A few real white teeth inside the grin, so it reads as a smile.
+    for x in (2, 5):
+        px(image, ox + x, oy + 5, (250, 250, 248, 255))
     return image
 
 
 def build_white_skins():
     ensure(TEXTURES)
-    spectral = white_skin(105, (246, 246, 244))
-    complete = white_skin(255, (246, 246, 244))
-    hostile = white_skin(255, (198, 32, 24))
+    spectral = white_skin(105, (22, 22, 22))
+    complete = white_skin(255, (22, 22, 22))
+    hostile = white_skin(255, (132, 22, 16))
     for name, image in (("face_white_spectral", spectral),
                         ("face_white_body", complete),
                         ("face_white_hostile", hostile)):
