@@ -5,6 +5,14 @@ import com.google.gson.GsonBuilder;
 import dev.thesmile.SmileConfig;
 import dev.thesmile.TheSmile;
 import dev.thesmile.entity.SmileEntity;
+import dev.thesmile.entity.WhitePhase;
+import dev.thesmile.entity.WhiteSmileEntity;
+import dev.thesmile.story.SmileChapterManager;
+import dev.thesmile.story.SmileDialogueManager;
+import dev.thesmile.story.SmileQuests;
+import dev.thesmile.story.SmileRitualManager;
+import dev.thesmile.story.SmileStory;
+import dev.thesmile.story.SmileStructures;
 import dev.thesmile.net.PresencePayload;
 import dev.thesmile.registry.ModEntities;
 import dev.thesmile.registry.ModSounds;
@@ -15,8 +23,10 @@ import net.minecraft.block.BlockState;
 import net.minecraft.item.BlockItem;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents;
+import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.entity.Entity;
@@ -75,6 +85,10 @@ public final class SmileDirector {
         final SmilePlaces places = new SmilePlaces();
         long nextVisitSample;
         long nextEvent;
+        /** The story this player is actually in, persisted with the world. */
+        SmileStory story = new SmileStory();
+        long nextWhite;
+        long nextWarning;
     }
 
     public static void init() {
@@ -87,7 +101,11 @@ public final class SmileDirector {
 
         ServerTickEvents.END_SERVER_TICK.register(SmileDirector::onServerTick);
 
-        ServerWorldEvents.UNLOAD.register((minecraftServer, world) -> SmileIllusions.clear(world));
+        ServerWorldEvents.UNLOAD.register((minecraftServer, world) -> {
+            SmileIllusions.clear(world);
+            SmileDialogueManager.clear(world);
+            SmileRitualManager.clear(world);
+        });
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, minecraftServer) -> {
             ServerPlayerEntity player = handler.getPlayer();
@@ -102,8 +120,10 @@ public final class SmileDirector {
         // What the player works on is part of what it knows about them. Breaking is
         // unambiguous; a right click only counts as building when a block is held.
         PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
-            if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer) {
+            if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer
+                    && world instanceof ServerWorld serverWorld) {
                 mind(serverPlayer).places.mine(pos);
+                SmileQuests.onBlockBroken(serverWorld, serverPlayer, pos, state);
             }
         });
 
@@ -115,6 +135,26 @@ public final class SmileDirector {
                 mind(serverPlayer).places.build(target);
             }
             return ActionResult.PASS;
+        });
+
+        // Talking to White Smile is typing in normal chat. It answers when it
+        // wants to, which is not every time.
+        ServerMessageEvents.CHAT_MESSAGE.register((message, sender, params) -> {
+            if (sender.getEntityWorld() instanceof ServerWorld world) {
+                String text = message.getContent().getString();
+                if (!text.isEmpty() && !text.startsWith("/")) {
+                    SmileDialogueManager.onChat(world, sender, text);
+                }
+            }
+        });
+
+        // Villagers, skeletons and zombies are the only sources of the
+        // ingredients, and only when the story is actually at that point.
+        ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+            if (source.getAttacker() instanceof ServerPlayerEntity player
+                    && entity.getEntityWorld() instanceof ServerWorld world) {
+                SmileQuests.onMobKilled(world, player, entity);
+            }
         });
     }
 
@@ -180,6 +220,22 @@ public final class SmileDirector {
         }
 
         SmileIllusions.tick(world);
+
+        // The story is a real sequence of events in the world, run from the
+        // same per-player tick, because it is about this player and not about
+        // the server. These are all cheap reads; the expensive work (building
+        // structures) only happens at the exact moment a chapter turns over.
+        if (!mind.story.bookPlaced && now - mind.joinedAt > 80) {
+            mind.story.bookPlaced = SmileStructures.placeBook(world, player);
+        }
+        if (tickCounter % 20 == 0) {
+            SmileRitualManager.tick(world);
+            SmileDialogueManager.tick(world);
+            SmileQuests.tick(world, player, mind.story);
+            SmileChapterManager.tick(world, player, mind.story);
+            maintainWhite(world, player, mind, now);
+            maybeWarning(world, player, mind, now);
+        }
 
         // Where the player spends their time, sampled rarely: this is what makes a
         // house feel watched and a mine feel worked months later.
@@ -434,6 +490,98 @@ public final class SmileDirector {
         return best;
     }
 
+    // ---------------------------------------------------------------- story
+
+    /** The story state for one player, created on first use. */
+    public static SmileStory story(ServerPlayerEntity player) {
+        Mind mind = mind(player);
+        if (mind.story == null) {
+            mind.story = new SmileStory();
+        }
+        return mind.story;
+    }
+
+    /** White Smile is no longer asking. Its own brain takes it from here. */
+    public static void markBetrayal(ServerPlayerEntity player) {
+        if (!(player.getEntityWorld() instanceof ServerWorld world)) {
+            return;
+        }
+        for (WhiteSmileEntity white : world.getEntitiesByClass(WhiteSmileEntity.class,
+                player.getBoundingBox().expand(128.0), Entity::isAlive)) {
+            white.setPhase(WhitePhase.HOSTILE);
+            white.brain().setFocus(player);
+        }
+        SmileDialogueManager.blackSay(world, player, "TOO LATE.", 20);
+        glitch(player, 20);
+    }
+
+    /** Removes both of them at an ending, without making it a battle. */
+    public static void purge(ServerPlayerEntity player) {
+        if (!(player.getEntityWorld() instanceof ServerWorld world)) {
+            return;
+        }
+        for (SmileEntity smile : world.getEntitiesByClass(SmileEntity.class,
+                player.getBoundingBox().expand(160.0), Entity::isAlive)) {
+            smile.discard();
+        }
+        for (WhiteSmileEntity white : world.getEntitiesByClass(WhiteSmileEntity.class,
+                player.getBoundingBox().expand(160.0), Entity::isAlive)) {
+            white.discard();
+        }
+    }
+
+    /** White Smile is never allowed to simply be absent for the whole chapter. */
+    private static void maintainWhite(ServerWorld world, ServerPlayerEntity player,
+                                      Mind mind, long now) {
+        Chapter chapter = Chapter.byId((byte) mind.story.chapter);
+        if (!chapter.atLeast(Chapter.WHITE_HELP) || chapter == Chapter.FINAL
+                || chapter == Chapter.SECOND_SUMMONING) {
+            return;
+        }
+        if (!world.getEntitiesByClass(WhiteSmileEntity.class,
+                player.getBoundingBox().expand(96.0), Entity::isAlive).isEmpty()) {
+            return;
+        }
+        if (now < mind.nextWhite) {
+            return;
+        }
+        mind.nextWhite = now + 600 + player.getRandom().nextInt(600);
+
+        WhiteSmileEntity white = ModEntities.WHITE_SMILE.create(world);
+        if (white == null) {
+            return;
+        }
+        boolean hostile = mind.story.betrayal;
+        BlockPos spot = SmileSenses.findHiddenSpot(world, player, white,
+                hostile ? 18.0 : 7.0, hostile ? 34.0 : 15.0);
+        if (spot == null) {
+            return;
+        }
+        double dx = player.getX() - (spot.getX() + 0.5);
+        double dz = player.getZ() - (spot.getZ() + 0.5);
+        float yaw = (float) (Math.atan2(dz, dx) * 180.0 / Math.PI) - 90.0f;
+        white.refreshPositionAndAngles(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, yaw, 0.0f);
+        white.brain().setFocus(player);
+        white.setPhase(hostile ? WhitePhase.HOSTILE : WhitePhase.SPECTRAL);
+        world.spawnEntity(white);
+    }
+
+    /** Black Smile begins leaving warnings once the second ritual is done. */
+    private static void maybeWarning(ServerWorld world, ServerPlayerEntity player,
+                                     Mind mind, long now) {
+        Chapter chapter = Chapter.byId((byte) mind.story.chapter);
+        if (!chapter.atLeast(Chapter.SECOND_SUMMONING) || chapter == Chapter.FINAL) {
+            return;
+        }
+        if (now < mind.nextWarning || isQuiet(player)) {
+            return;
+        }
+        mind.nextWarning = now + 600L + player.getRandom().nextInt(1200);
+        if (player.getRandom().nextInt(100) < 55) {
+            SmileEvents.force(world, player, SmileEvents.Kind.WARNING);
+        }
+    }
+
     private static float computePresence(ServerPlayerEntity player, ServerWorld world) {
         float presence = 0.0f;
         for (SmileEntity smile : world.getEntitiesByClass(SmileEntity.class,
@@ -485,6 +633,7 @@ public final class SmileDirector {
                 stored.visits = mind.places.visitList();
                 stored.mining = mind.places.miningList();
                 stored.building = mind.places.buildingList();
+                stored.story = mind.story;
                 state.players.add(stored);
             }
             Path path = statePath(minecraftServer);
@@ -513,6 +662,7 @@ public final class SmileDirector {
                 mind.lastEncounter = stored.lastEncounter;
                 mind.encounters = stored.encounters;
                 mind.places.load(stored.visits, stored.mining, stored.building);
+                mind.story = stored.story == null ? new SmileStory() : stored.story;
                 MINDS.put(UUID.fromString(stored.id), mind);
             }
         } catch (Exception exception) {
@@ -521,7 +671,7 @@ public final class SmileDirector {
     }
 
     private static final class State {
-        int version = 2;
+        int version = 3;
         List<PlayerState> players = new ArrayList<>();
     }
 
@@ -535,6 +685,7 @@ public final class SmileDirector {
         List<int[]> visits;
         List<int[]> mining;
         List<int[]> building;
+        SmileStory story;
 
         PlayerState() {
         }

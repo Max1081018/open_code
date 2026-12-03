@@ -17,7 +17,9 @@ public enum SmileState {
     /** Coming for you. Only when the pressure is high enough. */
     HUNT("hunting"),
     /** Gone for now. Not killed. Gone. */
-    RETREAT("gone");
+    RETREAT("gone"),
+    /** After the second ritual: it is trying to warn you, and failing. */
+    WARN("trying to tell you something");
 
     private final String hint;
 

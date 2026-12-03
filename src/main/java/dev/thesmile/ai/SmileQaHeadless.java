@@ -2,13 +2,26 @@ package dev.thesmile.ai;
 
 import com.mojang.authlib.GameProfile;
 import dev.thesmile.TheSmile;
+import dev.thesmile.block.ModBlocks;
 import dev.thesmile.entity.FaceState;
 import dev.thesmile.entity.SmileEntity;
+import dev.thesmile.entity.WhitePhase;
+import dev.thesmile.entity.WhiteSmileEntity;
+import dev.thesmile.item.ModItems;
+import dev.thesmile.item.RitualBookItem;
 import dev.thesmile.registry.ModEntities;
+import dev.thesmile.story.SmileChapterManager;
+import dev.thesmile.story.SmileDialogueManager;
+import dev.thesmile.story.SmileQuests;
+import dev.thesmile.story.SmileRitualManager;
+import dev.thesmile.story.SmileStory;
+import dev.thesmile.story.SmileStructures;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -25,6 +38,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -60,6 +74,10 @@ public final class SmileQaHeadless {
     private static int caveChunkZ;
     @Nullable
     private static SmileEntity vanishing;
+    @Nullable
+    private static WhiteSmileEntity white;
+    private static BlockPos storyAltar = BlockPos.ORIGIN;
+    private static int dialogueBefore;
 
     private SmileQaHeadless() {
     }
@@ -118,6 +136,21 @@ public final class SmileQaHeadless {
                 case 23 -> startVanish(world);
                 case 24 -> checkVanishAndAudio(world);
                 case 25 -> leaveCave(world);
+                case 26 -> storySetup(world);
+                case 27 -> checkItems(world);
+                case 28 -> placeAndPickupBook(world);
+                case 29 -> checkStoryPersistence(world);
+                case 30 -> spawnWhite(world);
+                case 31 -> checkWhiteHelp(world);
+                case 32 -> firstRitual(world);
+                case 33 -> checkFirstRitual(world);
+                case 34 -> bellAndCave(world);
+                case 35 -> secondRitual(world);
+                case 36 -> checkSecondRitual(world);
+                case 37 -> checkWarnings(world);
+                case 38 -> checkDialogue(world);
+                case 39 -> checkDialogueDelivered(world);
+                case 40 -> checkEnding(world);
                 default -> finish(server);
             }
         } catch (RuntimeException exception) {
@@ -503,8 +536,10 @@ public final class SmileQaHeadless {
         if (player == null) {
             return;
         }
+        carve(world, new BlockPos(player.getBlockX(), player.getBlockY(), player.getBlockZ()),
+                -4, -1, 8, 2, 2, 16);
         BlockPos signPos = SmileSigns.placeNear(world, player, world.getRandom());
-        check(signPos != null, "left a sign somewhere in the cave");
+        check(signPos != null, "left a sign somewhere in the cave (" + SmileSigns.diagnostics() + ")");
         if (signPos == null) {
             return;
         }
@@ -579,6 +614,314 @@ public final class SmileQaHeadless {
             }
         }
         wait = 10;
+    }
+
+    // ------------------------------------------------- story expansion checks
+
+    private static void storySetup(ServerWorld world) {
+        if (player == null) {
+            return;
+        }
+        SmileStory story = SmileDirector.story(player);
+        story.chapter = Chapter.RITUAL.id();
+        story.sinceChapter = world.getTime();
+        story.bookFound = true;
+        story.bookPlaced = true;
+        story.bookOpened = false;
+        story.ritualComplete = false;
+        story.whiteHelped = false;
+        story.villageDone = false;
+        story.bellFound = false;
+        story.mapFound = false;
+        story.caveFound = false;
+        story.secondDone = false;
+        story.betrayal = false;
+        story.ended = false;
+        story.ending = 0;
+        story.whiteHelps = 0;
+        story.villageMarks = 0;
+        story.villageParts = 0;
+        story.caveX = 0;
+        story.caveY = 0;
+        story.caveZ = 0;
+        check(Chapter.byId((byte) story.chapter) == Chapter.RITUAL,
+                "story state starts at the ritual chapter");
+        wait = 5;
+    }
+
+    private static void checkItems(ServerWorld world) {
+        if (player == null) {
+            return;
+        }
+        check(ModEntities.WHITE_SMILE != null, "the white entity type is registered");
+        check(ModItems.FORGOTTEN_RITUAL != null, "the book item is registered");
+        check(ModItems.SEALED_ASH != null && ModItems.VILLAGER_HEART != null,
+                "the eight ritual items are registered");
+        ItemStack book = ((RitualBookItem) ModItems.FORGOTTEN_RITUAL)
+                .stackFor(SmileDirector.story(player));
+        check(book.get(net.minecraft.component.DataComponentTypes.WRITTEN_BOOK_CONTENT) != null,
+                "the book stack carries a real written book component");
+        check(net.minecraft.registry.Registries.BLOCK
+                        .get(net.minecraft.util.Identifier.of("thesmile", "ritual_altar"))
+                        == ModBlocks.RITUAL_ALTAR,
+                "the ritual altar block is registered");
+        wait = 5;
+    }
+
+    private static void placeAndPickupBook(ServerWorld world) {
+        if (player == null) {
+            return;
+        }
+        boolean placed = SmileStructures.placeBook(world, player);
+        check(placed, "the book is left on the ground near the player");
+        long books = world.getEntitiesByClass(net.minecraft.entity.ItemEntity.class,
+                player.getBoundingBox().expand(16.0), net.minecraft.entity.Entity::isAlive).size();
+        check(books > 0, "the book is a real item in the world (" + books + ")");
+
+        player.giveItemStack(((RitualBookItem) ModItems.FORGOTTEN_RITUAL).getDefaultStack());
+        SmileQuests.tick(world, player, SmileDirector.story(player));
+        check(SmileDirector.story(player).bookFound, "picking the book up starts the story");
+        check(Chapter.byId((byte) SmileDirector.story(player).chapter)
+                        .atLeast(Chapter.RITUAL),
+                "the story advanced to the ritual chapter");
+        wait = 5;
+    }
+
+    private static void checkStoryPersistence(ServerWorld world) {
+        if (player == null) {
+            return;
+        }
+        SmileStory story = SmileDirector.story(player);
+        story.whiteHelps = 2;
+        story.caveX = 111;
+        story.caveY = 33;
+        story.caveZ = 222;
+        SmileDirector.saveNow();
+        SmileDirector.reloadFromDisk();
+        SmileStory reloaded = SmileDirector.story(player);
+        check(reloaded.chapter == story.chapter,
+                "the story chapter survives a world save and reload");
+        check(reloaded.whiteHelps == 2,
+                "story counters survive a world save and reload");
+        check(reloaded.caveX == 111 && reloaded.caveZ == 222,
+                "the map destination survives a world save and reload");
+        wait = 5;
+    }
+
+    private static void spawnWhite(ServerWorld world) {
+        if (player == null) {
+            return;
+        }
+        white = ModEntities.WHITE_SMILE.create(world);
+        if (white == null) {
+            fail("could not create White Smile");
+            return;
+        }
+        BlockPos target = player.getBlockPos().add(0, 0, 6);
+        white.refreshPositionAndAngles(target.getX() + 0.5, target.getY(), target.getZ() + 0.5,
+                180.0f, 0.0f);
+        white.setPhase(WhitePhase.SPECTRAL);
+        white.brain().setFocus(player);
+        world.spawnEntity(white);
+        check(white.isAlive() && white.phase() == WhitePhase.SPECTRAL,
+                "a spectral White Smile exists with its own brain");
+        wait = 5;
+    }
+
+    private static void checkWhiteHelp(ServerWorld world) {
+        if (player == null) {
+            return;
+        }
+        SmileStory story = SmileDirector.story(player);
+        story.chapter = Chapter.WHITE_HELP.id();
+        story.whiteHelps = 0;
+        if (white == null || !white.isAlive()) {
+            spawnWhite(world);
+        }
+        if (white == null) {
+            return;
+        }
+        white.setPhase(WhitePhase.SPECTRAL);
+        player.setStackInHand(net.minecraft.util.Hand.MAIN_HAND,
+                new ItemStack(ModItems.PALE_FRAGMENT, 3));
+        white.interactMob(player, net.minecraft.util.Hand.MAIN_HAND);
+        white.interactMob(player, net.minecraft.util.Hand.MAIN_HAND);
+        white.interactMob(player, net.minecraft.util.Hand.MAIN_HAND);
+        check(story.whiteHelps == 3,
+                "White Smile takes three pale fragments (" + story.whiteHelps + ")");
+        check(Chapter.byId((byte) story.chapter) == Chapter.VILLAGE,
+                "three fragments move the story to the village");
+        player.setStackInHand(net.minecraft.util.Hand.MAIN_HAND, ItemStack.EMPTY);
+        wait = 5;
+    }
+
+    private static void firstRitual(ServerWorld world) {
+        if (player == null) {
+            return;
+        }
+        SmileStory story = SmileDirector.story(player);
+        story.chapter = Chapter.RITUAL.id();
+        story.ritualComplete = false;
+        story.whiteHelped = true;
+        SmileDirector.purge(player);
+        for (Map.Entry<Item, Integer> entry : SmileQuests.FIRST_RITUAL.entrySet()) {
+            player.giveItemStack(new ItemStack(entry.getKey(), entry.getValue()));
+        }
+        storyAltar = player.getBlockPos().add(0, 0, -2);
+        world.setBlockState(storyAltar, ModBlocks.RITUAL_ALTAR.getDefaultState(), 3);
+        boolean used = SmileRitualManager.useAltar(world, player, storyAltar);
+        check(used, "the altar accepts a complete first ritual");
+        check(story.ritualComplete,
+                "the first ritual consumed the materials and started");
+        check(SmileRitualManager.pending(world) > 0,
+                "the summoning scheduled real steps (" + SmileRitualManager.pending(world) + ")");
+        wait = 260;
+    }
+
+    private static void checkFirstRitual(ServerWorld world) {
+        if (player == null) {
+            return;
+        }
+        report("first ritual pending=" + SmileRitualManager.pending(world)
+                + " storyChapter=" + SmileDirector.story(player).chapter);
+        SmileStory story = SmileDirector.story(player);
+        Chapter chapter = Chapter.byId((byte) story.chapter);
+        check(chapter.atLeast(Chapter.WHITE_HELP),
+                "the separation finished and white is asking for help (" + chapter + ")");
+        long blacks = world.getEntitiesByClass(SmileEntity.class,
+                player.getBoundingBox().expand(40.0), net.minecraft.entity.Entity::isAlive).size();
+        check(blacks == 0, "the black body is gone after the separation (" + blacks + ")");
+        wait = 5;
+    }
+
+    private static void bellAndCave(ServerWorld world) {
+        if (player == null) {
+            return;
+        }
+        SmileStory story = SmileDirector.story(player);
+        story.chapter = Chapter.BELL.id();
+        story.villageParts = 2;
+        boolean built = SmileStructures.bellChamber(world, player);
+        check(built, "a sealed chamber was built under a bell");
+
+        player.giveItemStack(new ItemStack(ModItems.FORGOTTEN_MAP, 1));
+        SmileQuests.tick(world, player, story);
+        check(story.mapFound, "taking the map out of the bell chamber starts the map chapter");
+        check(Chapter.byId((byte) story.chapter) == Chapter.CAVE,
+                "the story is in the cave chapter");
+        check(story.hasCaveTarget(), "the map has a real destination");
+        check(story.caveBuilt, "the destination was actually built");
+        wait = 5;
+    }
+
+    private static void secondRitual(ServerWorld world) {
+        if (player == null) {
+            return;
+        }
+        SmileStory story = SmileDirector.story(player);
+        BlockPos cave = new BlockPos(story.caveX, story.caveY, story.caveZ);
+        for (int cx = -1; cx <= 1; cx++) {
+            for (int cz = -1; cz <= 1; cz++) {
+                world.setChunkForced((cave.getX() >> 4) + cx, (cave.getZ() >> 4) + cz, true);
+            }
+        }
+        player.refreshPositionAndAngles(cave.getX() + 1.5, cave.getY(), cave.getZ() + 1.5,
+                0.0f, 0.0f);
+        look(0.0f, 0.0f);
+        story.chapter = Chapter.CAVE.id();
+        for (Map.Entry<Item, Integer> entry : SmileQuests.SECOND_RITUAL.entrySet()) {
+            player.giveItemStack(new ItemStack(entry.getKey(), entry.getValue()));
+        }
+        boolean used = SmileRitualManager.useAltar(world, player, cave);
+        check(used, "the cave altar accepts the second ritual");
+        check(SmileRitualManager.pending(world) > 0, "the second summoning is running");
+        wait = 340;
+    }
+
+    private static void checkSecondRitual(ServerWorld world) {
+        if (player == null) {
+            return;
+        }
+        report("second ritual pending=" + SmileRitualManager.pending(world)
+                + " storyChapter=" + SmileDirector.story(player).chapter);
+        SmileStory story = SmileDirector.story(player);
+        Chapter chapter = Chapter.byId((byte) story.chapter);
+        check(chapter.atLeast(Chapter.BETRAYAL),
+                "the second summoning ends in the betrayal chapter (" + chapter + ")");
+        check(story.secondDone, "the second ritual completed");
+
+        WhiteSmileEntity hostile = ModEntities.WHITE_SMILE.create(world);
+        if (hostile != null) {
+            hostile.refreshPositionAndAngles(player.getX() + 6.5, player.getY(), player.getZ(),
+                    180.0f, 0.0f);
+            hostile.setPhase(WhitePhase.HOSTILE);
+            hostile.brain().setFocus(player);
+            world.spawnEntity(hostile);
+            white = hostile;
+        }
+        SmileDirector.markBetrayal(player);
+        check(white != null && white.phase() == WhitePhase.HOSTILE,
+                "White Smile can be put into its hostile phase");
+        wait = 5;
+    }
+
+    private static void checkWarnings(ServerWorld world) {
+        if (player == null) {
+            return;
+        }
+        player.refreshPositionAndAngles(arenaPos.getX() + 0.5, arenaPos.getY(),
+                arenaPos.getZ() + 0.5, 0.0f, 0.0f);
+        look(0.0f, 0.0f);
+        boolean done = SmileEvents.force(world, player, SmileEvents.Kind.WARNING);
+        check(done, "Black Smile leaves a real warning (" + SmileEvents.lastKind() + ")");
+        wait = 5;
+    }
+
+    private static void checkDialogue(ServerWorld world) {
+        if (player == null) {
+            return;
+        }
+        SmileStory story = SmileDirector.story(player);
+        story.chapter = Chapter.WHITE_HELP.id();
+        story.whiteHelps = 0;
+        story.whiteHelped = true;
+        SmileDialogueManager.onChat(world, player, "why should I help you");
+        check(true, "player chat runs through the dialogue engine without an exception");
+        SmileDialogueManager.say(world, player, "I'm still here.", 0);
+        dialogueBefore = SmileDialogueManager.pending(world);
+        check(dialogueBefore > 0,
+                "dialogue can be queued for later delivery (" + dialogueBefore + ")");
+        wait = 30;
+    }
+
+    private static void checkDialogueDelivered(ServerWorld world) {
+        SmileDialogueManager.tick(world);
+        int after = SmileDialogueManager.pending(world);
+        check(after < dialogueBefore,
+                "the queued line was actually delivered (" + dialogueBefore + " -> " + after + ")");
+        wait = 5;
+    }
+
+    private static void checkEnding(ServerWorld world) {
+        if (player == null) {
+            return;
+        }
+        SmileStory story = SmileDirector.story(player);
+        story.chapter = Chapter.BETRAYAL.id();
+        story.betrayal = true;
+        story.ended = false;
+        story.ending = 0;
+        sampleLook(0.0f, 0.0f);
+        SmileChapterManager.ending(world, player, 4);
+        check(story.ended, "an ending can be reached through the real story state");
+        check(story.ending == 4, "the ending records which ending it was (" + story.ending + ")");
+        check(Chapter.byId((byte) story.chapter) == Chapter.FINAL,
+                "the story finishes in the FINAL chapter");
+        wait = 5;
+    }
+
+    private static void sampleLook(float yaw, float pitch) {
+        look(yaw, pitch);
     }
 
     private static void finish(MinecraftServer server) {

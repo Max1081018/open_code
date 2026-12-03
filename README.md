@@ -142,6 +142,53 @@ in. Signs are rare and placed only in real, dark, reachable cave space.
 2 hours, only when you are alone and in the dark, and only after it has seen you
 before. Most sessions get nothing.
 
+## The story: two entities, one ritual
+
+The expansion is a full multi-chapter story played in a normal survival world. It is
+not a cutscene: every step is an item, a recipe, a structure, a spawned body, a
+queue of dialogue lines or a saved story flag.
+
+**Black Smile** is the original body you already know. Its model, textures,
+proportions, red eyes and white grin are unchanged. It is quiet, it watches, it
+warns — and its warnings are almost unreadable.
+
+**White Smile** is new: a solid white head with a spectral, translucent body,
+its own model, its own animations, its own brain and its own dialogue.
+
+```
+/smile story          the chapter, the flags and what it currently wants
+/smile quests         the material quest and the village quest
+/smile materials      the six ritual materials you carry
+/smile chapter <n>     jump to a chapter (1..10) for testing
+/smile altar          build a ritual altar where you look
+/smile ruin            build the buried ruin where you look
+/smile bell            build a bell chamber where you look
+/smile betray         trigger the late-story turn
+/smile ending <0-3>    pick a final direction
+```
+
+| Chapter | What happens |
+| --- | --- |
+| 1 RITUAL | A book, *The Forgotten Ritual*, lies near the first spawn. Walking over it opens it. |
+| 2 FIRST_SUMMONING | The altar accepts six materials. Two heads share one body, then separate. |
+| 3 WHITE_HELP | White Smile starts to talk, and asks for help. |
+| 4 VILLAGE | Farmers marked with the pale ritual. Villager Blood and a Villager Heart. |
+| 5 BELL | A chest under a village bell holds The Forgotten Map. |
+| 6 CAVE | The map points to a real, built ritual cave somewhere in the world. |
+| 7 SECOND_SUMMONING | The cave altar finishes what the first ritual started. |
+| 8 BETRAYAL | It becomes physical, then silent. Then it stops answering. |
+| 9 FINAL | Black Smile returns. The warnings become plain. |
+| 10 ENDING | Four different directions, chosen by what you actually did. |
+
+The six materials — Sealed Ash, Forgotten Bone, Pale Fragment, Bound Essence,
+Ritual Thread and Hollow Relic — are real items from real sources (mining, mobs,
+structures, village trades) and are used in real recipes at the Ritual Altar. The
+book and map are ordinary written books in the real book screen. The book is
+recovered if it is destroyed. The story cannot be permanently soft-locked.
+
+The two entities run two separate decision loops (`SmileBrain` for Black,
+`WhiteSmileBrain` for White) with separate memory, cooldowns and dialogue state.
+
 ## Verification
 
 The project builds and is tested headlessly against a live dedicated server, because
@@ -164,7 +211,11 @@ last run: **47/47 checks passed, 0 exceptions**, covering
 - a body placed in sight at the edge of a sightline and removed on its own,
 - roof/presence/particle/digging events,
 - underground detection, cave sign placement and sign text,
-- chat output, material footstep resolution and sound scheduling.
+- chat output, material footstep resolution and sound scheduling,
+- the whole story: book pickup and open, material gathering, altar and cave
+  altars, both rituals and both chapter jumps, the village quest, the bell
+  chamber and The Forgotten Map, White Smile, the betrayal, warnings,
+  dialogue delivery, story persistence across a save and reload, and the ending.
 
 Not verified, and not claimed: rendering, HUD effects, animation timing and the
 audio mix have never been seen or heard, because no graphical client can start in

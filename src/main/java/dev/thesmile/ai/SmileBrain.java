@@ -91,6 +91,7 @@ public final class SmileBrain {
             case INTERFERE -> this.actInterfere(world, player);
             case HUNT -> this.actHunt(world, player, sees, distance);
             case RETREAT -> this.actRetreat(world, player);
+            case WARN -> this.actWarn(world, player);
         }
 
         this.lastDistance = distance;
@@ -253,6 +254,15 @@ public final class SmileBrain {
             case RETREAT -> next = SmileState.OBSERVE;
         }
 
+        // After the second ritual the black one has something it needs to say,
+        // and no good way to say it. It will stand somewhere you can see it and
+        // try to write it down instead.
+        Chapter chapter = Chapter.byId((byte) SmileDirector.story(player).chapter);
+        if (chapter.atLeast(Chapter.SECOND_SUMMONING) && next != SmileState.WARN
+                && distance < 26.0 && this.random.nextInt(9) == 0) {
+            next = SmileState.WARN;
+        }
+
         this.enter(world, next);
     }
 
@@ -307,6 +317,7 @@ public final class SmileBrain {
             case INTERFERE -> 25 + this.random.nextInt(45);
             case HUNT -> 50 + this.random.nextInt(40);
             case RETREAT -> 90 + this.random.nextInt(110);
+            case WARN -> 60 + this.random.nextInt(80);
         };
     }
 
@@ -323,6 +334,29 @@ public final class SmileBrain {
             case INTERFERE -> world.playSound(null, x, y, z, ModSounds.DISTANT, SoundCategory.HOSTILE, 0.50f * volume, 0.82f);
             case HUNT -> world.playSound(null, x, y, z, ModSounds.HUNT, SoundCategory.HOSTILE, 0.95f * volume, 1.0f);
             case RETREAT -> world.playSound(null, x, y, z, ModSounds.VANISH, SoundCategory.HOSTILE, 0.70f * volume, 0.90f);
+            case WARN -> world.playSound(null, x, y, z, ModSounds.BLACK_WARN, SoundCategory.HOSTILE, 0.75f * volume, 0.70f);
+        }
+    }
+
+    /**
+     * It puts a sign down near the player with one or two words on it, then it
+     * leaves before the player can look straight at it. This is the whole of the
+     * warning system: it is not a hint, it is somebody who cannot talk trying
+     * to talk.
+     */
+    private void actWarn(ServerWorld world, ServerPlayerEntity player) {
+        this.smile.setStandingStill(true);
+        this.smile.freeze();
+        this.smile.lookAt(player, 90.0f, 90.0f);
+
+        if (this.actionCooldown <= 0) {
+            this.actionCooldown = 30 + this.random.nextInt(50);
+            SmileSigns.placeWarning(world, player, this.random);
+            world.playSound(null, this.smile.getX(), this.smile.getY(), this.smile.getZ(),
+                    ModSounds.BLACK_WARN, SoundCategory.HOSTILE,
+                    0.7f * dev.thesmile.SmileConfig.INSTANCE.volume, 0.72f);
+            this.smile.vanishAfter(40 + this.random.nextInt(40));
+            this.enter(world, SmileState.RETREAT);
         }
     }
 

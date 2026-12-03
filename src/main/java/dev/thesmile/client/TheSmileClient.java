@@ -17,6 +17,10 @@ public class TheSmileClient implements ClientModInitializer {
         EntityModelLayerRegistry.registerModelLayer(SmileModel.LAYER, SmileModel::getTexturedModelData);
         EntityRendererRegistry.register(ModEntities.SMILE, SmileRenderer::new);
 
+        EntityModelLayerRegistry.registerModelLayer(WhiteSmileModel.LAYER,
+                WhiteSmileModel::getTexturedModelData);
+        EntityRendererRegistry.register(ModEntities.WHITE_SMILE, WhiteSmileRenderer::new);
+
         ClientPlayNetworking.registerGlobalReceiver(PresencePayload.ID, (payload, context) ->
                 SmileClientState.update(payload.presence(), payload.glitchTicks(), payload.near()));
 

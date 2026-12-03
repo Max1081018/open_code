@@ -64,5 +64,47 @@
     "sounds": [
       "thesmile:silence"
     ]
+  },
+  "white_whisper": {
+    "subtitle": "thesmile.subtitle.white_whisper",
+    "sounds": [
+      "thesmile:white_whisper"
+    ]
+  },
+  "white_step": {
+    "subtitle": "thesmile.subtitle.white_step",
+    "sounds": [
+      "thesmile:white_step"
+    ]
+  },
+  "white_vanish": {
+    "subtitle": "thesmile.subtitle.white_vanish",
+    "sounds": [
+      "thesmile:white_vanish"
+    ]
+  },
+  "ritual_hum": {
+    "subtitle": "thesmile.subtitle.ritual_hum",
+    "sounds": [
+      "thesmile:ritual_hum"
+    ]
+  },
+  "black_warn": {
+    "subtitle": "thesmile.subtitle.black_warn",
+    "sounds": [
+      "thesmile:black_warn"
+    ]
+  },
+  "bell_tone": {
+    "subtitle": "thesmile.subtitle.bell_tone",
+    "sounds": [
+      "thesmile:bell_tone"
+    ]
+  },
+  "heartbeat": {
+    "subtitle": "thesmile.subtitle.heartbeat",
+    "sounds": [
+      "thesmile:heartbeat"
+    ]
   }
 }

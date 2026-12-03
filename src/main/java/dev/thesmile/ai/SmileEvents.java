@@ -53,7 +53,9 @@ public final class SmileEvents {
         /** Dust in the air where nothing is standing. */
         PARTICLE(360, 3),
         /** The pressure of something close, without a sound of footsteps. */
-        PRESENCE(420, 3);
+        PRESENCE(420, 3),
+        /** After the second ritual: Black Smile leaves a warning you can read. */
+        WARNING(900, 2);
 
         private final int cooldownTicks;
         private final int weight;
@@ -166,6 +168,7 @@ public final class SmileEvents {
             case CHAT -> dark && alone;
             case PARTICLE -> dark;
             case PRESENCE -> dark || night;
+            case WARNING -> allowBodies && (night || underground);
         };
     }
 
@@ -204,6 +207,14 @@ public final class SmileEvents {
             case PRESENCE -> {
                 SmileAudio.presence(world, player, hiddenOrigin(world, player, 6.0, 11.0));
                 yield true;
+            }
+            case WARNING -> {
+                boolean sign = SmileSigns.placeWarning(world, player, random) != null;
+                boolean body = appearance(world, player, 14.0, 24.0, 120 + random.nextInt(60));
+                world.playSound(null, player.getX(), player.getY(), player.getZ(),
+                        dev.thesmile.registry.ModSounds.BLACK_WARN, SoundCategory.HOSTILE,
+                        0.5f * SmileConfig.INSTANCE.volume, 0.7f);
+                yield sign || body;
             }
         };
     }

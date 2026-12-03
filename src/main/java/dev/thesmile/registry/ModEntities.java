@@ -2,6 +2,7 @@ package dev.thesmile.registry;
 
 import dev.thesmile.TheSmile;
 import dev.thesmile.entity.SmileEntity;
+import dev.thesmile.entity.WhiteSmileEntity;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.SpawnGroup;
@@ -31,10 +32,31 @@ public final class ModEntities {
             TheSmile.id("smile_spawn_egg"),
             new SpawnEggItem(SMILE, 0x050507, 0xE8E8E8, new Item.Settings()));
 
+    /**
+     * The same hitbox and the same tracking range as the black one. From a
+     * distance they read the same; the difference is which one is following you
+     * and which one is trying to reach you.
+     */
+    public static final EntityType<WhiteSmileEntity> WHITE_SMILE = Registry.register(
+            Registries.ENTITY_TYPE,
+            TheSmile.id("white_smile"),
+            EntityType.Builder.create(WhiteSmileEntity::new, SpawnGroup.MONSTER)
+                    .dimensions(0.6f, 1.8f)
+                    .eyeHeight(1.62f)
+                    .maxTrackingRange(16)
+                    .trackingTickInterval(2)
+                    .build("white_smile"));
+
+    public static final Item WHITE_SPAWN_EGG = Registry.register(
+            Registries.ITEM,
+            TheSmile.id("white_smile_spawn_egg"),
+            new SpawnEggItem(WHITE_SMILE, 0xE4E4E0, 0x9A9A96, new Item.Settings()));
+
     private ModEntities() {
     }
 
     public static void init() {
         FabricDefaultAttributeRegistry.register(SMILE, SmileEntity.createSmileAttributes());
+        FabricDefaultAttributeRegistry.register(WHITE_SMILE, WhiteSmileEntity.createAttributes());
     }
 }

@@ -5,6 +5,8 @@ import dev.thesmile.ai.SmileQaHeadless;
 import dev.thesmile.ai.SmileQaServer;
 import dev.thesmile.command.SmileCommand;
 import dev.thesmile.net.SmileNet;
+import dev.thesmile.block.ModBlocks;
+import dev.thesmile.item.ModItems;
 import dev.thesmile.registry.ModEntities;
 import dev.thesmile.registry.ModSounds;
 import net.fabricmc.api.ModInitializer;
@@ -33,6 +35,8 @@ public class TheSmile implements ModInitializer {
         SmileConfig.load();
 
         ModSounds.init();
+        ModBlocks.init();
+        ModItems.init();
         ModEntities.init();
 
         SmileNet.init();

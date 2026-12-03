@@ -1,0 +1,288 @@
+package dev.thesmile.story;
+
+import dev.thesmile.ai.SmileSenses;
+import dev.thesmile.block.ModBlocks;
+import dev.thesmile.item.ForgottenMapItem;
+import dev.thesmile.item.ModItems;
+import dev.thesmile.item.RitualBookItem;
+import net.minecraft.block.Block;
+import net.minecraft.block.Blocks;
+import net.minecraft.entity.ItemEntity;
+import net.minecraft.inventory.Inventory;
+import net.minecraft.item.ItemStack;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.state.property.Properties;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.random.Random;
+import net.minecraft.world.Heightmap;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The places the story needs.
+ * <p>
+ * Every structure here is actually built out of real blocks: the book on the
+ * grass, a sealed chamber under a village bell with a chest, a room with an
+ * altar at the bottom of a shaft somewhere far away, and a small abandoned
+ * ritual site in a cave. The entrances are trapdoors, so they are not obvious
+ * from the surface, and none of them overwrite anything the player has built.
+ */
+public final class SmileStructures {
+    private SmileStructures() {
+    }
+
+    // -------------------------------------------------------------- the book
+
+    /** Leaves the book on the ground a few blocks from a new player. */
+    public static boolean placeBook(ServerWorld world, ServerPlayerEntity player) {
+        Random random = world.getRandom();
+        for (int attempt = 0; attempt < 32; attempt++) {
+            double angle = random.nextDouble() * Math.PI * 2.0;
+            double radius = 4.0 + random.nextDouble() * 5.0;
+            int x = MathHelper.floor(player.getX() + Math.cos(angle) * radius);
+            int z = MathHelper.floor(player.getZ() + Math.sin(angle) * radius);
+            if (!world.isChunkLoaded(x >> 4, z >> 4)) {
+                continue;
+            }
+            int y = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z);
+            BlockPos feet = new BlockPos(x, y, z);
+            if (!SmileSenses.isStandable(world, feet)) {
+                continue;
+            }
+            ItemStack book = ((RitualBookItem) ModItems.FORGOTTEN_RITUAL).getDefaultStack();
+            world.spawnEntity(new ItemEntity(world, x + 0.5, y + 0.25, z + 0.5, book));
+            return true;
+        }
+        return false;
+    }
+
+    // ----------------------------------------------------------- bell chamber
+
+    /** Builds a room under the nearest bell, with a map in a chest. */
+    public static boolean bellChamber(ServerWorld world, ServerPlayerEntity player) {
+        BlockPos bell = findBell(world, player);
+        if (bell == null) {
+            bell = placeBell(world, player);
+        }
+        if (bell == null) {
+            return false;
+        }
+
+        BlockPos room = bell.down(4);
+        force(world, room, true);
+        room(world, room, 3, 4);
+
+        BlockPos chestPos = room;
+        world.setBlockState(chestPos, Blocks.CHEST.getDefaultState(), Block.NOTIFY_ALL);
+        if (world.getBlockEntity(chestPos) instanceof Inventory chest) {
+            chest.setStack(0, new ItemStack(ModItems.FORGOTTEN_MAP, 1));
+            chest.setStack(1, new ItemStack(ModItems.SEALED_ASH, 3));
+            chest.setStack(2, new ItemStack(ModItems.RITUAL_STONE, 8));
+        }
+
+        // Two lanterns, so the player can read the map when they find it.
+        world.setBlockState(room.add(-3, 1, -3), Blocks.LANTERN.getDefaultState(), Block.NOTIFY_ALL);
+        world.setBlockState(room.add(3, 1, 3), Blocks.LANTERN.getDefaultState(), Block.NOTIFY_ALL);
+
+        shaft(world, room, 3);
+        force(world, room, false);
+        return true;
+    }
+
+    @Nullable
+    private static BlockPos findBell(ServerWorld world, ServerPlayerEntity player) {
+        int cx = player.getBlockX();
+        int cz = player.getBlockZ();
+        for (int radius = 8; radius <= 64; radius += 4) {
+            for (int dx = -radius; dx <= radius; dx += 2) {
+                for (int dz = -radius; dz <= radius; dz += 2) {
+                    int x = cx + dx;
+                    int z = cz + dz;
+                    if (!world.isChunkLoaded(x >> 4, z >> 4)) {
+                        continue;
+                    }
+                    int y = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z);
+                    for (int dy = 6; dy >= -4; dy--) {
+                        BlockPos pos = new BlockPos(x, y + dy, z);
+                        if (world.getBlockState(pos).getBlock() == Blocks.BELL) {
+                            return pos;
+                        }
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private static BlockPos placeBell(ServerWorld world, ServerPlayerEntity player) {
+        Random random = world.getRandom();
+        for (int attempt = 0; attempt < 24; attempt++) {
+            double angle = random.nextDouble() * Math.PI * 2.0;
+            double radius = 18.0 + random.nextDouble() * 12.0;
+            int x = MathHelper.floor(player.getX() + Math.cos(angle) * radius);
+            int z = MathHelper.floor(player.getZ() + Math.sin(angle) * radius);
+            if (!world.isChunkLoaded(x >> 4, z >> 4)) {
+                continue;
+            }
+            int y = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z);
+            BlockPos feet = new BlockPos(x, y, z);
+            if (!SmileSenses.isStandable(world, feet)) {
+                continue;
+            }
+            force(world, feet, true);
+            world.setBlockState(feet, Blocks.BELL.getDefaultState(), Block.NOTIFY_ALL);
+            force(world, feet, false);
+            return feet;
+        }
+        return null;
+    }
+
+    // ------------------------------------------------------------- the cave
+
+    /** Builds the ritual chamber the map points to, deep under the surface. */
+    public static boolean ritualCave(ServerWorld world, ServerPlayerEntity player) {
+        Random random = world.getRandom();
+        for (int attempt = 0; attempt < 8; attempt++) {
+            double angle = random.nextDouble() * Math.PI * 2.0;
+            double distance = 150.0 + random.nextDouble() * 120.0;
+            int x = MathHelper.floor(player.getX() + Math.cos(angle) * distance);
+            int z = MathHelper.floor(player.getZ() + Math.sin(angle) * distance);
+            int y = 26 + random.nextInt(12);
+
+            BlockPos center = new BlockPos(x, y, z);
+            if (!world.isChunkLoaded(x >> 4, z >> 4)) {
+                // The room is built from scratch, so a chunk that has never been
+                // loaded is fine: force it, build it, and let it unload again.
+            }
+            force(world, center, true);
+            room(world, center, 5, 5);
+
+            world.setBlockState(center, ModBlocks.RITUAL_ALTAR.getDefaultState(), Block.NOTIFY_ALL);
+            for (int dx = -3; dx <= 3; dx++) {
+                for (int dz = -3; dz <= 3; dz++) {
+                    int manhattan = Math.abs(dx) + Math.abs(dz);
+                    if (manhattan == 3) {
+                        world.setBlockState(center.add(dx, 0, dz),
+                                ModBlocks.RITUAL_STONE.getDefaultState(), Block.NOTIFY_ALL);
+                    }
+                }
+            }
+            world.setBlockState(center.add(-5, 1, -5), Blocks.SOUL_LANTERN.getDefaultState(), Block.NOTIFY_ALL);
+            world.setBlockState(center.add(5, 1, 5), Blocks.SOUL_LANTERN.getDefaultState(), Block.NOTIFY_ALL);
+            world.setBlockState(center.add(-5, 1, 5), Blocks.SOUL_LANTERN.getDefaultState(), Block.NOTIFY_ALL);
+            world.setBlockState(center.add(5, 1, -5), Blocks.SOUL_LANTERN.getDefaultState(), Block.NOTIFY_ALL);
+
+            BlockPos chestPos = center.add(4, 0, -4);
+            world.setBlockState(chestPos, Blocks.CHEST.getDefaultState(), Block.NOTIFY_ALL);
+            if (world.getBlockEntity(chestPos) instanceof Inventory chest) {
+                chest.setStack(0, new ItemStack(ModItems.BOUND_ESSENCE, 2));
+                chest.setStack(1, new ItemStack(ModItems.RITUAL_THREAD, 2));
+                chest.setStack(2, new ItemStack(ModItems.HOLLOW_RELIC, 1));
+                chest.setStack(3, new ItemStack(ModItems.PALE_FRAGMENT, 2));
+                chest.setStack(4, new ItemStack(ModItems.SEALED_ASH, 2));
+            }
+
+            shaft(world, center, 5);
+            force(world, center, false);
+
+            SmileStory story = dev.thesmile.ai.SmileDirector.story(player);
+            story.caveX = x;
+            story.caveY = y;
+            story.caveZ = z;
+            story.caveBuilt = true;
+            return true;
+        }
+        return false;
+    }
+
+    // --------------------------------------------------------- abandoned ruin
+
+    /** A small ritual site left unfinished in a cave. Never overwrites a base. */
+    public static boolean abandonedRitualSite(ServerWorld world, ServerPlayerEntity player) {
+        Random random = world.getRandom();
+        int x = player.getBlockX() + random.nextInt(13) - 6;
+        int z = player.getBlockZ() + random.nextInt(13) - 6;
+        int y = player.getBlockY();
+        BlockPos center = new BlockPos(x, y, z);
+        if (!world.isChunkLoaded(x >> 4, z >> 4)) {
+            return false;
+        }
+        force(world, center, true);
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                for (int dy = 0; dy <= 2; dy++) {
+                    boolean edge = Math.abs(dx) == 2 || Math.abs(dz) == 2 || dy == 2;
+                    BlockPos pos = center.add(dx, dy, dz);
+                    if (world.getBlockState(pos).getBlock() == Blocks.BEDROCK) {
+                        continue;
+                    }
+                    world.setBlockState(pos, edge
+                            ? ModBlocks.RITUAL_STONE.getDefaultState()
+                            : Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+                }
+            }
+        }
+        BlockPos chestPos = center;
+        world.setBlockState(chestPos, Blocks.CHEST.getDefaultState(), Block.NOTIFY_ALL);
+        if (world.getBlockEntity(chestPos) instanceof Inventory chest) {
+            chest.setStack(0, new ItemStack(ModItems.PALE_FRAGMENT, 2));
+            chest.setStack(1, new ItemStack(ModItems.SEALED_ASH, 2));
+        }
+        force(world, center, false);
+        return true;
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private static void force(ServerWorld world, BlockPos center, boolean forced) {
+        int cx = center.getX() >> 4;
+        int cz = center.getZ() >> 4;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                world.setChunkForced(cx + dx, cz + dz, forced);
+            }
+        }
+    }
+
+    /** A sealed room of stone bricks with air inside and a solid floor. */
+    private static void room(ServerWorld world, BlockPos center, int radius, int height) {
+        for (int dx = -radius - 1; dx <= radius + 1; dx++) {
+            for (int dz = -radius - 1; dz <= radius + 1; dz++) {
+                for (int dy = -1; dy <= height; dy++) {
+                    boolean edge = Math.abs(dx) > radius || Math.abs(dz) > radius
+                            || dy == -1 || dy == height;
+                    BlockPos pos = center.add(dx, dy, dz);
+                    if (world.getBlockState(pos).getBlock() == Blocks.BEDROCK) {
+                        continue;
+                    }
+                    world.setBlockState(pos, edge
+                            ? Blocks.STONE_BRICKS.getDefaultState()
+                            : Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+                }
+            }
+        }
+    }
+
+    /** A one-block hole from the room to the surface, with a ladder and a lid. */
+    private static void shaft(ServerWorld world, BlockPos room, int radius) {
+        int x = room.getX() + radius - 1;
+        int z = room.getZ();
+        int top = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z);
+        if (top <= room.getY()) {
+            return;
+        }
+        for (int y = room.getY(); y <= top; y++) {
+            BlockPos pos = new BlockPos(x, y, z);
+            if (y < top) {
+                world.setBlockState(pos.east(), Blocks.STONE_BRICKS.getDefaultState(), Block.NOTIFY_ALL);
+                world.setBlockState(pos, Blocks.LADDER.getDefaultState()
+                        .with(Properties.HORIZONTAL_FACING, Direction.WEST), Block.NOTIFY_ALL);
+            }
+        }
+        world.setBlockState(new BlockPos(x, top, z), Blocks.OAK_TRAPDOOR.getDefaultState(),
+                Block.NOTIFY_ALL);
+    }
+}

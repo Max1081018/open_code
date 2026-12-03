@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "minecraft:string"
+    },
+    {
+      "item": "thesmile:pale_fragment"
+    }
+  ],
+  "result": {
+    "id": "thesmile:ritual_thread",
+    "count": 1
+  }
+}

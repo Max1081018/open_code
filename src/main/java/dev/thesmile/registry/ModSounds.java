@@ -34,6 +34,20 @@ public final class ModSounds {
     public static final SoundEvent PRESENCE = register("presence");
     /** The sound a face makes when nothing is behind it. */
     public static final SoundEvent SILENCE = register("silence");
+    /** White Smile, talking just under the edge of hearing. */
+    public static final SoundEvent WHITE_WHISPER = register("white_whisper");
+    /** A white step, which is almost the same sound as a black one. */
+    public static final SoundEvent WHITE_STEP = register("white_step");
+    /** White Smile leaving, which does not sound like the black one leaving. */
+    public static final SoundEvent WHITE_VANISH = register("white_vanish");
+    /** The room tone at an altar. Low, regular, wrong. */
+    public static final SoundEvent RITUAL_HUM = register("ritual_hum");
+    /** Black Smile trying to warn somebody who cannot understand it. */
+    public static final SoundEvent BLACK_WARN = register("black_warn");
+    /** A bell, under the ground, that nobody rang. */
+    public static final SoundEvent BELL_TONE = register("bell_tone");
+    /** Your own heartbeat, a little too fast for the situation. */
+    public static final SoundEvent HEARTBEAT = register("heartbeat");
 
     private ModSounds() {
     }

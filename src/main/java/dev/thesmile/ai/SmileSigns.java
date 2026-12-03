@@ -57,8 +57,16 @@ public final class SmileSigns {
      * that is not visible from where they are standing.
      */
     @Nullable
+    private static String diagnostics = "";
+
+    /** Why the last placement attempt failed, for the headless test only. */
+    public static String diagnostics() {
+        return diagnostics;
+    }
+
     public static BlockPos placeNear(ServerWorld world, ServerPlayerEntity player, Random random) {
         if (!SmileSenses.isUnderground(world, player.getBlockPos())) {
+            diagnostics = "not underground";
             return null;
         }
         // A cave is mostly stone, so a shell around the player is mostly stone too:
@@ -90,6 +98,7 @@ public final class SmileSigns {
                 continue;
             }
 
+            diagnostics = "placed at " + sign.toShortString();
             BlockState state = Blocks.OAK_SIGN.getDefaultState()
                     .with(Properties.ROTATION, rotationFacing(player, sign, world));
             world.setBlockState(sign, state, Block.NOTIFY_ALL);
@@ -99,6 +108,7 @@ public final class SmileSigns {
                     ModSounds.STEP, SoundCategory.BLOCKS, 0.22f, 0.7f);
             return sign;
         }
+        diagnostics = "no standable, hidden pocket within 18 blocks";
         return null;
     }
 
@@ -111,6 +121,59 @@ public final class SmileSigns {
                 .with(Properties.ROTATION, 0);
         world.setBlockState(pos, state, Block.NOTIFY_ALL);
         return write(world, pos, message);
+    }
+
+    private static final List<String> WARNINGS = List.of(
+            "NO.",
+            "NOT HIM.",
+            "STOP.",
+            "WRONG.",
+            "HE LIES.",
+            "DON'T.",
+            "BEHIND YOU.",
+            "TOO LATE.",
+            "RUN.",
+            "DON'T TRUST IT.",
+            "IT IS NOT WHAT IT SAYS."
+    );
+
+    /**
+     * A warning from Black Smile, left within a few blocks of the player in a
+     * place they do not already have in sight. It only ever has a few words.
+     */
+    @Nullable
+    public static BlockPos placeWarning(ServerWorld world, ServerPlayerEntity player, Random random) {
+        for (int attempt = 0; attempt < 200; attempt++) {
+            int radius = 5 + random.nextInt(7);
+            int x = player.getBlockX() + random.nextInt(radius * 2 + 1) - radius;
+            int y = player.getBlockY() + random.nextInt(5) - 1;
+            int z = player.getBlockZ() + random.nextInt(radius * 2 + 1) - radius;
+            if (!world.isChunkLoaded(x >> 4, z >> 4)) {
+                continue;
+            }
+            BlockPos sign = new BlockPos(x, y, z);
+            BlockPos floor = sign.down();
+            if (!world.getBlockState(floor).isSolidBlock(world, floor)) {
+                continue;
+            }
+            if (!world.getBlockState(sign).isAir() || !world.getBlockState(sign.up()).isAir()) {
+                continue;
+            }
+            if (!world.getFluidState(sign).isEmpty()) {
+                continue;
+            }
+            if (SmileSenses.clearLine(world, player.getEyePos(), Vec3d.ofCenter(sign), null)) {
+                continue;
+            }
+            world.setBlockState(sign, Blocks.OAK_SIGN.getDefaultState()
+                    .with(Properties.ROTATION, rotationFacing(player, sign, world)), Block.NOTIFY_ALL);
+            write(world, sign, WARNINGS.get(random.nextInt(WARNINGS.size())));
+            world.playSound(null, sign.getX() + 0.5, sign.getY() + 0.5, sign.getZ() + 0.5,
+                    ModSounds.BLACK_WARN, SoundCategory.BLOCKS, 0.45f, 0.8f);
+            return sign;
+        }
+        diagnostics = "no standable, hidden pocket within 18 blocks";
+        return null;
     }
 
     private static boolean write(ServerWorld world, BlockPos pos, String message) {
@@ -168,6 +231,7 @@ public final class SmileSigns {
                 return pos;
             }
         }
+        diagnostics = "no standable, hidden pocket within 18 blocks";
         return null;
     }
 }
