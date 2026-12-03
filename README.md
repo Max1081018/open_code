@@ -123,11 +123,14 @@ context conditions, and it never repeats the same trick twice in a row:
 
 ### Sound
 
-Eleven synthesised sounds plus the world's own block sounds: footsteps use the
+Sixteen synthesised sounds plus the world's own block sounds: footsteps use the
 actual step sound of the block being walked on, are scheduled as a rhythm rather
 than played instantly, and attenuate with distance (nothing at 32 blocks). Roof
 steps come from the roof. Cave digging uses the stone break sound at a hidden
 position. Silence is used deliberately — a state change is not always announced.
+The two rituals have their own sounds (the altar waking up and the second
+summoning), the book makes a page turn when it is opened, and the day itself has
+two sounds: dawn and nightfall.
 
 ### Caves
 
@@ -187,6 +190,17 @@ structures, village trades) and are used in real recipes at the Ritual Altar. Th
 book and map are ordinary written books in the real book screen. The book is
 recovered if it is destroyed. The story cannot be permanently soft-locked.
 
+*The Forgotten Ritual* itself starts as a plain tutorial: numbered steps, four
+ASCII pictures (the six things, where each comes from, the altar, the room and the
+steps), and a troubleshooting page. It never names what the ritual actually
+contains; those pages only appear once the player has reached that chapter.
+
+Every ritual material carries its own bright colour, and the ritual stones and the
+altar give off light (6 and 11), so a room you built is still readable with no
+torches at all. The book is always dropped two blocks in front of the player, at
+their own eye level and inside their view, and it is never lost: on death it is
+taken back out of the drop pile and returned to the inventory, exactly once.
+
 The two entities run two separate decision loops (`SmileBrain` for Black,
 `WhiteSmileBrain` for White) with separate memory, cooldowns and dialogue state.
 
@@ -201,7 +215,7 @@ THESMILE_QA_HEADLESS=1 ./gradlew runServer
 
 It creates a flat arena and a sealed two-chamber cave, spawns a real player entity,
 runs the actual brain and director, and writes `run/thesmile_qa_headless.txt`. The
-last run: **47/47 checks passed, 0 exceptions**, covering
+last run: **100/100 checks passed, 0 exceptions**, covering
 
 - spawn, freezing while observed, moving only while unobserved,
 - memory of sightings, stalking distance and movement,
@@ -216,7 +230,13 @@ last run: **47/47 checks passed, 0 exceptions**, covering
 - the whole story: book pickup and open, material gathering, altar and cave
   altars, both rituals and both chapter jumps, the village quest, the bell
   chamber and The Forgotten Map, White Smile, the betrayal, warnings,
-  dialogue delivery, story persistence across a save and reload, and the ending.
+  dialogue delivery, story persistence across a save and reload, and the ending,
+- the book landing in front of the player, inside the view and within 4.5 blocks,
+- the book surviving a death exactly once and coming back if it was completely
+  gone,
+- the glow of the ritual stones and the altar, the five new sounds, and the
+  automatic grade (night closes the fog in, morning is open and warm, noon is
+  neutral, night air stays a cool blue rather than flat black).
 
 Not verified, and not claimed: rendering, HUD effects, animation timing and the
 audio mix have never been seen or heard, because no graphical client can start in

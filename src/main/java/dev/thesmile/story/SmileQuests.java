@@ -22,7 +22,9 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
 import net.minecraft.village.VillagerProfession;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -167,6 +169,38 @@ public final class SmileQuests {
         OpenBookBridge.open(player, Hand.MAIN_HAND);
         story.bookOpened = true;
         return true;
+    }
+
+    // --------------------------------------------------------- keeping it safe
+
+    /**
+     * The book is never lost.
+     * <p>
+     * It is taken out of the pile where the player died and put back into the
+     * inventory, so dying costs the player anything except the book. If a copy is
+     * already on the ground next to them it is picked up instead of a new one
+     * being made, so exactly one book exists and a death never makes a second.
+     */
+    public static void recoverBook(ServerWorld world, ServerPlayerEntity player,
+                                   @Nullable BlockPos deathPos) {
+        if (deathPos != null) {
+            Box pile = new Box(deathPos).expand(6.0);
+            for (ItemEntity dropped : world.getEntitiesByClass(ItemEntity.class, pile,
+                    entity -> entity.getStack().getItem() == ModItems.FORGOTTEN_RITUAL)) {
+                dropped.discard();
+            }
+        }
+        Box near = player.getBoundingBox().expand(10.0);
+        for (ItemEntity dropped : world.getEntitiesByClass(ItemEntity.class, near,
+                entity -> entity.getStack().getItem() == ModItems.FORGOTTEN_RITUAL)) {
+            ItemStack stack = dropped.getStack().copy();
+            player.getInventory().insertStack(stack);
+            dropped.discard();
+        }
+        if (count(player, ModItems.FORGOTTEN_RITUAL) == 0) {
+            player.getInventory().insertStack(
+                    ((RitualBookItem) ModItems.FORGOTTEN_RITUAL).stackFor(SmileDirector.story(player)));
+        }
     }
 
     // ------------------------------------------------------------------ drops

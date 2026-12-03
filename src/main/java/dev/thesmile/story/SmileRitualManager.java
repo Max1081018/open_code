@@ -142,10 +142,14 @@ public final class SmileRitualManager {
         world.spawnEntity(black);
         world.spawnEntity(white);
 
+        world.playSound(null, center.x, center.y, center.z, ModSounds.RITUAL_START,
+                SoundCategory.AMBIENT, 1.0f, 0.8f);
         world.playSound(null, center.x, center.y, center.z, ModSounds.RITUAL_HUM,
                 SoundCategory.AMBIENT, 1.0f, 0.7f);
         world.spawnParticles(ParticleTypes.SOUL, center.x, center.y + 0.6, center.z,
                 30, 0.6, 0.8, 0.6, 0.02);
+        world.spawnParticles(ParticleTypes.END_ROD, center.x, center.y + 1.2, center.z,
+                16, 0.5, 0.7, 0.5, 0.01);
         SmileDirector.glitch(player, 30);
 
         schedule(world, 40, "first-particles", () -> {
@@ -196,8 +200,12 @@ public final class SmileRitualManager {
         white.brain().setFocus(player);
         world.spawnEntity(white);
 
+        world.playSound(null, center.x, center.y, center.z, ModSounds.WHITE_SUMMON,
+                SoundCategory.AMBIENT, 1.0f, 0.9f);
         world.playSound(null, center.x, center.y, center.z, ModSounds.RITUAL_HUM,
                 SoundCategory.AMBIENT, 1.0f, 0.55f);
+        world.spawnParticles(ParticleTypes.SOUL_FIRE_FLAME, center.x, center.y + 1.0, center.z,
+                24, 0.4, 0.7, 0.4, 0.01);
         SmileDirector.glitch(player, 40);
 
         schedule(world, 20, "second-chapter", () -> SmileChapterManager.advance(world, player, Chapter.SECOND_SUMMONING));

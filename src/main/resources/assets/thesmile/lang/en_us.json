@@ -32,5 +32,10 @@
   "thesmile.subtitle.ritual_hum": "the room hums",
   "thesmile.subtitle.black_warn": "it is trying to warn you",
   "thesmile.subtitle.bell_tone": "a bell under the ground",
-  "thesmile.subtitle.heartbeat": "your heartbeat"
+  "thesmile.subtitle.heartbeat": "your heartbeat",
+  "thesmile.subtitle.ritual_start": "the altar wakes up",
+  "thesmile.subtitle.white_summon": "something is called",
+  "thesmile.subtitle.dawn": "morning",
+  "thesmile.subtitle.nightfall": "the light goes",
+  "thesmile.subtitle.book_open": "a page turns"
 }

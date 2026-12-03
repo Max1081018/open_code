@@ -106,5 +106,35 @@
     "sounds": [
       "thesmile:heartbeat"
     ]
+  },
+  "ritual_start": {
+    "subtitle": "thesmile.subtitle.ritual_start",
+    "sounds": [
+      "thesmile:ritual_start"
+    ]
+  },
+  "white_summon": {
+    "subtitle": "thesmile.subtitle.white_summon",
+    "sounds": [
+      "thesmile:white_summon"
+    ]
+  },
+  "dawn": {
+    "subtitle": "thesmile.subtitle.dawn",
+    "sounds": [
+      "thesmile:dawn"
+    ]
+  },
+  "nightfall": {
+    "subtitle": "thesmile.subtitle.nightfall",
+    "sounds": [
+      "thesmile:nightfall"
+    ]
+  },
+  "book_open": {
+    "subtitle": "thesmile.subtitle.book_open",
+    "sounds": [
+      "thesmile:book_open"
+    ]
   }
 }

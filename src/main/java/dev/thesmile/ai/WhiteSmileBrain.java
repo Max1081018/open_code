@@ -6,6 +6,7 @@ import dev.thesmile.story.SmileDialogueManager;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 import org.jetbrains.annotations.Nullable;
@@ -127,6 +128,14 @@ public final class WhiteSmileBrain {
             this.repath = 30;
             double goal = 6.0 + this.random.nextDouble() * 5.0;
             Vec3d target = SmileSenses.between(this.white, player, goal);
+            BlockPos predicted = SmileDirector.places(player).predict();
+            if (distance > 20.0 && predicted != null
+                    && predicted.getSquaredDistance(player.getBlockPos()) > 18.0 * 18.0) {
+                // It has learned where the player goes, so it goes there first
+                // and is already standing in the room when they arrive.
+                target = new Vec3d(predicted.getX() + 0.5, player.getY(),
+                        predicted.getZ() + 0.5);
+            }
             this.white.getNavigation().startMovingTo(target.x, target.y, target.z,
                     distance > 16.0 ? 0.9 : 0.45);
         }

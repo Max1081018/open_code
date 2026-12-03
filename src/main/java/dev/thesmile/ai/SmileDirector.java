@@ -24,6 +24,7 @@ import net.minecraft.item.BlockItem;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents;
 import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
@@ -89,6 +90,12 @@ public final class SmileDirector {
         SmileStory story = new SmileStory();
         long nextWhite;
         long nextWarning;
+        /** Where the player last died, so the book can be taken back out of the
+         *  pile before the next player entity is created. */
+        int deathX;
+        int deathY;
+        int deathZ;
+        boolean hasDeathSpot;
     }
 
     public static void init() {
@@ -116,6 +123,21 @@ public final class SmileDirector {
 
         ServerPlayConnectionEvents.DISCONNECT.register((handler, minecraftServer) ->
                 MINDS.remove(handler.getPlayer().getUuid()));
+
+        // The book is not a thing you can lose. Whatever happens to the player,
+        // it comes back with them, and the copy that was dropped where they
+        // died is removed so there is never a duplicate.
+        ServerPlayerEvents.COPY_FROM.register((oldPlayer, newPlayer, alive) -> {
+            if (!(newPlayer.getEntityWorld() instanceof ServerWorld world)) {
+                return;
+            }
+            Mind mind = mind(newPlayer);
+            BlockPos death = mind.hasDeathSpot
+                    ? new BlockPos(mind.deathX, mind.deathY, mind.deathZ)
+                    : null;
+            mind.hasDeathSpot = false;
+            SmileQuests.recoverBook(world, newPlayer, death);
+        });
 
         // What the player works on is part of what it knows about them. Breaking is
         // unambiguous; a right click only counts as building when a block is held.
@@ -151,6 +173,15 @@ public final class SmileDirector {
         // Villagers, skeletons and zombies are the only sources of the
         // ingredients, and only when the story is actually at that point.
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+            if (entity instanceof ServerPlayerEntity deadPlayer) {
+                Mind mind = mind(deadPlayer);
+                BlockPos spot = deadPlayer.getBlockPos();
+                mind.deathX = spot.getX();
+                mind.deathY = spot.getY();
+                mind.deathZ = spot.getZ();
+                mind.hasDeathSpot = true;
+                return;
+            }
             if (source.getAttacker() instanceof ServerPlayerEntity player
                     && entity.getEntityWorld() instanceof ServerWorld world) {
                 SmileQuests.onMobKilled(world, player, entity);

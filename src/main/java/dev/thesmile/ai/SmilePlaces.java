@@ -74,6 +74,25 @@ public final class SmilePlaces {
         return favourite(this.building, 2);
     }
 
+    /**
+     * Where the player is most likely to be next, learned from where they have
+     * actually been: the mine they keep going back to first, then the place they
+     * keep building in, then the corner they live in. This is what lets it be
+     * already waiting somewhere instead of following the player around.
+     */
+    @Nullable
+    public BlockPos predict() {
+        BlockPos mining = miningSpot();
+        if (mining != null) {
+            return mining;
+        }
+        BlockPos building = buildingSpot();
+        if (building != null) {
+            return building;
+        }
+        return home();
+    }
+
     /** How familiar a place is, 0 if it has never seen it. */
     public int familiarity(BlockPos pos) {
         Integer count = this.visits.get(cell(pos));

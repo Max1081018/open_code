@@ -48,6 +48,16 @@ public final class ModSounds {
     public static final SoundEvent BELL_TONE = register("bell_tone");
     /** Your own heartbeat, a little too fast for the situation. */
     public static final SoundEvent HEARTBEAT = register("heartbeat");
+    /** The altar waking up when a ritual really begins. */
+    public static final SoundEvent RITUAL_START = register("ritual_start");
+    /** The moment White Smile is called out of the second altar. */
+    public static final SoundEvent WHITE_SUMMON = register("white_summon");
+    /** Morning arriving: warm, open, as if nothing had happened. */
+    public static final SoundEvent DAWN = register("dawn");
+    /** The light going: low, cold, and closer than the horizon. */
+    public static final SoundEvent NIGHTFALL = register("nightfall");
+    /** A page turning in a book that should have been closed. */
+    public static final SoundEvent BOOK_OPEN = register("book_open");
 
     private ModSounds() {
     }

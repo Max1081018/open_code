@@ -16,6 +16,7 @@ import net.minecraft.state.property.Properties;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.Heightmap;
 import org.jetbrains.annotations.Nullable;
@@ -35,27 +36,41 @@ public final class SmileStructures {
 
     // -------------------------------------------------------------- the book
 
-    /** Leaves the book on the ground a few blocks from a new player. */
+    /**
+     * Drops the book exactly in front of a new player, close enough that it is
+     * on screen the moment it appears. It never lands behind the player and it
+     * never falls into a hole or a tree the player cannot see into.
+     */
     public static boolean placeBook(ServerWorld world, ServerPlayerEntity player) {
-        Random random = world.getRandom();
-        for (int attempt = 0; attempt < 32; attempt++) {
-            double angle = random.nextDouble() * Math.PI * 2.0;
-            double radius = 4.0 + random.nextDouble() * 5.0;
-            int x = MathHelper.floor(player.getX() + Math.cos(angle) * radius);
-            int z = MathHelper.floor(player.getZ() + Math.sin(angle) * radius);
-            if (!world.isChunkLoaded(x >> 4, z >> 4)) {
-                continue;
-            }
-            int y = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z);
-            BlockPos feet = new BlockPos(x, y, z);
-            if (!SmileSenses.isStandable(world, feet)) {
-                continue;
-            }
-            ItemStack book = ((RitualBookItem) ModItems.FORGOTTEN_RITUAL).getDefaultStack();
-            world.spawnEntity(new ItemEntity(world, x + 0.5, y + 0.25, z + 0.5, book));
-            return true;
+        Vec3d look = player.getRotationVec(1.0f);
+        double flat = Math.sqrt(look.x * look.x + look.z * look.z);
+        if (flat < 0.001) {
+            look = new Vec3d(0.0, 0.0, 1.0);
+            flat = 1.0;
         }
-        return false;
+        double x = player.getX() + look.x / flat * 2.0;
+        double z = player.getZ() + look.z / flat * 2.0;
+        int blockX = MathHelper.floor(x);
+        int blockZ = MathHelper.floor(z);
+        if (!world.isChunkLoaded(blockX >> 4, blockZ >> 4)) {
+            return false;
+        }
+
+        int top = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, blockX, blockZ);
+        int feet = player.getBlockY();
+        // Use the player's own level unless the ground right there is on it: a
+        // book two blocks in front must not end up on a roof or in a well.
+        int y = Math.abs(top - feet) <= 2 ? top : feet;
+        BlockPos landing = new BlockPos(blockX, y, blockZ);
+        if (!SmileSenses.isStandable(world, landing)) {
+            y = feet;
+        }
+
+        ItemStack book = ((RitualBookItem) ModItems.FORGOTTEN_RITUAL).getDefaultStack();
+        ItemEntity entity = new ItemEntity(world, x, y + 0.35, z, book);
+        entity.setVelocity(0.0, 0.02, 0.0);
+        world.spawnEntity(entity);
+        return true;
     }
 
     // ----------------------------------------------------------- bell chamber

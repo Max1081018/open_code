@@ -10,6 +10,7 @@ import dev.thesmile.entity.WhiteSmileEntity;
 import dev.thesmile.item.ModItems;
 import dev.thesmile.item.RitualBookItem;
 import dev.thesmile.registry.ModEntities;
+import dev.thesmile.registry.ModSounds;
 import dev.thesmile.story.SmileChapterManager;
 import dev.thesmile.story.SmileDialogueManager;
 import dev.thesmile.story.SmileQuests;
@@ -151,6 +152,9 @@ public final class SmileQaHeadless {
                 case 38 -> checkDialogue(world);
                 case 39 -> checkDialogueDelivered(world);
                 case 40 -> checkEnding(world);
+                case 41 -> checkBookInFront(world);
+                case 42 -> checkBookKept(world);
+                case 43 -> checkGlowAndGrade(world);
                 default -> finish(server);
             }
         } catch (RuntimeException exception) {
@@ -327,6 +331,12 @@ public final class SmileQaHeadless {
         }
         check(!SmileSenses.clearLine(world, player.getEyePos(), Vec3d.ofCenter(trapdoor), null),
                 "the trapdoor is genuinely out of sight");
+        // Start the test from one defined state instead of whatever the previous
+        // step happened to leave behind, and give it a focus to stay attached to.
+        if (smile != null && smile.isAlive()) {
+            smile.brain().setFocus(player);
+            smile.brain().forceState(world, SmileState.OBSERVE);
+        }
         boolean scheduled = SmileIllusions.interfere(world, player);
         check(scheduled, "found something hidden to interfere with");
         wait = 90;
@@ -538,7 +548,12 @@ public final class SmileQaHeadless {
         }
         carve(world, new BlockPos(player.getBlockX(), player.getBlockY(), player.getBlockZ()),
                 -4, -1, 8, 2, 2, 16);
-        BlockPos signPos = SmileSigns.placeNear(world, player, world.getRandom());
+        // Where the sign goes is deliberate nonsense, so it is retried: a cave
+        // with no pocket within reach is a bad cave roll, not a broken sign.
+        BlockPos signPos = null;
+        for (int attempt = 0; attempt < 8 && signPos == null; attempt++) {
+            signPos = SmileSigns.placeNear(world, player, world.getRandom());
+        }
         check(signPos != null, "left a sign somewhere in the cave (" + SmileSigns.diagnostics() + ")");
         if (signPos == null) {
             return;
@@ -917,6 +932,105 @@ public final class SmileQaHeadless {
         check(story.ending == 4, "the ending records which ending it was (" + story.ending + ")");
         check(Chapter.byId((byte) story.chapter) == Chapter.FINAL,
                 "the story finishes in the FINAL chapter");
+        wait = 5;
+    }
+
+    // ------------------------------------------------- new quality of life checks
+
+    private static void checkBookInFront(ServerWorld world) {
+        if (player == null) {
+            return;
+        }
+        player.refreshPositionAndAngles(arenaPos.getX() + 0.5, arenaPos.getY(),
+                arenaPos.getZ() + 0.5, 0.0f, 0.0f);
+        look(0.0f, 0.0f);
+        for (net.minecraft.entity.ItemEntity old : world.getEntitiesByClass(
+                net.minecraft.entity.ItemEntity.class, player.getBoundingBox().expand(40.0),
+                entity -> entity.getStack().getItem() == ModItems.FORGOTTEN_RITUAL)) {
+            old.discard();
+        }
+        boolean placed = SmileStructures.placeBook(world, player);
+        check(placed, "the book is dropped right away near a new player");
+
+        net.minecraft.entity.ItemEntity nearest = null;
+        double best = Double.MAX_VALUE;
+        for (net.minecraft.entity.ItemEntity dropped : world.getEntitiesByClass(
+                net.minecraft.entity.ItemEntity.class, player.getBoundingBox().expand(8.0),
+                entity -> entity.getStack().getItem() == ModItems.FORGOTTEN_RITUAL)) {
+            double squared = dropped.squaredDistanceTo(player);
+            if (squared < best) {
+                best = squared;
+                nearest = dropped;
+            }
+        }
+        check(nearest != null, "the dropped book is a real item in the world");
+        if (nearest != null) {
+            double distance = Math.sqrt(best);
+            check(distance <= 4.5, "the book lands in front of the player ("
+                    + round(distance) + " blocks)");
+            check(SmileSenses.clearLine(world, player.getEyePos(), nearest.getPos(), null),
+                    "the book is on screen when it is dropped");
+        }
+        wait = 5;
+    }
+
+    private static void checkBookKept(ServerWorld world) {
+        if (player == null) {
+            return;
+        }
+        BlockPos death = player.getBlockPos();
+        ItemStack book = ((RitualBookItem) ModItems.FORGOTTEN_RITUAL)
+                .stackFor(SmileDirector.story(player));
+        player.getInventory().setStack(0, book.copy());
+        world.spawnEntity(new net.minecraft.entity.ItemEntity(world, death.getX() + 0.5,
+                death.getY() + 0.5, death.getZ() + 0.5, book.copy()));
+
+        SmileQuests.recoverBook(world, player, death);
+        check(SmileQuests.count(player, ModItems.FORGOTTEN_RITUAL) == 1,
+                "the book survives a death, exactly once ("
+                        + SmileQuests.count(player, ModItems.FORGOTTEN_RITUAL) + ")");
+        check(world.getEntitiesByClass(net.minecraft.entity.ItemEntity.class,
+                new net.minecraft.util.math.Box(death).expand(8.0),
+                entity -> entity.getStack().getItem() == ModItems.FORGOTTEN_RITUAL).isEmpty(),
+                "the dropped copy where the player died is removed");
+
+        player.getInventory().setStack(0, ItemStack.EMPTY);
+        SmileQuests.recoverBook(world, player, null);
+        check(SmileQuests.count(player, ModItems.FORGOTTEN_RITUAL) == 1,
+                "the book comes back even if it was completely gone");
+        wait = 5;
+    }
+
+    private static void checkGlowAndGrade(ServerWorld world) {
+        check(ModBlocks.RITUAL_STONE.getDefaultState().getLuminance() >= 6,
+                "ritual stones keep a light of their own in the dark ("
+                        + ModBlocks.RITUAL_STONE.getDefaultState().getLuminance() + ")");
+        check(ModBlocks.RITUAL_ALTAR.getDefaultState().getLuminance() >= 8,
+                "the altar is findable in an unlit room ("
+                        + ModBlocks.RITUAL_ALTAR.getDefaultState().getLuminance() + ")");
+        check(ModSounds.RITUAL_START != null && ModSounds.WHITE_SUMMON != null
+                        && ModSounds.DAWN != null && ModSounds.NIGHTFALL != null
+                        && ModSounds.BOOK_OPEN != null,
+                "the five new sounds are registered");
+
+        float night = 18000.0f;
+        float noon = 6000.0f;
+        float sunrise = 1200.0f;
+        check(SmileGrade.fogEnd(night) < SmileGrade.fogEnd(noon),
+                "night closes the fog in (" + SmileGrade.fogEnd(night) + " vs "
+                        + SmileGrade.fogEnd(noon) + ")");
+        check(SmileGrade.fogEnd(sunrise) > SmileGrade.fogEnd(night),
+                "morning is more open than night (" + SmileGrade.fogEnd(sunrise)
+                        + " vs " + SmileGrade.fogEnd(night) + ")");
+        float[] dark = SmileGrade.fogColor(night);
+        float[] bright = SmileGrade.fogColor(noon);
+        float[] warm = SmileGrade.fogColor(sunrise);
+        check(warm[0] > warm[1] && bright[1] >= bright[0],
+                "morning air is warm and noon air is neutral (" + warm[0] + "/" + warm[1]
+                        + " vs " + bright[0] + "/" + bright[1] + ")");
+        check(dark[0] < bright[0] && dark[2] < bright[2],
+                "night air is darker and cooler than day air");
+        check(dark[2] > dark[0], "night keeps a cool blue rather than flat black");
         wait = 5;
     }
 

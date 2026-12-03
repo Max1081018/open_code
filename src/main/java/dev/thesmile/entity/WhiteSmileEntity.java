@@ -125,6 +125,9 @@ public class WhiteSmileEntity extends PathAwareEntity {
         if (this.age % 2 == 0) {
             this.brain.tick(world);
         }
+        if (this.age % 10 == 0) {
+            this.tickAura(world);
+        }
 
         if (--this.breathCooldown <= 0) {
             this.breathCooldown = 240 + this.random.nextInt(420);
@@ -135,6 +138,28 @@ public class WhiteSmileEntity extends PathAwareEntity {
                         0.22f * SmileConfig.INSTANCE.volume, hostile ? 0.9f : 0.85f);
             }
         }
+    }
+
+    /**
+     * White Smile is made of light that does not belong to it: a slow soul
+     * trail while it is incomplete, and bright end rods once it is whole. This
+     * is the one thing in the mod that is allowed to look good.
+     */
+    private void tickAura(ServerWorld world) {
+        net.minecraft.particle.SimpleParticleType particle;
+        int count;
+        if (this.phase() == WhitePhase.HOSTILE) {
+            particle = net.minecraft.particle.ParticleTypes.SOUL_FIRE_FLAME;
+            count = 3;
+        } else if (this.phase() == WhitePhase.COMPLETE) {
+            particle = net.minecraft.particle.ParticleTypes.END_ROD;
+            count = 3;
+        } else {
+            particle = net.minecraft.particle.ParticleTypes.SOUL;
+            count = 2;
+        }
+        world.spawnParticles(particle, this.getX(), this.getY() + 1.05, this.getZ(),
+                count, 0.28, 0.45, 0.28, 0.0);
     }
 
     // ------------------------------------------------------------- interaction

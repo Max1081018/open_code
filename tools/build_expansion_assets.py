@@ -148,23 +148,31 @@ def build_item_textures():
         px(paper, x, y, (150, 30, 24))
     save("the_forgotten_map", paper)
 
-    ash = item_base((92, 90, 88), 18)
+    # Every ritual item carries a bright colour of its own, so it still reads
+    # when the player is standing in a cave with no light at all.
+    ash = item_base((96, 82, 70), 22)
     for x, y in ((5, 3), (7, 4), (9, 5), (6, 7), (8, 8), (10, 9), (5, 10), (7, 11)):
-        px(ash, x, y, (140, 138, 134))
+        px(ash, x, y, (255, 138, 42))
+    for x, y in ((4, 6), (8, 4), (9, 10), (6, 9)):
+        px(ash, x, y, (255, 214, 120))
     save("sealed_ash", ash)
 
     bone = blank(16, 16, (0, 0, 0, 0))
     for x, y in ((4, 3), (5, 4), (6, 5), (7, 6), (6, 7), (7, 8), (8, 9), (9, 10), (10, 11)):
         px(bone, x, y, (222, 218, 200))
     for x, y in ((3, 2), (8, 11), (11, 12), (4, 4)):
-        px(bone, x, y, (196, 190, 168))
+        px(bone, x, y, (240, 242, 216))
+    for x, y in ((6, 3), (7, 7), (9, 10)):
+        px(bone, x, y, (255, 255, 246))
     save("forgotten_bone", bone)
 
     pale = blank(16, 16, (0, 0, 0, 0))
     for x, y in ((7, 2), (6, 3), (7, 3), (8, 3), (5, 4), (6, 4), (7, 4), (8, 4), (9, 4),
                  (6, 5), (7, 5), (8, 5), (5, 6), (6, 6), (7, 6), (8, 7), (7, 8),
                  (6, 9), (7, 10)):
-        px(pale, x, y, (206, 208, 206))
+        px(pale, x, y, (166, 244, 255))
+    for x, y in ((7, 4), (6, 5), (7, 6), (8, 5)):
+        px(pale, x, y, (230, 255, 255))
     save("pale_fragment", pale)
 
     essence = blank(16, 16, (0, 0, 0, 0))
@@ -176,15 +184,19 @@ def build_item_textures():
                 shade = int(60 - distance * 8)
                 px(essence, x, y, (30 + shade, 24 + shade, 40 + shade))
     for x, y in ((4, 5), (10, 5), (4, 9), (10, 9)):
-        px(essence, x, y, (210, 210, 220))
+        px(essence, x, y, (206, 130, 255))
+    for x, y in ((7, 6), (8, 7), (7, 8), (6, 7), (9, 7)):
+        px(essence, x, y, (238, 200, 255))
     save("bound_essence", essence)
 
     thread = item_base((120, 92, 60), 16)
     for y in range(3, 13):
-        px(thread, 4, y, (170, 30, 30))
-        px(thread, 5, y, (140, 24, 24))
-        px(thread, 10, y, (170, 30, 30))
-        px(thread, 11, y, (140, 24, 24))
+        px(thread, 4, y, (255, 64, 64))
+        px(thread, 5, y, (222, 34, 34))
+        px(thread, 10, y, (255, 64, 64))
+        px(thread, 11, y, (222, 34, 34))
+    for x, y in ((4, 3), (11, 5), (4, 9), (10, 11)):
+        px(thread, x, y, (255, 186, 180))
     save("ritual_thread", thread)
 
     relic = blank(16, 16, (0, 0, 0, 0))
@@ -194,16 +206,18 @@ def build_item_textures():
             if 3.2 < distance < 6.0:
                 px(relic, x, y, (44, 36, 52))
     for x, y in ((7, 2), (8, 2), (2, 7), (2, 8), (13, 7), (13, 8), (7, 13), (8, 13)):
-        px(relic, x, y, (176, 172, 186))
+        px(relic, x, y, (226, 228, 255))
+    for x, y in ((7, 1), (1, 7), (14, 8), (8, 14)):
+        px(relic, x, y, (255, 255, 255))
     save("hollow_relic", relic)
 
     blood = blank(16, 16, (0, 0, 0, 0))
     for y in range(3, 13):
         for x in range(6, 10):
             if y >= 4 or 6 <= x <= 9:
-                px(blood, x, y, (120, 14, 16) if x != 7 else (160, 22, 22))
+                px(blood, x, y, (196, 16, 24) if x != 7 else (255, 40, 44))
     for x in range(5, 11):
-        px(blood, x, 2, (196, 196, 200))
+        px(blood, x, 2, (255, 206, 210))
     save("villager_blood", blood)
 
     heart = blank(16, 16, (0, 0, 0, 0))
@@ -211,9 +225,9 @@ def build_item_textures():
         for x in range(3, 13):
             heart_shape = ((x - 8) / 4.6) ** 2 + ((y - 7) / 4.0) ** 2 < 1.0 and not (y > 9 and abs(x - 8) < 2)
             if heart_shape:
-                px(heart, x, y, (120, 16, 20))
+                px(heart, x, y, (212, 20, 30))
     for x, y in ((5, 5), (10, 5), (6, 4), (11, 4)):
-        px(heart, x, y, (170, 30, 34))
+        px(heart, x, y, (255, 92, 100))
     save("villager_heart", heart)
 
     # ---- block textures
@@ -228,8 +242,12 @@ def build_item_textures():
     for y in range(16):
         px(stone, 4, y, (30, 30, 34))
         px(stone, 12, y, (30, 30, 34))
-    for x, y in ((6, 5), (7, 5), (6, 6), (10, 9), (9, 9), (10, 8)):
-        px(stone, x, y, (150, 150, 158))
+    # A bright, cold rune, so the stones keep their colour in a dark room and a
+    # ritual you built is somewhere you can still find.
+    for x, y in ((5, 5), (6, 5), (7, 5), (6, 6), (10, 9), (9, 9), (10, 8), (8, 9)):
+        px(stone, x, y, (130, 240, 255))
+    for x, y in ((5, 6), (7, 6), (9, 10), (11, 9)):
+        px(stone, x, y, (52, 140, 168))
     stone.save(os.path.join(BLOCK_TEX, "ritual_stone.png"))
     print("texture", "textures/block/ritual_stone.png")
 
@@ -242,9 +260,11 @@ def build_item_textures():
         px(altar, 15, y, (20, 18, 24))
     for x, y in ((7, 3), (8, 3), (6, 4), (9, 4), (5, 6), (10, 6),
                  (5, 9), (10, 9), (6, 11), (9, 11), (7, 12), (8, 12)):
-        px(altar, x, y, (198, 196, 210))
+        px(altar, x, y, (240, 248, 255))
+    for x, y in ((7, 6), (8, 6), (7, 7), (8, 7), (7, 8), (8, 8)):
+        px(altar, x, y, (176, 240, 255))
     for x in (3, 4, 11, 12):
-        px(altar, x, 8, (150, 24, 24))
+        px(altar, x, 8, (232, 38, 44))
     altar.save(os.path.join(BLOCK_TEX, "ritual_altar.png"))
     print("texture", "textures/block/ritual_altar.png")
 
@@ -438,6 +458,26 @@ def design():
 
     beat = mix(scale(sine(0.6, 62.0), 1.0), scale(sine(0.6, 44.0), 0.6))
     out["heartbeat"] = normalise(times(beat, envelope(0.6, 0.03, 3.4)), -22.0)
+
+    craft = mix(scale(sine(2.6, 55.0), 1.0), scale(sweep(2.6, 130.0, 46.0), 0.5),
+                scale(lowpass(noise(2.6, rnd), 320), 0.5))
+    out["ritual_start"] = normalise(times(craft, envelope(2.6, 0.08, 1.4)), -20.0)
+
+    summon = mix(scale(sine(3.4, 174.0), 0.7), scale(sine(3.4, 261.0), 0.4),
+                 scale(bandpass(noise(3.4, rnd), 600, 2600), 0.35))
+    out["white_summon"] = normalise(times(summon, tremolo(3.4, 1.4)), -21.0)
+
+    dawn = mix(scale(sine(5.0, 196.0), 0.6), scale(sine(5.0, 294.0), 0.4),
+               scale(sine(5.0, 392.0), 0.25), scale(lowpass(noise(5.0, rnd), 500), 0.3))
+    out["dawn"] = normalise(times(dawn, envelope(5.0, 1.2, 1.6)), -22.0)
+
+    night = mix(scale(sine(5.0, 73.0), 1.0), scale(sine(5.0, 110.0), 0.5),
+                scale(lowpass(noise(5.0, rnd), 160), 0.6))
+    out["nightfall"] = normalise(times(night, envelope(5.0, 1.6, 1.4)), -23.0)
+
+    page = mix(scale(bandpass(noise(0.55, rnd), 1200, 5200), 0.9),
+               scale(sweep(0.55, 2600.0, 900.0), 0.4))
+    out["book_open"] = normalise(times(page, envelope(0.55, 0.01, 4.0)), -20.0)
     return out
 
 
@@ -489,7 +529,12 @@ def merge_lang():
         "thesmile.subtitle.ritual_hum": "the room hums",
         "thesmile.subtitle.black_warn": "it is trying to warn you",
         "thesmile.subtitle.bell_tone": "a bell under the ground",
-        "thesmile.subtitle.heartbeat": "your heartbeat"
+        "thesmile.subtitle.heartbeat": "your heartbeat",
+        "thesmile.subtitle.ritual_start": "the altar wakes up",
+        "thesmile.subtitle.white_summon": "something is called",
+        "thesmile.subtitle.dawn": "morning",
+        "thesmile.subtitle.nightfall": "the light goes",
+        "thesmile.subtitle.book_open": "a page turns"
     })
     with open(path, "w", encoding="utf-8") as handle:
         json.dump(data, handle, indent=2)
@@ -502,7 +547,8 @@ def merge_sounds():
     with open(path, "r", encoding="utf-8") as handle:
         data = json.load(handle)
     for name in ("white_whisper", "white_step", "white_vanish", "ritual_hum",
-                 "black_warn", "bell_tone", "heartbeat"):
+                 "black_warn", "bell_tone", "heartbeat", "ritual_start",
+                 "white_summon", "dawn", "nightfall", "book_open"):
         data[name] = {
             "subtitle": "thesmile.subtitle." + name,
             "sounds": ["thesmile:" + name]

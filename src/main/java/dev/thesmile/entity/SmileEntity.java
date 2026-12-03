@@ -170,6 +170,31 @@ public class SmileEntity extends PathAwareEntity {
             this.brain.tick((ServerWorld) this.getWorld());
         }
         this.tickFace();
+        this.tickAura();
+    }
+
+    /**
+     * Very little, and only now and then: a smear of ash where a body should be.
+     * It is not a trail. A trail is something you could follow, and the whole
+     * point is that you cannot.
+     */
+    private void tickAura() {
+        if (!(this.getWorld() instanceof ServerWorld world) || this.isInvisible()) {
+            return;
+        }
+        // Deterministic, so the look of the mod never takes a decision away
+        // from the brain by draining the shared random source.
+        if (this.age % 12 != 0 || (this.getId() + this.age / 12) % 3 != 0) {
+            return;
+        }
+        world.spawnParticles(net.minecraft.particle.ParticleTypes.ASH,
+                this.getX(), this.getY() + 1.1, this.getZ(),
+                2, 0.35, 0.45, 0.35, 0.0);
+        if (this.smileState() == SmileState.HUNT) {
+            world.spawnParticles(net.minecraft.particle.ParticleTypes.SQUID_INK,
+                    this.getX(), this.getY() + 0.9, this.getZ(),
+                    1, 0.30, 0.40, 0.30, 0.0);
+        }
     }
 
     private void clientTick() {

@@ -14,6 +14,9 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 public class TheSmileClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        // The automatic grade: on for every world, no settings needed.
+        SmileAtmosphere.init();
+
         EntityModelLayerRegistry.registerModelLayer(SmileModel.LAYER, SmileModel::getTexturedModelData);
         EntityRendererRegistry.register(ModEntities.SMILE, SmileRenderer::new);
 
@@ -27,7 +30,10 @@ public class TheSmileClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(QaShotPayload.ID, (payload, context) ->
                 SmileQa.capture(context.client(), payload.name()));
 
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> SmileClientState.reset());
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            SmileClientState.reset();
+            SmileAtmosphere.reset();
+        });
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             SmileClientState.tick();
