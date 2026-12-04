@@ -38,7 +38,7 @@ public final class SmileGrade {
 
     /** How far the fog lets you see. Night is close, morning is open. */
     public static float fogEnd(float timeOfDay) {
-        float end = MathHelper.lerp(day(timeOfDay), 52.0f, 240.0f);
+        float end = MathHelper.lerp(shaderDay(timeOfDay), 52.0f, 240.0f);
         if (morning(timeOfDay)) {
             end += golden(timeOfDay) * 70.0f;
         }
@@ -66,5 +66,40 @@ public final class SmileGrade {
             b -= golden * 0.045f;
         }
         return new float[] {Math.max(0.0f, r), Math.max(0.0f, g), Math.max(0.0f, b)};
+    }
+
+    // ------------------------------------------------------------ the shader
+
+    /**
+     * Daylight for the colour grade: fully day soon after sunrise (mornings are
+     * meant to be sunny), fully night a while after sunset.
+     */
+    public static float shaderDay(float timeOfDay) {
+        float t = MathHelper.clamp((sun(timeOfDay) + 0.22f) / 0.40f, 0.0f, 1.0f);
+        return t * t * (3.0f - 2.0f * t);
+    }
+
+    /**
+     * How much dread the picture should carry: from how strongly it is felt,
+     * how far the story has gone, and whether one of them is close.
+     */
+    public static float dread(float presence, int stage, boolean near) {
+        float d = presence * 0.75f + Math.max(0, stage - 3) * 0.035f + (near ? 0.18f : 0.0f);
+        return MathHelper.clamp(d, 0.0f, 0.85f);
+    }
+
+    /** How far towards blood red: a ritual, a red night (worse in the dark), or a lunge. */
+    public static float blood(boolean ritual, boolean redNight, float night, String cinematic) {
+        float b = 0.0f;
+        if (redNight) {
+            b = Math.max(b, 0.25f + 0.40f * night);
+        }
+        if (ritual) {
+            b = Math.max(b, 0.70f);
+        }
+        if ("flash".equals(cinematic) || "blood".equals(cinematic)) {
+            b = Math.max(b, 0.90f);
+        }
+        return MathHelper.clamp(b, 0.0f, 1.0f);
     }
 }

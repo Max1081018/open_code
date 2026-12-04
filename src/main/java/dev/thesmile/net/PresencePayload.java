@@ -19,6 +19,8 @@ public record PresencePayload(float presence, int glitchTicks, boolean near, int
     public static final int WHITE_NEAR = 4;
     public static final int BLACK_NEAR = 8;
     public static final int RITUAL = 16;
+    /** A red night: the moon is wrong and everything is closer. */
+    public static final int RED_NIGHT = 32;
 
     public static final CustomPayload.Id<PresencePayload> ID =
             new CustomPayload.Id<>(TheSmile.id("presence"));

@@ -28,7 +28,12 @@ S = 2  # image pixels per GUI pixel
 
 
 def tex(name):
-    return Image.open(BLOCKS / f"{name}.png").convert("RGBA")
+    """A block texture; animated ones are strips of frames, so take a bright one."""
+    img = Image.open(BLOCKS / f"{name}.png").convert("RGBA")
+    if img.height > 16:
+        frame = min(4, img.height // 16 - 1)
+        img = img.crop((0, 16 * frame, 16, 16 * frame + 16))
+    return img
 
 
 # ------------------------------------------------------------------ icons
@@ -91,6 +96,7 @@ def icons():
         "cobblestone": cobblestone(),
         "altar": tex("ritual_altar"),
         "stone": tex("ritual_stone"),
+        "altar_side": tex("ritual_altar_side"),
     }
 
 
@@ -175,6 +181,8 @@ def iso_view(ic):
         pr = proj(x + 1, z + 1, y + 1)
         face(t, pr, (a, -b), (0, h), 0.55)                          # front right
 
+    sides = {(2, 2): (ic["altar_side"], ic["altar"])}
+
     grass = Image.new("RGBA", (16, 16))
     rnd = random.Random(7)
     for x in range(16):
@@ -203,7 +211,9 @@ def iso_view(ic):
         marks.line((p1, p2), fill=RED, width=S)
         marks.line((q1, q2), fill=RED, width=S)
     for x, z in order:
-        if (x, z) in placed:
+        if (x, z) in sides:
+            cube(x, z, 0, sides[(x, z)][0], top=sides[(x, z)][1])
+        elif (x, z) in placed:
             cube(x, z, 0, placed[(x, z)])
     # A little figure standing at the front, for scale.
     d = ImageDraw.Draw(img)

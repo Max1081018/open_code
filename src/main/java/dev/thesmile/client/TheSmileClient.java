@@ -1,5 +1,11 @@
 package dev.thesmile.client;
 
+import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
+import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
+import net.minecraft.resource.ResourceManager;
+import net.minecraft.resource.ResourceType;
+import net.minecraft.util.Identifier;
+
 import dev.thesmile.client.render.BlackSmileRenderer;
 import dev.thesmile.client.render.SmileBodyModel;
 import dev.thesmile.client.render.SmileParticle;
@@ -49,6 +55,7 @@ public class TheSmileClient implements ClientModInitializer {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             SmileClientState.reset();
             SmileAtmosphere.reset();
+            SmileShader.reset();
             SmileCinematics.reset();
             SmileAmbience.reset();
         });
@@ -61,5 +68,18 @@ public class TheSmileClient implements ClientModInitializer {
         });
 
         HudRenderCallback.EVENT.register(SmileHud::render);
+        SmileShader.init();
+        ResourceManagerHelper.get(ResourceType.CLIENT_RESOURCES).registerReloadListener(
+                new SimpleSynchronousResourceReloadListener() {
+                    @Override
+                    public Identifier getFabricId() {
+                        return Identifier.of("thesmile", "grade");
+                    }
+
+                    @Override
+                    public void reload(ResourceManager manager) {
+                        SmileShader.reset();
+                    }
+                });
     }
 }

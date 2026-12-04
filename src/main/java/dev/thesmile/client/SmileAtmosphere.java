@@ -2,6 +2,7 @@ package dev.thesmile.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.thesmile.ai.SmileGrade;
+import dev.thesmile.net.PresencePayload;
 import dev.thesmile.registry.ModSounds;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.MinecraftClient;
@@ -18,6 +19,7 @@ import net.minecraft.client.sound.PositionedSoundInstance;
  */
 public final class SmileAtmosphere {
     private static float lastTime = -1.0f;
+    private static float red;
 
     private SmileAtmosphere() {
     }
@@ -37,6 +39,19 @@ public final class SmileAtmosphere {
         RenderSystem.setShaderFogStart(SmileGrade.fogStart(timeOfDay));
         RenderSystem.setShaderFogEnd(SmileGrade.fogEnd(timeOfDay));
         float[] colour = SmileGrade.fogColor(timeOfDay);
+        // Rituals and red nights stain the air.
+        int flags = SmileClientState.flags();
+        float stain = (flags & PresencePayload.RITUAL) != 0 ? 0.55f
+                : (flags & PresencePayload.RED_NIGHT) != 0 ? 0.35f * (1.0f - SmileGrade.shaderDay(timeOfDay)) : 0.0f;
+        red += (stain - red) * 0.02f;
+        if (red > 0.001f) {
+            colour = new float[]{
+                    colour[0] + (0.32f - colour[0]) * red,
+                    colour[1] + (0.01f - colour[1]) * red,
+                    colour[2] + (0.03f - colour[2]) * red};
+            RenderSystem.setShaderFogEnd(SmileGrade.fogEnd(timeOfDay) * (1.0f - 0.45f * red));
+            RenderSystem.setShaderFogStart(SmileGrade.fogStart(timeOfDay) * (1.0f - 0.6f * red));
+        }
         RenderSystem.setShaderFogColor(colour[0], colour[1], colour[2]);
 
         if (lastTime >= 0.0f && client.player != null) {
@@ -57,5 +72,6 @@ public final class SmileAtmosphere {
     /** Forget the last frame, so a new world does not fire a stale transition. */
     public static void reset() {
         lastTime = -1.0f;
+        red = 0.0f;
     }
 }

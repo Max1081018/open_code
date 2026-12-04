@@ -34,6 +34,15 @@ public final class SmileConfig {
     public float intensity = 1.0f;
     /** Subtle screen effects (vignette, rare face flash, static). */
     public boolean hudEffects = true;
+    /**
+     * The mod's own colour grade: warm, bright mornings and darker, cooler
+     * nights (torchlight stays warm). One cheap full-screen pass.
+     */
+    public boolean shader = true;
+    /** 0 = off, 1 = full. */
+    public float shaderStrength = 1.0f;
+    /** Red nights (later in the story): some nights the moon is wrong. */
+    public boolean redNights = true;
     /** Master audio volume multiplier for mod sounds. */
     public float volume = 1.0f;
     /** Show the current state and attention in the action bar (for testing). */
@@ -57,6 +66,8 @@ public final class SmileConfig {
             TheSmile.LOGGER.warn("[THE SMILE] Could not read {} - using defaults.", FILE, e);
         }
         INSTANCE.clamp();
+        // Write it back so settings added in a newer version show up in the file.
+        INSTANCE.save();
     }
 
     public void save() {
@@ -73,5 +84,6 @@ public final class SmileConfig {
         graceSeconds = Math.max(0, Math.min(1800, graceSeconds));
         intensity = Math.max(0.1f, Math.min(4.0f, intensity));
         volume = Math.max(0.0f, Math.min(4.0f, volume));
+        shaderStrength = Math.max(0.0f, Math.min(1.0f, shaderStrength));
     }
 }

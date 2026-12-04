@@ -252,40 +252,13 @@ def build_item_textures():
     # ---- block textures
     ensure(BLOCK_TEX)
 
-    stone = item_base((46, 46, 50), 10)
-    # Brick lines and a small pale marking.
-    for x in range(16):
-        px(stone, x, 3, (28, 28, 32))
-        px(stone, x, 7, (28, 28, 32))
-        px(stone, x, 11, (28, 28, 32))
-    for y in range(16):
-        px(stone, 4, y, (30, 30, 34))
-        px(stone, 12, y, (30, 30, 34))
-    # A bright, cold rune, so the stones keep their colour in a dark room and a
-    # ritual you built is somewhere you can still find.
-    for x, y in ((5, 5), (6, 5), (7, 5), (6, 6), (10, 9), (9, 9), (10, 8), (8, 9)):
-        px(stone, x, y, (130, 240, 255))
-    for x, y in ((5, 6), (7, 6), (9, 10), (11, 9)):
-        px(stone, x, y, (52, 140, 168))
-    stone.save(os.path.join(BLOCK_TEX, "ritual_stone.png"))
-    print("texture", "textures/block/ritual_stone.png")
-
-    altar = item_base((38, 34, 42), 8)
-    for x in range(16):
-        px(altar, x, 0, (20, 18, 24))
-        px(altar, x, 15, (20, 18, 24))
-    for y in range(16):
-        px(altar, 0, y, (20, 18, 24))
-        px(altar, 15, y, (20, 18, 24))
-    for x, y in ((7, 3), (8, 3), (6, 4), (9, 4), (5, 6), (10, 6),
-                 (5, 9), (10, 9), (6, 11), (9, 11), (7, 12), (8, 12)):
-        px(altar, x, y, (240, 248, 255))
-    for x, y in ((7, 6), (8, 6), (7, 7), (8, 7), (7, 8), (8, 8)):
-        px(altar, x, y, (176, 240, 255))
-    for x in (3, 4, 11, 12):
-        px(altar, x, 8, (232, 38, 44))
-    altar.save(os.path.join(BLOCK_TEX, "ritual_altar.png"))
-    print("texture", "textures/block/ritual_altar.png")
+    # The ritual blocks are drawn by build_demonic_blocks.py (blood red and black, animated).
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "build_demonic_blocks", os.path.join(os.path.dirname(os.path.abspath(__file__)), "build_demonic_blocks.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    module.build()
 
 
 # -------------------------------------------------------------------- models

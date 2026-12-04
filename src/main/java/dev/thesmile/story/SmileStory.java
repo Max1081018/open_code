@@ -98,6 +98,8 @@ public final class SmileStory {
     /** The last few encounters, newest last, so the director never repeats a pattern. */
     public List<String> recentEncounters = new ArrayList<>();
     public long lastEncounterAt;
+    /** The day of the last red night the player was told about (-1: none). */
+    public long redNightAnnounced = -1;
     public int encounterCount;
     /** 0..1: how ready the world is to do something. Rises in the dark, drains after an encounter. */
     public float tension;

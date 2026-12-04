@@ -108,6 +108,10 @@ public final class SmileQaHeadless {
     private static double lightDistance;
     @Nullable
     private static SmileEntity black;
+    private static BlockPos pillar = BlockPos.ORIGIN;
+    private static double mirrorStart;
+    private static long redDay;
+    private static long savedTime;
     @Nullable
     private static WhiteSmileEntity white;
     private static Vec3d mark = Vec3d.ZERO;
@@ -437,6 +441,123 @@ public final class SmileQaHeadless {
             check(SmileSenses.isUnderground(world, player().getBlockPos()), "the test room counts as underground");
             teleport(center, 0.0f);
             SmileDirector.purge(player());
+        });
+
+        // --------------------------------------------- peek and mirror
+        step("peek", 10, world -> {
+            SmileDirector.purge(player());
+            teleport(center, 0.0f);
+            look(0.0f, 0.0f);
+            // A tree trunk ahead (yaw 0 looks along +z), with room behind it.
+            pillar = center.add(0, 0, 12);
+            world.setBlockState(pillar, Blocks.OAK_LOG.getDefaultState(), Block.NOTIFY_ALL);
+            world.setBlockState(pillar.up(), Blocks.OAK_LOG.getDefaultState(), Block.NOTIFY_ALL);
+            Vec3d spot = null;
+            for (int i = 0; i < 20 && spot == null; i++) {
+                spot = EncounterDirector.peekSpot(world, player(), world.getRandom());
+            }
+            check(spot != null, "PEEK finds the trunk to hide behind (" + spot + ")");
+            if (spot != null) {
+                check(spot.z > pillar.getZ() + 0.5 && Math.abs(spot.x - (pillar.getX() + 0.5)) > 0.4,
+                        "and stands behind it, leaning out past the edge");
+            }
+            story().encounterLast.clear();
+            boolean ok = EncounterDirector.force(situation(world), EncounterDirector.Encounter.PEEK);
+            check(ok, "PEEK ran" + (ok ? "" : " (" + EncounterDirector.lastFailure() + ")"));
+            black = nearestBlack(world);
+            check(black != null && black.brain().mode() == BlackBrain.Mode.PEEK, "something is peeking");
+        });
+        step("peek is seen", 30, world -> {
+            if (black != null) {
+                lookAt(black);
+            }
+        });
+        step("peek ducks back", 20, world -> {
+            check(black == null || black.isRemoved() || black.isLeaving(), "looked at properly, it ducks back");
+            world.setBlockState(pillar, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+            world.setBlockState(pillar.up(), Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+            SmileDirector.purge(player());
+        });
+        step("mirror", 10, world -> {
+            teleport(center, 0.0f);
+            look(0.0f, 0.0f);
+            story().encounterLast.clear();
+            boolean ok = EncounterDirector.force(situation(world), EncounterDirector.Encounter.MIRROR);
+            check(ok, "MIRROR ran" + (ok ? "" : " (" + EncounterDirector.lastFailure() + ")"));
+            black = nearestBlack(world);
+            check(black != null && black.brain().mode() == BlackBrain.Mode.MIRROR, "something far off copies them");
+            mirrorStart = black == null ? 0.0 : black.distanceTo(player());
+        });
+        for (int i = 0; i < 12; i++) {
+            step("walk at it " + i, 4, world -> {
+                if (black == null || black.isRemoved()) {
+                    return;
+                }
+                Vec3d toward = black.getPos().subtract(player().getPos()).multiply(1.0, 0.0, 1.0).normalize();
+                Vec3d next = player().getPos().add(toward.multiply(0.8));
+                player().teleport(world, next.x, next.y, next.z, player().getYaw(), 30.0f);
+                // Looking at the ground while walking: it is not being stared at.
+                PlayerModel.of(player()).observe(player().getPos(), player().getYaw(), world.getTime());
+            });
+        }
+        step("mirror result", 10, world -> {
+            if (black != null && !black.isRemoved()) {
+                double walked = 12 * 0.8;
+                double now = black.distanceTo(player());
+                check(now < mirrorStart - walked - 1.0, String.format(
+                        "walk towards it and it walks towards you (%.1f -> %.1f, you walked %.1f)", mirrorStart, now, walked));
+            } else {
+                check(true, "walk towards it and it walks towards you (it was already close enough to leave)");
+            }
+            SmileDirector.purge(player());
+            teleport(center, 0.0f);
+        });
+
+        // ---------------------------------------------- red nights
+        step("red nights", 5, world -> {
+            long seed = world.getSeed();
+            int red = 0;
+            boolean consecutive = false;
+            boolean early = false;
+            for (long day = 0; day < 400; day++) {
+                if (RedNight.redDay(seed, day)) {
+                    red++;
+                    consecutive |= RedNight.redDay(seed, day + 1);
+                    early |= day < 2;
+                }
+            }
+            check(red > 40 && red < 140 && !consecutive && !early, "about one night in four is red, never two in a row ("
+                    + red + " of 400)");
+            long day = 2;
+            while (!RedNight.redDay(seed, day)) {
+                day++;
+            }
+            redDay = day;
+            SmileChapterManager.jump(world, player(), Chapter.BELL);
+            savedTime = world.getTimeOfDay();
+            world.setTimeOfDay(day * 24000L + 18000L);
+            check(RedNight.active(world, player(), story()), "on night " + day + " the moon is wrong");
+            story().redNightAnnounced = -1;
+            RedNight.announce(world, player(), story());
+            check(story().redNightAnnounced == day, "and they are told, once");
+            world.setTimeOfDay(day * 24000L + 30000L);
+            check(!RedNight.active(world, player(), story()), "the morning after is ordinary");
+            world.setTimeOfDay(savedTime);
+            check(SmileGrade.shaderDay(1500.0f) > 0.95f && SmileGrade.shaderDay(18000.0f) < 0.02f,
+                    "the grade: mornings are full day, midnight is full night");
+            check(SmileGrade.blood(true, false, 0.0f, "") >= 0.7f && SmileGrade.blood(false, true, 1.0f, "") > 0.5f
+                            && SmileGrade.blood(false, false, 1.0f, "") == 0.0f,
+                    "rituals and red nights turn it red, ordinary nights do not");
+            boolean assets = true;
+            for (String file : new String[]{"assets/thesmile/shaders/post/grade.json",
+                    "assets/minecraft/shaders/program/thesmile_grade.json",
+                    "assets/minecraft/shaders/program/thesmile_grade.fsh",
+                    "assets/thesmile/textures/block/ritual_altar_side.png",
+                    "assets/thesmile/textures/block/ritual_altar.png.mcmeta",
+                    "assets/thesmile/textures/block/ritual_stone.png.mcmeta"}) {
+                assets &= SmileQaHeadless.class.getClassLoader().getResource(file) != null;
+            }
+            check(assets, "the shader and the blood-red ritual textures are in the jar");
         });
 
         // ---------------------------------------------- world interactions
@@ -1073,6 +1194,18 @@ public final class SmileQaHeadless {
     }
 
     // ---------------------------------------------------------- helpers
+
+    @Nullable
+    private static SmileEntity nearestBlack(ServerWorld world) {
+        SmileEntity best = null;
+        for (SmileEntity entity : world.getEntitiesByClass(SmileEntity.class, player().getBoundingBox().expand(64.0),
+                e -> e.isAlive() && !e.isLeaving())) {
+            if (best == null || entity.distanceTo(player()) < best.distanceTo(player())) {
+                best = entity;
+            }
+        }
+        return best;
+    }
 
     private static ServerPlayerEntity player() {
         if (player == null) {

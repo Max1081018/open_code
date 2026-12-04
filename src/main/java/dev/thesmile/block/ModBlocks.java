@@ -19,7 +19,7 @@ public final class ModBlocks {
      * room you built is still a room you can find again.
      */
     public static final Block RITUAL_STONE = register("ritual_stone",
-            new Block(AbstractBlock.Settings.copy(Blocks.DEEPSLATE)
+            new RitualStoneBlock(AbstractBlock.Settings.copy(Blocks.DEEPSLATE)
                     .luminance(state -> 6)));
 
     /** The altar. The only block in the mod you can use. */

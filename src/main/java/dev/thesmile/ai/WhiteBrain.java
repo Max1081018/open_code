@@ -303,10 +303,12 @@ public final class WhiteBrain {
         }
 
         boolean cover = model.moving() || model.busy(player, now);
-        boolean wary = model.paranoia() >= 3.0f;
+        // On a red night it stops being careful.
+        boolean red = RedNight.active(world, player, story);
+        boolean wary = model.paranoia() >= 3.0f && !red;
         // Without cover it creeps, a few steps at a time; a player who keeps
         // checking behind them gets nothing at all until they are busy.
-        boolean advance = cover || (!wary && this.ticks % 40 < 24);
+        boolean advance = cover || (!wary && this.ticks % 40 < (red ? 32 : 24));
         if (distance > 2.2) {
             if (advance) {
                 if (this.ticks % 4 == 0) {

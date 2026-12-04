@@ -210,6 +210,9 @@ public final class SmileDirector {
             SmileQuests.tick(world, player, story);
             SmileChapterManager.tick(world, player, story);
             if (active(world, player, session, now)) {
+                if (RedNight.active(world, player, story)) {
+                    RedNight.announce(world, player, story);
+                }
                 maintainWhite(world, player, story, session, now);
                 storyBeats(world, player, story, session, now);
                 EncounterDirector.Situation situation = EncounterDirector.read(world, player, story);
@@ -282,6 +285,9 @@ public final class SmileDirector {
         }
         if (SmileRitualManager.running(world) != null) {
             flags |= PresencePayload.RITUAL;
+        }
+        if (RedNight.active(world, player, story)) {
+            flags |= PresencePayload.RED_NIGHT;
         }
         return flags;
     }

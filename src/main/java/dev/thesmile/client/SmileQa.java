@@ -85,7 +85,8 @@ public final class SmileQa {
             }
             File file = new File(directory, name + ".png");
             ImageIO.write(image, "png", file);
-            TheSmile.LOGGER.info("[THE SMILE QA] captured {} ({}x{})", file.getAbsolutePath(), width, height);
+            TheSmile.LOGGER.info("[THE SMILE QA] captured {} ({}x{}), grade drawn={} failed={}", file.getAbsolutePath(),
+                    width, height, SmileShader.drawn(), SmileShader.failed());
         } catch (Exception exception) {
             TheSmile.LOGGER.error("[THE SMILE QA] capture failed for {}", name, exception);
         }

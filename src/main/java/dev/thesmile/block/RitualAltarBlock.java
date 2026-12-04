@@ -4,6 +4,10 @@ import dev.thesmile.story.SmileRitualManager;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.particle.DustParticleEffect;
+import net.minecraft.particle.ParticleTypes;
+import net.minecraft.util.math.random.Random;
+import org.joml.Vector3f;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.text.Text;
@@ -37,6 +41,26 @@ public class RitualAltarBlock extends Block {
             SmileRitualManager.showSpots(serverWorld, pos);
             player.sendMessage(Text.literal("Four ritual stones go where the marks are.")
                     .formatted(Formatting.DARK_GRAY, Formatting.ITALIC), true);
+        }
+    }
+
+    private static final DustParticleEffect BLOOD = new DustParticleEffect(new Vector3f(0.5f, 0.0f, 0.02f), 0.8f);
+
+    /** It weeps: now and then a bead of blood runs off an edge and falls. */
+    @Override
+    public void randomDisplayTick(BlockState state, World world, BlockPos pos, Random random) {
+        if (random.nextInt(3) == 0) {
+            double x = pos.getX() + (random.nextBoolean() ? -0.02 : 1.02);
+            double z = pos.getZ() + random.nextDouble();
+            if (random.nextBoolean()) {
+                double swap = x - pos.getX() + pos.getZ();
+                x = pos.getX() + (z - pos.getZ());
+                z = swap;
+            }
+            world.addParticle(BLOOD, x, pos.getY() + 0.9 - random.nextDouble() * 0.6, z, 0.0, -0.02, 0.0);
+        }
+        if (random.nextInt(6) == 0) {
+            world.addParticle(ParticleTypes.SMOKE, pos.getX() + 0.5, pos.getY() + 1.05, pos.getZ() + 0.5, 0.0, 0.015, 0.0);
         }
     }
 

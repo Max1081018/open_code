@@ -33,7 +33,11 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
+import net.minecraft.particle.BlockStateParticleEffect;
+import net.minecraft.particle.DustParticleEffect;
 import net.minecraft.particle.ParticleTypes;
+import net.minecraft.util.math.MathHelper;
+import org.joml.Vector3f;
 import net.minecraft.util.math.Vec3d;
 import org.jetbrains.annotations.Nullable;
 
@@ -342,8 +346,66 @@ public final class SmileRitualManager {
         if (elapsed % 10 == 0) {
             glyphRing(world, running.altar, 6);
         }
+        if (elapsed % 2 == 0) {
+            bleed(world, running, elapsed);
+        }
         if (running.next >= running.steps.size()) {
             RUNNING.remove(world);
+        }
+    }
+
+    // ----------------------------------------------------------- the blood
+
+    private static final DustParticleEffect BLOOD = new DustParticleEffect(new Vector3f(0.55f, 0.0f, 0.02f), 1.6f);
+    private static final DustParticleEffect EMBER = new DustParticleEffect(new Vector3f(1.0f, 0.08f, 0.04f), 0.9f);
+    private static final BlockStateParticleEffect DRIP =
+            new BlockStateParticleEffect(ParticleTypes.FALLING_DUST, Blocks.RED_CONCRETE.getDefaultState());
+
+    /**
+     * What every ritual looks like while it runs: a ring of blood turning on
+     * the ground, red cracks of light climbing from each stone to the altar,
+     * black smoke rising off it, and a slow rain of red falling into the
+     * circle. It builds over the first ten seconds; the seal burns hottest.
+     * Particles only: nothing in the world is changed.
+     */
+    private static void bleed(ServerWorld world, Running running, long elapsed) {
+        float build = MathHelper.clamp(elapsed / 200.0f, 0.15f, 1.0f);
+        float heat = running.kind.equals("seal") ? 1.0f : running.kind.equals("second") ? 0.85f : 0.7f;
+        Vec3d altar = Vec3d.ofBottomCenter(running.altar);
+        // The ring: blood on the floor, turning.
+        double spin = elapsed * 0.045;
+        int points = 10;
+        for (int i = 0; i < points; i++) {
+            double a = spin + i * Math.PI * 2.0 / points;
+            world.spawnParticles(BLOOD, altar.x + Math.cos(a) * 2.3, altar.y + 0.08, altar.z + Math.sin(a) * 2.3,
+                    1, 0.02, 0.0, 0.02, 0.0);
+        }
+        // From each stone a line of embers crawls in to the altar.
+        double reach = (elapsed % 40) / 40.0;
+        for (BlockPos spot : spots(running.altar)) {
+            Vec3d from = Vec3d.ofBottomCenter(spot).add(0.0, 1.05, 0.0);
+            Vec3d at = from.lerp(altar.add(0.0, 1.05, 0.0), reach);
+            world.spawnParticles(EMBER, at.x, at.y, at.z, 1, 0.03, 0.03, 0.03, 0.0);
+        }
+        // Black smoke rising off the altar.
+        if (world.random.nextFloat() < build) {
+            world.spawnParticles(ParticleTypes.LARGE_SMOKE, altar.x, altar.y + 1.1, altar.z,
+                    1 + (int) (2 * heat), 0.18, 0.05, 0.18, 0.015);
+            world.spawnParticles(ParticleTypes.SQUID_INK, altar.x, altar.y + 1.3, altar.z,
+                    1, 0.25, 0.25, 0.25, 0.01);
+        }
+        // Red falling into the circle, as if from nowhere.
+        int drops = (int) (3 * build * heat);
+        for (int i = 0; i < drops; i++) {
+            double a = world.random.nextDouble() * Math.PI * 2.0;
+            double r = world.random.nextDouble() * 2.6;
+            world.spawnParticles(DRIP, altar.x + Math.cos(a) * r, altar.y + 4.5 + world.random.nextDouble() * 2.0,
+                    altar.z + Math.sin(a) * r, 1, 0.0, 0.0, 0.0, 0.0);
+        }
+        // Now and then the altar spits embers upward.
+        if (elapsed % 30 == 0) {
+            world.spawnParticles(ParticleTypes.LAVA, altar.x, altar.y + 1.0, altar.z, (int) (3 * heat), 0.1, 0.0, 0.1, 0.0);
+            world.spawnParticles(EMBER, altar.x, altar.y + 1.6, altar.z, (int) (14 * heat), 0.25, 0.6, 0.25, 0.02);
         }
     }
 

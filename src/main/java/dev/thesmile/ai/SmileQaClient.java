@@ -131,6 +131,25 @@ public final class SmileQaClient {
             }
         });
         step("shot vanish", 6, (w, p) -> shot(p, "22_black_vanishing"));
+        // The colour grade: the same view with and without it, morning and night.
+        step("morning", 40, (w, p) -> {
+            clear();
+            w.setTimeOfDay(1500);
+            p.teleport(w, origin.getX() + 0.5, origin.getY() + 6, origin.getZ() + 0.5, 200.0f, 8.0f);
+            SmileConfig.INSTANCE.shader = true;
+        });
+        step("shot morning", 60, (w, p) -> shot(p, "24_grade_morning"));
+        step("raw morning", 6, (w, p) -> SmileConfig.INSTANCE.shader = false);
+        step("shot raw morning", 6, (w, p) -> shot(p, "25_no_grade_morning"));
+        step("night", 40, (w, p) -> {
+            w.setTimeOfDay(18000);
+            SmileConfig.INSTANCE.shader = true;
+        });
+        step("shot night", 60, (w, p) -> shot(p, "26_grade_night"));
+        step("raw night", 6, (w, p) -> SmileConfig.INSTANCE.shader = false);
+        step("shot raw night", 6, (w, p) -> shot(p, "27_no_grade_night"));
+        step("grade back on", 5, (w, p) -> SmileConfig.INSTANCE.shader = true);
+
         // The book in hand: the guide, the torn page, the ripped stub.
         step("book", 60, (w, p) -> {
             clear();

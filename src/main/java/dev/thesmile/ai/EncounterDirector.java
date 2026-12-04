@@ -1,5 +1,7 @@
 package dev.thesmile.ai;
 
+import net.minecraft.util.hit.HitResult;
+import net.minecraft.world.RaycastContext;
 import dev.thesmile.SmileConfig;
 import dev.thesmile.entity.FaceState;
 import dev.thesmile.entity.SmileBodyEntity;
@@ -81,7 +83,11 @@ public final class EncounterDirector {
         /** Something following at a distance that is gone when approached. */
         VANISHING_FOLLOWER(HorrorStage.DISTANT, 7200, 9),
         /** A whisper with nothing behind it. */
-        WHISPER(HorrorStage.UNCERTAINTY, 2400, 6);
+        WHISPER(HorrorStage.UNCERTAINTY, 2400, 6),
+        /** A head leaning out from behind a tree or a wall, that ducks back when looked at. */
+        PEEK(HorrorStage.DISTANT, 6000, 9),
+        /** Far away, something moves exactly as you move, reflected. */
+        MIRROR(HorrorStage.ENVIRONMENT, 9000, 7);
 
         private final HorrorStage minimum;
         private final long cooldown;
@@ -156,6 +162,10 @@ public final class EncounterDirector {
         if (situation.chapter() == Chapter.FINAL && story.ending != 3) {
             gap *= 5L; // an epilogue, not a sequel
         }
+        if (RedNight.active(situation.world(), situation.player(), story)) {
+            gap /= 2L; // a red night is closer
+            story.tension = MathHelper.clamp(story.tension + 0.004f, 0.0f, 1.0f);
+        }
         if (situation.now() - story.lastEncounterAt < gap) {
             return false;
         }
@@ -225,6 +235,8 @@ public final class EncounterDirector {
             case BLACK_WARNING -> s.chapter().atLeast(Chapter.RITUAL) && s.chapter() != Chapter.FINAL ? 1.0f : 0.0f;
             case VANISHING_FOLLOWER -> !s.sheltered() ? 1.0f : 0.3f;
             case WHISPER -> s.dark() ? 0.8f : 0.3f;
+            case PEEK -> s.underground() ? 1.1f : s.night() ? 1.2f : 0.6f;
+            case MIRROR -> !s.underground() && !s.sheltered() ? (s.night() ? 1.1f : 0.7f) : 0.0f;
         };
     }
 
@@ -317,7 +329,132 @@ public final class EncounterDirector {
                 SmileIllusions.soundAt(s.world(), pos, sound, 0.55f, 0.95f, 6);
                 yield true;
             }
+            case PEEK -> peek(s);
+            case MIRROR -> mirror(s);
         };
+    }
+
+    /**
+     * Finds something solid and two blocks tall in front of the player (a trunk,
+     * a wall corner), stands just behind it, and leans out past the edge that
+     * the player can see round.
+     */
+    @Nullable
+    static Vec3d peekSpot(ServerWorld world, ServerPlayerEntity player, Random random) {
+        Vec3d eye = player.getEyePos();
+        Vec3d look = player.getRotationVec(1.0f).multiply(1.0, 0.0, 1.0);
+        if (look.lengthSquared() < 1.0e-4) {
+            return null;
+        }
+        look = look.normalize();
+        double baseYaw = Math.atan2(look.z, look.x);
+        // Sweep the view cone (60 degrees, 8 to 22 blocks), starting somewhere random.
+        int angles = 21;
+        int distances = 15;
+        int start = random.nextInt(angles * distances);
+        for (int k = 0; k < angles * distances; k++) {
+            int cell = (start + k) % (angles * distances);
+            double yaw = baseYaw + Math.toRadians(-30.0 + 3.0 * (cell % angles));
+            double d = 8.0 + cell / angles;
+            Vec3d dir = new Vec3d(Math.cos(yaw), 0.0, Math.sin(yaw));
+            Vec3d at = player.getPos().add(dir.multiply(d));
+            Vec3d past = at.add(dir);
+            BlockPos behind = SmileSenses.floorAt(world, MathHelper.floor(past.x), MathHelper.floor(past.z),
+                    player.getBlockY(), SmileSenses.searchBelow(world, player));
+            if (behind == null || Math.abs(behind.getY() - player.getBlockY()) > 4) {
+                continue;
+            }
+            // The cover, between them: solid at body and head height.
+            BlockPos floor = new BlockPos(MathHelper.floor(at.x), behind.getY(), MathHelper.floor(at.z));
+            if (floor.equals(behind) || !world.getBlockState(floor).isSolidBlock(world, floor)
+                    || !world.getBlockState(floor.up()).isSolidBlock(world, floor.up())) {
+                continue;
+            }
+            // Lean out past whichever side is open.
+            Vec3d side = new Vec3d(-dir.z, 0.0, dir.x);
+            for (int sign : random.nextBoolean() ? new int[]{1, -1} : new int[]{-1, 1}) {
+                BlockPos edge = BlockPos.ofFloored(Vec3d.ofBottomCenter(floor).add(side.multiply(sign)));
+                if (!SmileSenses.isStandable(world, edge.down()) && !world.getBlockState(edge).isAir()
+                        || !world.getBlockState(edge.up()).isAir()) {
+                    continue;
+                }
+                // Lean only as far as needed for the head to clear the edge.
+                for (double lean : new double[]{0.6, 0.85, 1.05}) {
+                    Vec3d stand = Vec3d.ofBottomCenter(behind).add(side.multiply(sign * lean));
+                    Vec3d head = stand.add(0.0, 1.6, 0.0);
+                    if (world.raycast(new RaycastContext(eye, head, RaycastContext.ShapeType.COLLIDER,
+                            RaycastContext.FluidHandling.NONE, player)).getType() == HitResult.Type.MISS) {
+                        return stand;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean standable(ServerWorld world, BlockPos feet) {
+        return world.getBlockState(feet).isAir() && world.getBlockState(feet.up()).isAir()
+                && world.getBlockState(feet.down()).isSolidBlock(world, feet.down());
+    }
+
+    private static boolean peek(Situation s) {
+        Vec3d stand = peekSpot(s.world(), s.player(), s.random());
+        if (stand == null) {
+            lastFailure = "PEEK: nothing to hide behind in front of them";
+            return false;
+        }
+        SmileEntity black = spawnBlack(s, BlockPos.ofFloored(stand));
+        if (black == null) {
+            return false;
+        }
+        black.refreshPositionAndAngles(stand.x, stand.y, stand.z, black.getYaw(), 0.0f);
+        black.faceTowards(s.player().getEyePos());
+        black.brain().setMode(BlackBrain.Mode.PEEK);
+        black.setFace(FaceState.RED);
+        black.vanishAfter(20 * 40);
+        return true;
+    }
+
+    /** Open ground the player is looking at, far off, with a clear line to it. */
+    @Nullable
+    static BlockPos inView(ServerWorld world, ServerPlayerEntity player, Random random, double min, double max) {
+        Vec3d look = player.getRotationVec(1.0f).multiply(1.0, 0.0, 1.0);
+        if (look.lengthSquared() < 1.0e-4) {
+            return null;
+        }
+        double baseYaw = Math.atan2(look.z, look.x);
+        for (int attempt = 0; attempt < 30; attempt++) {
+            double yaw = baseYaw + Math.toRadians((random.nextDouble() - 0.5) * 40.0);
+            double d = min + random.nextDouble() * (max - min);
+            Vec3d at = player.getPos().add(Math.cos(yaw) * d, 0.0, Math.sin(yaw) * d);
+            BlockPos feet = SmileSenses.floorAt(world, MathHelper.floor(at.x), MathHelper.floor(at.z),
+                    player.getBlockY(), false);
+            if (feet == null || Math.abs(feet.getY() - player.getBlockY()) > 8) {
+                continue;
+            }
+            Vec3d head = Vec3d.ofBottomCenter(feet).add(0.0, 1.6, 0.0);
+            if (world.raycast(new RaycastContext(player.getEyePos(), head, RaycastContext.ShapeType.COLLIDER,
+                    RaycastContext.FluidHandling.NONE, player)).getType() == HitResult.Type.MISS) {
+                return feet;
+            }
+        }
+        return null;
+    }
+
+    private static boolean mirror(Situation s) {
+        BlockPos spot = inView(s.world(), s.player(), s.random(), 22.0, 34.0);
+        if (spot == null) {
+            lastFailure = "MIRROR: no open ground in view";
+            return false;
+        }
+        SmileEntity black = spawnBlack(s, spot);
+        if (black == null) {
+            return false;
+        }
+        black.brain().setMode(BlackBrain.Mode.MIRROR);
+        black.setFace(FaceState.RED);
+        black.vanishAfter(20 * 75);
+        return true;
     }
 
     private static boolean bodyNearby(Situation s) {

@@ -53,7 +53,14 @@ public final class BlackBrain {
         /** Nothing more to do here. */
         LEAVE,
         /** Held by a ritual scene: stands, watches, and leaves only when the scene says so. */
-        SCENE
+        SCENE,
+        /**
+         * Far away, it moves as the player moves, reflected: step towards it and
+         * it steps towards you; stop and it stops. While not looked at, it creeps.
+         */
+        MIRROR,
+        /** Half hidden behind a corner, leaning out. Gone the moment it is looked at properly. */
+        PEEK
     }
 
     private final SmileEntity body;
@@ -187,6 +194,8 @@ public final class BlackBrain {
             case GUIDE -> this.guideTick(world, player, distance, story);
             case INTERCEPT -> this.intercept(world, player, distance, story);
             case LEAVE -> this.body.vanish();
+            case MIRROR -> this.mirror(player, observed, distance);
+            case PEEK -> this.peek(player, observed, distance);
             case SCENE -> {
                 this.body.freeze();
                 this.body.setStandingStill(true);
@@ -252,6 +261,52 @@ public final class BlackBrain {
             return;
         }
         if (distance < 11.0 || this.observedTicks > 90 || this.modeTicks > 20 * 40) {
+            this.body.vanish();
+        }
+    }
+
+    /**
+     * The reflection. Its velocity is the player's, mirrored in the plane
+     * halfway between them: walk at it and it walks at you, back off and it
+     * backs off, sidestep and it sidesteps the other way. Stopping stops it.
+     * Unwatched, it gains a little ground. Close enough to touch, it is gone.
+     */
+    private void mirror(ServerPlayerEntity player, boolean observed, double distance) {
+        if (distance < 7.0 || this.observedTicks > 200 || this.modeTicks > 20 * 75) {
+            this.body.vanish();
+            return;
+        }
+        if (this.observedTicks == 70) {
+            this.body.gesture(Gesture.HEAD_TILT);
+        }
+        Vec3d v = PlayerModel.of(player).velocity();
+        Vec3d n = player.getPos().subtract(this.body.getPos()).multiply(1.0, 0.0, 1.0);
+        if (n.lengthSquared() < 1.0e-4) {
+            return;
+        }
+        n = n.normalize();
+        Vec3d mirrored = v.subtract(n.multiply(2.0 * v.dotProduct(n)));
+        if (v.horizontalLengthSquared() > 0.0004) {
+            this.body.setStandingStill(false);
+            this.body.walkTo(this.body.getPos().add(mirrored.multiply(20.0)), player.isSprinting() ? 1.35 : 1.0);
+        } else if (!observed && this.modeTicks % 40 == 0) {
+            // While nobody is looking, the reflection is a little closer than it should be.
+            this.body.setStandingStill(false);
+            this.body.walkTo(this.body.getPos().add(n.multiply(2.0)), 0.9);
+        } else if (observed || this.modeTicks % 40 > 15) {
+            this.body.freeze();
+            this.body.setStandingStill(true);
+        }
+    }
+
+    /** Leaning out from behind cover. It ducks back the moment it is really seen, or if approached. */
+    private void peek(ServerPlayerEntity player, boolean observed, double distance) {
+        this.body.freeze();
+        this.body.setStandingStill(true);
+        if (this.modeTicks == 5) {
+            this.body.gesture(Gesture.HEAD_TILT);
+        }
+        if ((observed && this.observedTicks > 12) || distance < 6.0 || this.modeTicks > 20 * 40) {
             this.body.vanish();
         }
     }
