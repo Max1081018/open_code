@@ -1121,6 +1121,29 @@ public final class SmileQaHeadless {
             SmileConfig.INSTANCE.enabled = false;
             SmileDirector.purge(player());
         });
+
+        // ---------------------------------------------- launch safety
+        step("launch safety", 5, world -> {
+            check(dev.thesmile.Safe.failures("director") == 0,
+                    "the director never threw during the whole run (fenced failures: "
+                            + dev.thesmile.Safe.totalFailures() + ")");
+            String mc = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer(TheSmile.MOD_ID)
+                    .map(c -> c.getMetadata().getDependencies().stream()
+                            .filter(d -> d.getModId().equals("minecraft")).findFirst()
+                            .map(d -> d.getVersionRequirements().toString()).orElse("none"))
+                    .orElse("missing");
+            report("      declared minecraft requirement: " + mc);
+            check(mc.contains("1.21.1") && !mc.contains("~"),
+                    "the jar asks for exactly Minecraft 1.21.1, so a wrong version gets a clear message, not a crash");
+            boolean awt;
+            try (var in = TheSmile.class.getResourceAsStream("/dev/thesmile/client/SmileQa.class")) {
+                String bytes = in == null ? "" : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.ISO_8859_1);
+                awt = bytes.contains("java/awt") || bytes.contains("javax/imageio");
+            } catch (java.io.IOException e) {
+                awt = true;
+            }
+            check(!awt, "no desktop-only Java (java.awt / ImageIO) in the client code: phone Java runtimes lack it");
+        });
     }
 
     // ----------------------------------------------------------- setup

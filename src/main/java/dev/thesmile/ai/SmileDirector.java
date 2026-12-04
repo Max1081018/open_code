@@ -1,5 +1,7 @@
 package dev.thesmile.ai;
 
+import dev.thesmile.Safe;
+
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import dev.thesmile.SmileConfig;
@@ -97,7 +99,7 @@ public final class SmileDirector {
             load(started);
         });
         ServerLifecycleEvents.SERVER_STOPPING.register(SmileDirector::save);
-        ServerTickEvents.END_SERVER_TICK.register(SmileDirector::onServerTick);
+        ServerTickEvents.END_SERVER_TICK.register(ticking -> Safe.run("director", () -> onServerTick(ticking)));
 
         ServerWorldEvents.UNLOAD.register((minecraftServer, world) -> {
             SmileIllusions.clear(world);

@@ -6,6 +6,7 @@ import net.minecraft.resource.ResourceManager;
 import net.minecraft.resource.ResourceType;
 import net.minecraft.util.Identifier;
 
+import dev.thesmile.Safe;
 import dev.thesmile.client.render.BlackSmileRenderer;
 import dev.thesmile.client.render.SmileBodyModel;
 import dev.thesmile.client.render.SmileParticle;
@@ -61,13 +62,14 @@ public class TheSmileClient implements ClientModInitializer {
         });
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            SmileClientState.tick();
-            SmileCinematics.tick();
-            SmileAmbience.tick(client);
+            Safe.run("client state", SmileClientState::tick);
+            Safe.run("cinematics", SmileCinematics::tick);
+            Safe.run("ambience", () -> SmileAmbience.tick(client));
             SmileQa.tick(client);
         });
 
-        HudRenderCallback.EVENT.register(SmileHud::render);
+        HudRenderCallback.EVENT.register((context, tickCounter) ->
+                Safe.run("hud", () -> SmileHud.render(context, tickCounter)));
         SmileShader.init();
         ResourceManagerHelper.get(ResourceType.CLIENT_RESOURCES).registerReloadListener(
                 new SimpleSynchronousResourceReloadListener() {

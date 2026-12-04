@@ -41,6 +41,12 @@ public final class SmileConfig {
     public boolean shader = true;
     /** 0 = off, 1 = full. */
     public float shaderStrength = 1.0f;
+    /**
+     * Phone launchers (Pojav-style, running Minecraft on GLES through a
+     * translation layer) can crash outright on a post shader instead of
+     * reporting an error, so the grade stays off there unless this is set.
+     */
+    public boolean shaderOnMobile = false;
     /** Red nights (later in the story): some nights the moon is wrong. */
     public boolean redNights = true;
     /** Master audio volume multiplier for mod sounds. */

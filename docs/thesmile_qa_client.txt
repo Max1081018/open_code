@@ -1,6 +1,6 @@
-travelled to 3522, 63, 3515
+travelled to 3842, 63, 3834
 travel ok
-stage at 3522, 63, 3515
+stage at 3842, 63, 3834
 stage ok
 shot 00_stage_dusk
 shot empty ok
@@ -92,7 +92,7 @@ marks ok
 shot 23_altar_marks
 shot marks ok
 unmark ok
-peek spot (3514.9518727254144, 63.0, 3530.2559580141547)
+peek spot (3834.9518727254144, 63.0, 3849.2559580141547)
 peek ok
 shot 28_peek_behind_tree
 shot peek ok

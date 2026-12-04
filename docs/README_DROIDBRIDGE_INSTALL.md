@@ -1,38 +1,70 @@
-# THE SMILE — DroidBridge Launcher install
+# THE SMILE — DroidBridge Launcher install (Android)
 
-THE SMILE is a standard Fabric mod jar for Minecraft Java 1.21.1. DroidBridge Launcher
-runs that jar on the renderer it already provides — no custom graphics, no shaders, no
-native code, no additional setup.
+THE SMILE is a normal Fabric mod jar for **Minecraft Java 1.21.1**. DroidBridge
+Launcher (like other Java launchers on Android) runs that jar directly. There is
+no APK.
 
-## 1. Add Fabric API for 1.21.1 inside the instance
+## What the instance needs
 
-THE SMILE requires `fabric-api-0.116+1.21.1` (or any 0.116.x for 1.21.1) in the same
-instance.
+| Thing | Exactly |
+|---|---|
+| Minecraft | **1.21.1** (not 1.21, 1.21.3, 1.21.4 or any other 1.21.x) |
+| Mod loader | **Fabric**, Loader **0.16.0 or newer** (tested with 0.16.14) |
+| Java | **21** (Java 17 cannot run 1.21.1) |
+| Fabric API | **0.116.x+1.21.1** (tested with 0.116.19+1.21.1), in the same `mods` folder |
+| THE SMILE | `thesmile-1.0.0.jar` |
 
-- In DroidBridge Launcher, open the instance → mods list → install, or import the jar.
-- Use the Fabric API file for **1.21.1** exactly, not a different Minecraft version.
+## Steps
 
-## 2. Add THE SMILE jar
+1. In DroidBridge Launcher, create an instance: Minecraft **1.21.1**, **Fabric**,
+   Java **21** runtime.
+2. Install **Fabric API for 1.21.1** into that instance (the launcher's mod
+   browser, or download `fabric-api-0.116.x+1.21.1.jar` from Modrinth and import it).
+3. Put **only** `thesmile-1.0.0.jar` into the instance's `mods` folder (launcher
+   *Open folder → mods*, or import the jar). It is inside the downloaded
+   `THE_SMILE_final.zip`: unzip it first. Do not put the ZIP itself, or
+   `thesmile-source.zip`, in `mods`.
+4. Launch, create or open a survival world, and play. Nothing happens for the
+   first minutes; then the book turns up near you.
 
-- File: `thesmile-1.0.0.jar` (this project's `build/libs/thesmile-1.0.0.jar`).
-- Install into the same instance's `mods/` folder (launcher Open folder → mods, or import).
-- Keep the instance set to **Fabric** and **Minecraft 1.21.1**.
+Optional check, with cheats on: `/give @s thesmile:smile_spawn_egg`, and
+`/smile info` (permission level 2) shows what the mod currently knows about you.
 
-## 3. Verify
+## On a phone
 
-1. Launch the instance.
-2. Add the mod to a world and open it.
-3. In-game: `/gives @s thesmile:smile_spawn_egg` (cheats enabled) — or a fresh world will
-   just start accumulating attention quietly.
-4. Optional: `/smile info` (permission level 2) shows what the mod currently knows and
-   feels about that player.
+- The mod's own colour grade (a post shader) is **off by default on phones**,
+  because some phone GL drivers crash outright on post shaders instead of
+  reporting an error. Everything else (both entities, the story, the ritual, the
+  sounds, the fog grade, red nights) is unchanged. To try the grade anyway, set
+  `"shaderOnMobile": true` in `config/thesmile.json`.
+- If the grade ever makes the game close while it starts, the mod notices on the
+  next launch (`config/thesmile_shader_guard` is left behind) and keeps it off.
+  Delete that file to try it again.
+- No native code, no network calls and no Java desktop libraries (`java.awt`)
+  are used, so nothing else needs installing.
 
-## Compatibility notes
+## If the game closes back to the launcher
 
-- Java 21 is required at the launcher level for 1.21.1; a Java 17 runtime will not
-  correctly run Minecraft 1.21.1 and thus will not work with this mod.
-- No shaders, no OptiFine tricks, no custom OpenGL contexts, no native libraries, no
-  external network calls, no API keys, no store downloads at runtime. Negative to
-  compatibility and to offline use: nothing.
-- The mod does not touch gameplay balance (incompat with mods that rely on the player
-  geometry / biped model in those terms), and it does not edit blocks the player placed.
+The reason is always written in the instance's log. In DroidBridge, open the
+instance folder (*Open folder*) and look in:
+
+- `logs/latest.log`: the log of the last launch. Scroll to the bottom.
+- `crash-reports/crash-<date>.txt`: only there if Minecraft itself caught the crash.
+
+What the usual messages mean:
+
+| In the log | Cause | Fix |
+|---|---|---|
+| `Incompatible mods found!` / `requires version 1.21.1 of minecraft` | wrong Minecraft version | use **1.21.1** exactly |
+| `requires any version of fabric-api, which is missing` | Fabric API not installed | add Fabric API **for 1.21.1** |
+| `requires version >=21 of java` / `UnsupportedClassVersionError` | Java 17 or older | pick the **Java 21** runtime |
+| `NoSuchMethodError` / `NoSuchFieldError` naming `net.minecraft` | Fabric API or another mod is for a different Minecraft version | use the 1.21.1 builds of every mod |
+| `OutOfMemoryError` | too little memory for the game | raise the instance's RAM (2 GB or more) |
+| `[THE SMILE] ... failed; skipping it this tick` | a bug in the mod, caught: the game keeps running | please report it with `latest.log` |
+
+On Android, Fabric's own "incompatible mods" window cannot open, so a missing or
+wrong-version dependency looks like the game simply closing. The real message is
+still in `latest.log`.
+
+If none of these match, send the bottom 100 lines of `logs/latest.log` (or the
+crash report) and it can be fixed precisely.

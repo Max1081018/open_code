@@ -31,14 +31,20 @@ Output: `build/libs/thesmile-1.0.0.jar` (code, skins, synthesised sounds). Nothi
 
 ## Install (DroidBridge Launcher, Android)
 
-1. In DroidBridge Launcher, create an instance for **Minecraft 1.21.1** with
-   **Fabric** and select a **Java 21** runtime (Java 17 will not run 1.21.1).
-2. Install **Fabric API** for 1.21.1 into that instance.
-3. Copy `thesmile-1.0.0.jar` into the instance's `mods` folder (the launcher's
-   *Open folder → mods*, or import the jar from storage).
-4. Launch the instance. It runs on the renderer the launcher already uses; there
-   are no shaders, no custom OpenGL, and no client-side native code, so nothing
-   extra is required.
+1. In DroidBridge Launcher, create an instance for **Minecraft 1.21.1 exactly**
+   (not 1.21.4 or any other 1.21.x) with **Fabric Loader 0.16 or newer**, and
+   select a **Java 21** runtime (Java 17 will not run 1.21.1).
+2. Install **Fabric API for 1.21.1** (version `0.116.x+1.21.1`) into that instance.
+   Without it the game closes straight back to the launcher.
+3. Copy only `thesmile-1.0.0.jar` into the instance's `mods` folder (the launcher's
+   *Open folder → mods*, or import the jar from storage). Do **not** put the
+   downloaded `THE_SMILE_final.zip` or `thesmile-source.zip` in `mods`.
+4. Launch the instance. On a phone the mod's colour grade is off by default
+   (see below), so it runs on exactly the renderer the launcher already uses.
+
+If it still closes back to the launcher, see
+[docs/README_DROIDBRIDGE_INSTALL.md](docs/README_DROIDBRIDGE_INSTALL.md#if-the-game-closes-back-to-the-launcher)
+for where the log is and what each message means.
 
 No APK is produced by this project: DroidBridge (like other Java launchers) runs
 the desktop mod jar directly. The deliverable is the jar above.
@@ -51,7 +57,7 @@ follows from what you do with it.
 
 `config/thesmile.json` holds the tunables (`enabled`, `intensity`,
 `graceSeconds`, `quietMinutesAfterEncounter`, `hudEffects`, `shader`,
-`shaderStrength`, `redNights`, `volume`, `debug`). The defaults are the intended
+`shaderStrength`, `shaderOnMobile`, `redNights`, `volume`, `debug`). The defaults are the intended
 experience; new settings are written into an existing file automatically.
 
 ### The look: the mod's own shader
@@ -70,9 +76,23 @@ fog grade that was already there:
   close in.
 - **Rituals and red nights**: everything sinks towards blood red.
 
-If the shader cannot load on a driver, it logs one warning and switches itself
-off for the session. `"shader": false` turns it off, and `"shaderStrength"`
-(0 to 1) makes it subtler.
+It is built to never be the reason the game will not start:
+
+- If the shader cannot load on a driver, it logs one warning and switches itself
+  off for the session.
+- On phone launchers (Android, or a GLES translation layer such as gl4es, LTW,
+  ANGLE or MobileGlues, or a Mali / Adreno / PowerVR GPU) it stays off unless you
+  set `"shaderOnMobile": true`, because those drivers can crash outright instead of
+  reporting an error.
+- While it is first being set up it leaves a marker file,
+  `config/thesmile_shader_guard`, which it deletes once 120 frames have drawn
+  cleanly. If the game ever dies in that window, the marker is still there on the
+  next launch and the grade stays off. Delete the file to try again.
+
+`"shader": false` turns it off everywhere, and `"shaderStrength"` (0 to 1) makes
+it subtler. Every per-tick and per-frame hook of the mod is also fenced: if one
+ever throws, it is logged once in full and skipped for that tick instead of
+taking the game down.
 
 ### Red nights
 
@@ -280,7 +300,7 @@ THESMILE_QA_HEADLESS=1 ./gradlew runServer
 
 Builds a test arena and a sealed cave, adds a real `ServerPlayerEntity` driven
 by the actual director, and plays the story start to finish. The report goes to
-`run/thesmile_qa_headless.txt`. Latest run: **188/188 checks passed**. It covers:
+`run/thesmile_qa_headless.txt`. Latest run: **191/191 checks passed**. It covers:
 
 - Black Smile arriving, watching, warning (word and gesture), being struck and
   vanishing; White Smile following as a companion.
@@ -308,6 +328,9 @@ by the actual director, and plays the story start to finish. The report goes to
   the cave, the second ritual; the betrayal, the truth, Black's guidance, the
   danger phase and White's strike; the sealing and all four endings.
 - Save and reload of all story state.
+- Launch safety: the director never threw during the whole run, the jar asks
+  for exactly Minecraft 1.21.1, and the client code has no desktop-only Java
+  (`java.awt` / `ImageIO`, which phone Java runtimes do not have).
 - Director cost (about 0.014 ms per tick) and the director starting an encounter
   by itself when left alone.
 
@@ -344,7 +367,10 @@ The frames from the last run are in `docs/screenshots/`, and both reports are in
 - Rendering was checked with Mesa software OpenGL under Xvfb, not on a GPU. The
   colour grade is plain GLSL 1.50 in vanilla's post-effect format, so it should
   behave the same, but it has not been measured on real hardware or on Android
-  (DroidBridge). If it misbehaves there, set `"shader": false`.
+  (DroidBridge). On phones it is off by default for that reason. The mod itself was
+  launched in a real Fabric 1.21.1 client (Loader 0.16.14, Fabric API 0.116.19)
+  as a player would, including with a simulated phone launcher, and joined a
+  world each time without errors; it has not been run on an actual phone.
 - The colour grade is applied before the hand is drawn, so your hand and held
   item are not graded.
 - The sounds are synthesised offline. They are original, but they are not

@@ -6,8 +6,7 @@ import net.minecraft.client.gui.screen.ingame.BookScreen;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
+import net.minecraft.client.texture.NativeImage;
 import java.io.File;
 import java.nio.ByteBuffer;
 
@@ -64,7 +63,8 @@ public final class SmileQa {
             ByteBuffer buffer = BufferUtils.createByteBuffer(width * height * 4);
             GL11.glReadPixels(0, 0, width, height, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, buffer);
 
-            BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+            // Minecraft's own image class, not java.awt: phone Java runtimes have no AWT.
+            NativeImage image = new NativeImage(width, height, false);
             for (int y = 0; y < height; y++) {
                 for (int x = 0; x < width; x++) {
                     int index = ((height - 1 - y) * width + x) * 4;
@@ -75,7 +75,7 @@ public final class SmileQa {
                     if (alpha == 0) {
                         alpha = 255;
                     }
-                    image.setRGB(x, y, (alpha << 24) | (red << 16) | (green << 8) | blue);
+                    image.setColor(x, y, (alpha << 24) | (blue << 16) | (green << 8) | red);
                 }
             }
 
@@ -84,7 +84,9 @@ public final class SmileQa {
                 TheSmile.LOGGER.warn("[THE SMILE QA] could not create {}", directory.getAbsolutePath());
             }
             File file = new File(directory, name + ".png");
-            ImageIO.write(image, "png", file);
+            try (image) {
+                image.writeTo(file);
+            }
             TheSmile.LOGGER.info("[THE SMILE QA] captured {} ({}x{}), grade drawn={} failed={}", file.getAbsolutePath(),
                     width, height, SmileShader.drawn(), SmileShader.failed());
         } catch (Exception exception) {

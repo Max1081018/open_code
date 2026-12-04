@@ -54,7 +54,7 @@ PASS  with nobody near, nobody answers (not in earshot)
 --- black interrupts
 PASS  Black Smile interrupts what White says about it
 --- bodies cleared
-PASS  the queued lines were delivered (last: "WHITE: Bring me the pieces you find.")
+PASS  the queued lines were delivered (last: "WHITE: That's how it works.")
 PASS  purge leaves nobody behind
 --- scores follow the story
 PASS  no White Smile at the window in the first stage
@@ -80,7 +80,7 @@ PASS  TUNNEL_END works underground
 PASS  CAVE_WATCHER works underground
 PASS  the test room counts as underground
 --- peek
-PASS  PEEK finds the trunk to hide behind ((-0.09999999999999998, 71.0, 13.5))
+PASS  PEEK finds the trunk to hide behind ((1.1, 71.0, 13.5))
 PASS  and stands behind it, leaning out past the edge
 PASS  PEEK ran
 PASS  something is peeking
@@ -103,7 +103,7 @@ PASS  something far off copies them
 --- walk at it 10
 --- walk at it 11
 --- mirror result
-PASS  walk towards it and it walks towards you (26.2 -> 10.4, you walked 9.6)
+PASS  walk towards it and it walks towards you (34.2 -> 20.9, you walked 9.6)
 --- red nights
 PASS  about one night in four is red, never two in a row (80 of 400)
 PASS  on night 3 the moon is wrong
@@ -198,7 +198,7 @@ PASS  both parts in hand: the bell chapter (BELL)
 PASS  a room was dug under the bell
 PASS  under the bell that was there, not somewhere else
 PASS  a chest down there holds the forgotten map
-PASS  and the place it leads to exists (107 31 196)
+PASS  and the place it leads to exists (11 27 180)
 --- the map
 PASS  unfolding it makes a real filled map
 PASS  marked as the forgotten map
@@ -281,13 +281,18 @@ PASS  White keeps what the player says
 PASS  and says it back to them: You said "i will never trust you again".|Did you mean it?
 --- white at the corner of your eye
 --- white placed
-PASS  whole, it stands at the edge of the player's sight (102 degrees off, 2.5 blocks)
+PASS  whole, it stands at the edge of the player's sight (74 degrees off, 1.5 blocks)
 --- director timing
 --- timing result
-      director: 0.017 ms per tick over 401 ticks, 1 encounters ran by themselves
+      director: 0.015 ms per tick over 401 ticks, 1 encounters ran by themselves
       paused: "", running null
-      tension 0.48, stage WARNINGS, last failure BLACK_WARNING: one of them is already here, recent [FOOTSTEPS_BEHIND]
+      tension 0.48, stage WARNINGS, last failure PEEK: one of them is already here, recent [WHISPER]
 PASS  the director costs under a millisecond per tick
 PASS  and, left alone, it started something by itself
+--- launch safety
+PASS  the director never threw during the whole run (fenced failures: 0)
+      declared minecraft requirement: [=1.21.1]
+PASS  the jar asks for exactly Minecraft 1.21.1, so a wrong version gets a clear message, not a crash
+PASS  no desktop-only Java (java.awt / ImageIO) in the client code: phone Java runtimes lack it
 
-SUMMARY: 188/188 checks passed, 0 failed
+SUMMARY: 191/191 checks passed, 0 failed

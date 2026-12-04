@@ -5,13 +5,21 @@ import dev.thesmile.SmileConfig;
 import dev.thesmile.TheSmile;
 import dev.thesmile.ai.SmileGrade;
 import dev.thesmile.net.PresencePayload;
+import com.mojang.blaze3d.platform.GlDebugInfo;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.gl.PostEffectProcessor;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
 import org.jetbrains.annotations.Nullable;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Locale;
 
 /**
  * The mod's own shader: one cheap full-screen colour grade
@@ -24,9 +32,19 @@ import org.jetbrains.annotations.Nullable;
  * Rituals and red nights sink everything towards blood red. If the shader
  * cannot load on some driver it switches itself off for the session and the
  * game carries on exactly as before.
+ * <p>
+ * Two guards for drivers that crash instead of reporting an error: on phone
+ * launchers (GLES through a translation layer) it stays off unless
+ * {@code shaderOnMobile} is set, and a small marker file is written while the
+ * grade is first being set up. If the game dies in that window, the marker is
+ * still there on the next launch and the grade stays off from then on.
  */
 public final class SmileShader {
     private static final Identifier GRADE = Identifier.of(TheSmile.MOD_ID, "shaders/post/grade.json");
+    /** Present only while the grade is being set up; left behind means that crashed the game. */
+    private static final Path GUARD = FabricLoader.getInstance().getConfigDir().resolve("thesmile_shader_guard");
+    /** Frames drawn cleanly before the setup counts as survived and the guard file is removed. */
+    private static final int SAFE_FRAMES = 120;
 
     @Nullable
     private static PostEffectProcessor processor;
@@ -40,8 +58,52 @@ public final class SmileShader {
     private SmileShader() {
     }
 
+    /** Why the grade is off before it ever tried, or null. */
+    @Nullable
+    private static String blocked;
+    private static int cleanFrames;
+
     public static void init() {
+        if (Files.exists(GUARD)) {
+            blocked = "the game closed while the colour grade was starting last time";
+            TheSmile.LOGGER.warn("[THE SMILE] The game closed while the colour grade was starting last time; "
+                    + "the grade stays off. Delete config/thesmile_shader_guard to try it again.");
+        } else if (mobileLauncher() && !SmileConfig.INSTANCE.shaderOnMobile) {
+            blocked = "phone launcher";
+            TheSmile.LOGGER.info("[THE SMILE] Phone launcher detected: the colour grade is off "
+                    + "(set shaderOnMobile in config/thesmile.json to try it).");
+        }
         WorldRenderEvents.LAST.register(context -> render(context.tickCounter().getTickDelta(false)));
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+            if (cleanFrames > 0) {
+                guard(false);
+            }
+        });
+    }
+
+    /** Android (Pojav-style launchers) or a GLES translation layer as the GL driver. */
+    static boolean mobileLauncher() {
+        if (System.getenv("ANDROID_ROOT") != null || System.getenv("ANDROID_DATA") != null
+                || System.getenv("POJAV_RENDERER") != null || System.getenv("POJAV_NATIVEDIR") != null
+                || new File("/system/build.prop").exists()) {
+            return true;
+        }
+        String vendor = (System.getProperty("java.vendor", "") + " " + System.getProperty("java.vm.name", ""))
+                .toLowerCase(Locale.ROOT);
+        return vendor.contains("android") || vendor.contains("dalvik");
+    }
+
+    /** A GL renderer string that names a GLES translation layer or a mobile GPU. */
+    static boolean mobileRenderer(String renderer) {
+        String r = renderer.toLowerCase(Locale.ROOT);
+        return r.contains("gl4es") || r.contains("ltw") || r.contains("angle") || r.contains("mobileglues")
+                || r.contains("adreno") || r.contains("mali") || r.contains("powervr") || r.contains("virgl")
+                || r.contains("vulkan zink") && r.contains("turnip");
+    }
+
+    @Nullable
+    public static String blocked() {
+        return blocked;
     }
 
     /** True once the grade has actually been drawn this session (for the QA report). */
@@ -65,13 +127,22 @@ public final class SmileShader {
                     client.world != null, SmileConfig.INSTANCE.enabled, SmileConfig.INSTANCE.shader,
                     SmileConfig.INSTANCE.shaderStrength, failed);
         }
-        if (failed || client.world == null || !SmileConfig.INSTANCE.shader
+        if (failed || blocked != null || client.world == null || !SmileConfig.INSTANCE.shader
                 || SmileConfig.INSTANCE.shaderStrength <= 0.0f) {
             return;
         }
         Framebuffer main = client.getFramebuffer();
         try {
             if (processor == null) {
+                String renderer = GlDebugInfo.getRenderer();
+                if (renderer != null && mobileRenderer(renderer) && !SmileConfig.INSTANCE.shaderOnMobile) {
+                    blocked = "mobile GL driver (" + renderer + ")";
+                    TheSmile.LOGGER.info("[THE SMILE] Mobile GL driver {}: the colour grade is off "
+                            + "(set shaderOnMobile in config/thesmile.json to try it).", renderer);
+                    return;
+                }
+                guard(true);
+                cleanFrames = 0;
                 processor = new PostEffectProcessor(client.getTextureManager(), client.getResourceManager(), main, GRADE);
                 width = -1;
             }
@@ -94,11 +165,28 @@ public final class SmileShader {
             main.beginWrite(true);
             RenderSystem.enableDepthTest();
             drawn = true;
-        } catch (Exception exception) {
+            if (cleanFrames < SAFE_FRAMES && ++cleanFrames == SAFE_FRAMES) {
+                guard(false);
+            }
+        } catch (Throwable exception) {
             failed = true;
+            guard(false);
             TheSmile.LOGGER.warn("[THE SMILE] The colour grade could not load on this machine; it is off for this session.", exception);
             close();
             main.beginWrite(true);
+        }
+    }
+
+    private static void guard(boolean on) {
+        try {
+            if (on) {
+                Files.createDirectories(GUARD.getParent());
+                Files.writeString(GUARD, "THE SMILE: the colour grade was starting when the game last closed.\n");
+            } else {
+                Files.deleteIfExists(GUARD);
+            }
+        } catch (Exception exception) {
+            TheSmile.LOGGER.debug("[THE SMILE] shader guard file", exception);
         }
     }
 
@@ -130,6 +218,10 @@ public final class SmileShader {
 
     /** Reload with resource packs, and after leaving a world. */
     public static void reset() {
+        // Reaching here means the game is still alive: whatever was set up did not crash it.
+        if (cleanFrames > 0) {
+            guard(false);
+        }
         close();
         dread = 0.0f;
         blood = 0.0f;

@@ -1,5 +1,7 @@
 package dev.thesmile.client;
 
+import dev.thesmile.Safe;
+
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.thesmile.ai.SmileGrade;
 import dev.thesmile.net.PresencePayload;
@@ -30,7 +32,7 @@ public final class SmileAtmosphere {
             if (client.world == null) {
                 return;
             }
-            apply(client, (float) (client.world.getTimeOfDay() % 24000L));
+            Safe.run("fog grade", () -> apply(client, (float) (client.world.getTimeOfDay() % 24000L)));
         });
     }
 
