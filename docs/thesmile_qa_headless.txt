@@ -54,7 +54,7 @@ PASS  with nobody near, nobody answers (not in earshot)
 --- black interrupts
 PASS  Black Smile interrupts what White says about it
 --- bodies cleared
-PASS  the queued lines were delivered (last: "WHITE: And then it didn't.")
+PASS  the queued lines were delivered (last: "WHITE: Bring me the pieces you find.")
 PASS  purge leaves nobody behind
 --- scores follow the story
 PASS  no White Smile at the window in the first stage
@@ -73,12 +73,45 @@ PASS  VANISHING_FOLLOWER ran and was recorded
 PASS  VANISHING_FOLLOWER is now on cooldown
 PASS  recent history holds them in order
 --- no repeats
-PASS  the director picks something when every cooldown has passed (BLACK_WARNING)
+PASS  the director picks something when every cooldown has passed (MIRROR)
 PASS  and never the one that just happened
 --- underground encounters
 PASS  TUNNEL_END works underground
 PASS  CAVE_WATCHER works underground
 PASS  the test room counts as underground
+--- peek
+PASS  PEEK finds the trunk to hide behind ((-0.09999999999999998, 71.0, 13.5))
+PASS  and stands behind it, leaning out past the edge
+PASS  PEEK ran
+PASS  something is peeking
+--- peek is seen
+--- peek ducks back
+PASS  looked at properly, it ducks back
+--- mirror
+PASS  MIRROR ran
+PASS  something far off copies them
+--- walk at it 0
+--- walk at it 1
+--- walk at it 2
+--- walk at it 3
+--- walk at it 4
+--- walk at it 5
+--- walk at it 6
+--- walk at it 7
+--- walk at it 8
+--- walk at it 9
+--- walk at it 10
+--- walk at it 11
+--- mirror result
+PASS  walk towards it and it walks towards you (26.2 -> 10.4, you walked 9.6)
+--- red nights
+PASS  about one night in four is red, never two in a row (80 of 400)
+PASS  on night 3 the moon is wrong
+PASS  and they are told, once
+PASS  the morning after is ordinary
+PASS  the grade: mornings are full day, midnight is full night
+PASS  rituals and red nights turn it red, ordinary nights do not
+PASS  the shader and the blood-red ritual textures are in the jar
 --- door ajar
       door state Block{minecraft:oak_door}[facing=north,half=lower,hinge=left,open=false,powered=false], home BlockPos{x=8, y=72, z=8}, near home true
 PASS  DOOR_AJAR ran
@@ -165,7 +198,7 @@ PASS  both parts in hand: the bell chapter (BELL)
 PASS  a room was dug under the bell
 PASS  under the bell that was there, not somewhere else
 PASS  a chest down there holds the forgotten map
-PASS  and the place it leads to exists (205 37 -66)
+PASS  and the place it leads to exists (107 31 196)
 --- the map
 PASS  unfolding it makes a real filled map
 PASS  marked as the forgotten map
@@ -251,10 +284,10 @@ PASS  and says it back to them: You said "i will never trust you again".|Did you
 PASS  whole, it stands at the edge of the player's sight (102 degrees off, 2.5 blocks)
 --- director timing
 --- timing result
-      director: 0.015 ms per tick over 401 ticks, 1 encounters ran by themselves
+      director: 0.017 ms per tick over 401 ticks, 1 encounters ran by themselves
       paused: "", running null
-      tension 0.48, stage WARNINGS, last failure VANISHING_FOLLOWER: one of them is already here, recent [FOOTSTEPS_BEHIND]
+      tension 0.48, stage WARNINGS, last failure BLACK_WARNING: one of them is already here, recent [FOOTSTEPS_BEHIND]
 PASS  the director costs under a millisecond per tick
 PASS  and, left alone, it started something by itself
 
-SUMMARY: 173/173 checks passed, 0 failed
+SUMMARY: 188/188 checks passed, 0 failed

@@ -50,8 +50,38 @@ first minutes are quiet, then the book turns up near you. Everything after that
 follows from what you do with it.
 
 `config/thesmile.json` holds the tunables (`enabled`, `intensity`,
-`graceSeconds`, `quietMinutesAfterEncounter`, `hudEffects`,
-`volume`, `debug`). The defaults are the intended experience.
+`graceSeconds`, `quietMinutesAfterEncounter`, `hudEffects`, `shader`,
+`shaderStrength`, `redNights`, `volume`, `debug`). The defaults are the intended
+experience; new settings are written into an existing file automatically.
+
+### The look: the mod's own shader
+
+The mod ships its own colour grade (`assets/minecraft/shaders/program/thesmile_grade.fsh`,
+driven by `SmileShader`). It is one full-screen pass with a few lines of maths
+per pixel and no extra textures, so it costs about as much as vanilla's own
+spectator effects. You do not need a shader pack, and it works alongside the
+fog grade that was already there:
+
+- **Morning and day**: warm, clear and a little more saturated: sunny and nice.
+  Sunrise and sunset get a honey-coloured tint.
+- **Night**: darker and cooler, with shadows pushed down and a soft vignette and
+  film grain, but torchlight keeps its warm colour, so a lit room still feels safe.
+- **When one of them is close**: the colour drains and goes cold and the corners
+  close in.
+- **Rituals and red nights**: everything sinks towards blood red.
+
+If the shader cannot load on a driver, it logs one warning and switches itself
+off for the session. `"shader": false` turns it off, and `"shaderStrength"`
+(0 to 1) makes it subtler.
+
+### Red nights
+
+From the point where Black starts warning, about one night in four the moon is
+wrong. The world seed fixes which nights, and two never come in a row. The
+picture and the fog go red as the light goes, a line in the chat and Black's
+`NOT SAFE` announce it, encounters come about twice as fast, and White stops
+being careful when it stalks you. No mob gets stronger and nothing in the world
+changes. The morning after is always ordinary. `"redNights": false` turns them off.
 
 Both entities and every item are in the creative tab **The Smile**, including a
 spawn egg for each of them.
@@ -142,12 +172,19 @@ has happened:
 night, underground and alone, and drains in daylight. When tension passes a
 threshold that drops as the stage rises, and a quiet gap (also shorter at later
 stages) has passed, it scores every encounter for the current situation and tries
-them in a weighted random order until one can actually be staged. The 13
+them in a weighted random order until one can actually be staged. The 15
 encounters, each with a minimum stage and its own cooldown:
 
 `SILHOUETTE_TREES`, `CAVE_WATCHER`, `WINDOW_FIGURE`, `DOOR_AJAR`,
 `FOOTSTEPS_BEHIND`, `DIGGING`, `TUNNEL_END`, `SIGN_AT_PLACE`, `HOME_CHANGED`,
-`WHITE_OUTSIDE`, `BLACK_WARNING`, `VANISHING_FOLLOWER`, `WHISPER`.
+`WHITE_OUTSIDE`, `BLACK_WARNING`, `VANISHING_FOLLOWER`, `WHISPER`, `PEEK`, `MIRROR`.
+
+- **PEEK**: it finds a tree trunk or wall corner in front of you, stands behind
+  it and leans out just far enough to be seen. Look at it properly and it ducks
+  back.
+- **MIRROR**: far off on open ground, it moves as you move, reflected. Walk at
+  it and it walks at you, back away and it backs away, stop and it stops. When
+  you look away it gains a little ground. Close enough to touch, it is gone.
 
 It never repeats the last encounter, decays the weight of recent ones, prefers
 warnings and distance when you are hurt, and records history and cooldowns in the
@@ -219,7 +256,19 @@ Four endings, chosen by what you did, not by a menu:
   idle breathing, stop-motion walk, stalking stillness, head tilt and snap,
   appear and vanish distortion, reach, flinch, spectral float, and every warning
   gesture.
-- **Particles**: spectral wisp, void ash, ritual glyph.
+- **Particles**: spectral wisp, void ash, ritual glyph, plus vanilla dust, smoke
+  and falling-dust particles tinted blood red for the rituals.
+- **Ritual blocks**: drawn by `tools/build_demonic_blocks.py`: black stone and
+  blood red, animated so the red pulses slowly. The altar top is a blood circle
+  around a grin, and blood has run down its sides. The stones are basalt split
+  by glowing cracks. In the world the altar weeps blood and the stones smoulder.
+  While a ritual runs, a blood ring turns on the ground, embers crawl from each
+  stone to the altar, black smoke rises, red falls into the circle, and the
+  shader and fog turn red.
+- **Shader**: `assets/thesmile/shaders/post/grade.json` and
+  `assets/minecraft/shaders/program/thesmile_grade.{json,fsh}`. Post-effect
+  programs can only be loaded from the `minecraft` namespace in 1.21.1, hence
+  the `thesmile_` prefix; it overrides nothing.
 
 ## Verification
 
@@ -231,7 +280,7 @@ THESMILE_QA_HEADLESS=1 ./gradlew runServer
 
 Builds a test arena and a sealed cave, adds a real `ServerPlayerEntity` driven
 by the actual director, and plays the story start to finish. The report goes to
-`run/thesmile_qa_headless.txt`. Latest run: **173/173 checks passed**. It covers:
+`run/thesmile_qa_headless.txt`. Latest run: **188/188 checks passed**. It covers:
 
 - Black Smile arriving, watching, warning (word and gesture), being struck and
   vanishing; White Smile following as a companion.
@@ -243,6 +292,11 @@ by the actual director, and plays the story start to finish. The report goes to
 - The book (plain guide, the torn page, the ripped stub) and the new recipes;
   the first ritual with ordinary items (whole stacks, charcoal, cobbled
   deepslate);
+- PEEK finding a trunk, leaning past its edge and ducking back when looked at;
+  MIRROR walking towards a player who walks towards it; red nights (about one in
+  four, never two in a row, active only at night and after the warning stage,
+  announced once); the shader's day, night and blood maths; and the shader and
+  blood-red ritual files being in the jar.
 - The player model (prediction, turn-arounds, busy, light); Black warning about
   a real zombie behind the player and a lit creeper, coming out of hiding by
   itself, and intercepting White; White keeping out of torchlight, closing in
@@ -268,12 +322,14 @@ gesture), White in each phase, the vessel joined and splitting, Black stepping
 between them, the particles and the static effect, and finally a live Black
 warning with its AI running. Frames are read from the real framebuffer into
 `run/screenshots/thesmile/`. It was run here under Xvfb with Mesa software
-rendering: all 30 frames were captured with no errors, and they show both
+rendering: all 38 frames were captured with no errors, and they show both
 faces matching the reference images, upright in every phase. `book_page_*.png`
 open the book in hand: the item list, the crafting pictures, the circle from
 above, the 3D view, the torn *be careful-* page and the ripped-out stub.
 `23_altar_marks.png` shows an altar with two stones and the two empty spots
-glowing.
+glowing. `24`–`27` show the same view with and without the colour grade, in the
+morning and at night. `28_peek_behind_tree.png` shows the peek, `29_red_night.png`
+a red night, and `30`/`31_ritual_blood*.png` the first ritual burning.
 
 The same run wrote OpenAL's output to a WAV file through the `wave` driver
 (`~/.alsoftrc`). That file has sound in 61 of its 88 seconds, with peaks at the
@@ -286,7 +342,11 @@ The frames from the last run are in `docs/screenshots/`, and both reports are in
 ## Known limitations
 
 - Rendering was checked with Mesa software OpenGL under Xvfb, not on a GPU. The
-  shaders used are vanilla render layers, so no difference is expected.
+  colour grade is plain GLSL 1.50 in vanilla's post-effect format, so it should
+  behave the same, but it has not been measured on real hardware or on Android
+  (DroidBridge). If it misbehaves there, set `"shader": false`.
+- The colour grade is applied before the hand is drawn, so your hand and held
+  item are not graded.
 - The sounds are synthesised offline. They are original, but they are not
   studio-recorded foley.
 - Dialogue is a classifier and a written line bank, not a language model. It

@@ -3,6 +3,7 @@ package dev.thesmile.ai;
 import dev.thesmile.item.ModItems;
 import dev.thesmile.block.ModBlocks;
 import dev.thesmile.story.SmileRitualManager;
+import dev.thesmile.story.SmileChapterManager;
 import dev.thesmile.item.RitualBookItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Hand;
@@ -176,6 +177,61 @@ public final class SmileQaClient {
                 w.setBlockState(pos, net.minecraft.block.Blocks.AIR.getDefaultState());
             }
         });
+        // Something leaning out from behind a tree trunk.
+        step("peek", 10, (w, p) -> {
+            clear();
+            w.setTimeOfDay(14500);
+            p.teleport(w, origin.getX() + 0.5, origin.getY(), origin.getZ() + 0.5, 0.0f, 2.0f);
+            BlockPos trunk = origin.add(0, 0, 7);
+            for (int y = 0; y < 4; y++) {
+                w.setBlockState(trunk.up(y), Blocks.DARK_OAK_LOG.getDefaultState());
+            }
+            Vec3d stand = EncounterDirector.peekSpot(w, p, w.getRandom());
+            report("peek spot " + stand);
+            if (stand != null) {
+                SmileEntity black = EncounterDirector.spawnBlack(w, p, BlockPos.ofFloored(stand));
+                if (black != null) {
+                    black.refreshPositionAndAngles(stand.x, stand.y, stand.z, 0.0f, 0.0f);
+                    pose(black, p);
+                    black.gesture(Gesture.HEAD_TILT);
+                    cast.add(black);
+                }
+            }
+        });
+        step("shot peek", 30, (w, p) -> shot(p, "28_peek_behind_tree"));
+        step("unpeek", 5, (w, p) -> {
+            clear();
+            BlockPos trunk = origin.add(0, 0, 7);
+            for (int y = 0; y < 4; y++) {
+                w.setBlockState(trunk.up(y), Blocks.AIR.getDefaultState());
+            }
+        });
+        // A red night, from a little way up.
+        step("red night", 10, (w, p) -> {
+            SmileChapterManager.jump(w, p, Chapter.BELL);
+            long day = 2;
+            while (!RedNight.redDay(w.getSeed(), day)) {
+                day++;
+            }
+            w.setTimeOfDay(day * 24000L + 17000L);
+            p.teleport(w, origin.getX() + 0.5, origin.getY() + 6, origin.getZ() + 0.5, 200.0f, 8.0f);
+            report("red night " + day + " active " + RedNight.active(w, p, SmileDirector.story(p)));
+        });
+        step("shot red night", 160, (w, p) -> shot(p, "29_red_night"));
+        // The first ritual, burning.
+        step("ritual", 10, (w, p) -> {
+            clear();
+            w.setTimeOfDay(16000);
+            BlockPos altar = origin.add(0, 0, 6);
+            w.setBlockState(altar, ModBlocks.RITUAL_ALTAR.getDefaultState());
+            for (BlockPos spot : SmileRitualManager.spots(altar)) {
+                w.setBlockState(spot, ModBlocks.RITUAL_STONE.getDefaultState());
+            }
+            p.teleport(w, origin.getX() + 0.5, origin.getY() + 1, origin.getZ() - 0.5, 0.0f, 22.0f);
+            report("ritual began " + SmileRitualManager.begin(w, p, altar, "first"));
+        });
+        step("shot ritual", 140, (w, p) -> shot(p, "30_ritual_blood"));
+        step("shot ritual late", 120, (w, p) -> shot(p, "31_ritual_blood_late"));
         step("finish", 60, SmileQaClient::finish);
     }
 

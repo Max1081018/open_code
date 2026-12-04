@@ -1,6 +1,6 @@
-travelled to 1922, 96, 1915
+travelled to 3522, 63, 3515
 travel ok
-stage at 1922, 96, 1915
+stage at 3522, 63, 3515
 stage ok
 shot 00_stage_dusk
 shot empty ok
@@ -72,6 +72,19 @@ shot warning ok
 vanish ok
 shot 22_black_vanishing
 shot vanish ok
+morning ok
+shot 24_grade_morning
+shot morning ok
+raw morning ok
+shot 25_no_grade_morning
+shot raw morning ok
+night ok
+shot 26_grade_night
+shot night ok
+raw night ok
+shot 27_no_grade_night
+shot raw night ok
+grade back on ok
 shot book:1,2,4,5,9,10
 book ok
 marked spots 2
@@ -79,3 +92,18 @@ marks ok
 shot 23_altar_marks
 shot marks ok
 unmark ok
+peek spot (3514.9518727254144, 63.0, 3530.2559580141547)
+peek ok
+shot 28_peek_behind_tree
+shot peek ok
+unpeek ok
+red night 3 active true
+red night ok
+shot 29_red_night
+shot red night ok
+ritual began true
+ritual ok
+shot 30_ritual_blood
+shot ritual ok
+shot 31_ritual_blood_late
+shot ritual late ok
