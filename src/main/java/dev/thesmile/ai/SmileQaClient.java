@@ -1,6 +1,8 @@
 package dev.thesmile.ai;
 
 import dev.thesmile.item.ModItems;
+import dev.thesmile.block.ModBlocks;
+import dev.thesmile.story.SmileRitualManager;
 import dev.thesmile.item.RitualBookItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Hand;
@@ -134,7 +136,26 @@ public final class SmileQaClient {
             clear();
             ItemStack book = ((RitualBookItem) ModItems.FORGOTTEN_RITUAL).stackFor(SmileDirector.story(p));
             p.setStackInHand(Hand.MAIN_HAND, book);
-            shot(p, "book:0,2,3,8,9");
+            shot(p, "book:1,2,4,5,9,10");
+        });
+        // The altar put down with two of its stones: the other two places glow.
+        step("marks", 40, (w, p) -> {
+            clear();
+            p.setStackInHand(Hand.MAIN_HAND, ItemStack.EMPTY);
+            p.teleport(w, origin.getX() + 0.5, origin.getY(), origin.getZ() + 0.5, 0.0f, 38.0f);
+            BlockPos altar = origin.add(0, 0, 5);
+            w.setBlockState(altar, ModBlocks.RITUAL_ALTAR.getDefaultState());
+            w.setBlockState(altar.west(2), ModBlocks.RITUAL_STONE.getDefaultState());
+            w.setBlockState(altar.south(2), ModBlocks.RITUAL_STONE.getDefaultState());
+            SmileRitualManager.showSpots(w, altar);
+            report("marked spots " + SmileRitualManager.markedSpots(w, altar));
+        });
+        step("shot marks", 10, (w, p) -> shot(p, "23_altar_marks"));
+        step("unmark", 5, (w, p) -> {
+            BlockPos altar = origin.add(0, 0, 5);
+            for (BlockPos pos : new BlockPos[]{altar, altar.west(2), altar.south(2)}) {
+                w.setBlockState(pos, net.minecraft.block.Blocks.AIR.getDefaultState());
+            }
         });
         step("finish", 60, SmileQaClient::finish);
     }

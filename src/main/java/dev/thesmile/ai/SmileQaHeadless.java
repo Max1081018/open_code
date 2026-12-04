@@ -515,6 +515,16 @@ public final class SmileQaHeadless {
             check(text.contains("raw copper") && text.contains("cobblestone"), "the book lists the ordinary offerings");
             check(text.contains("be careful-"), "one page is torn, and only 'be careful-' is left");
             check(text.contains("th|") && text.contains("wh\\"), "and the next is ripped out to a stub");
+            boolean pictures = text.contains("\ue000") && text.contains("\ue001")
+                    && text.contains("\ue002") && text.contains("\ue003") && text.contains("\ue012");
+            check(pictures, "the guide has pictures: the plan from above, the 3D view, both recipes, item icons");
+            boolean assets = true;
+            for (String file : new String[]{"font/book.json", "textures/font/book/circle_above.png",
+                    "textures/font/book/circle_view.png", "textures/font/book/craft_stone.png",
+                    "textures/font/book/craft_altar.png", "textures/font/book/icon_raw_copper.png"}) {
+                assets &= SmileQaHeadless.class.getClassLoader().getResource("assets/thesmile/" + file) != null;
+            }
+            check(assets, "and the picture font and images are in the jar");
             boolean altarEasy = recipeUses(world, "ritual_altar", Items.RAW_IRON, Items.COBBLESTONE);
             boolean stonesEasy = recipeUses(world, "ritual_stone", Items.COAL, Items.COBBLESTONE);
             check(altarEasy, "the altar is crafted from cobblestone and raw iron");
@@ -527,10 +537,14 @@ public final class SmileQaHeadless {
             world.setBlockState(altar, ModBlocks.RITUAL_ALTAR.getDefaultState(), Block.NOTIFY_ALL);
             player().setStackInHand(Hand.MAIN_HAND, new ItemStack(ModItems.SEALED_ASH));
             check(!SmileRitualManager.useAltar(world, player(), altar), "no ritual stones: the altar refuses");
+            check(SmileRitualManager.markedSpots(world, altar) == 4,
+                    "and marks the four places the stones go (" + SmileRitualManager.markedSpots(world, altar) + ")");
         });
         step("first ritual", 120, world -> {
             BlockPos altar = center.add(0, 0, 4);
             circle(world, altar);
+            check(SmileRitualManager.markedSpots(world, altar) == 0,
+                    "stones put where the book's picture shows fill every mark");
             // As a player would: whole stacks, and the stand-ins the book allows.
             Map<Item, Integer> needs = SmileRitualManager.needs("first");
             check(needs.keySet().stream().allMatch(item -> Registries.ITEM.getId(item).getNamespace().equals("minecraft")),

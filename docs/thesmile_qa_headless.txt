@@ -54,7 +54,7 @@ PASS  with nobody near, nobody answers (not in earshot)
 --- black interrupts
 PASS  Black Smile interrupts what White says about it
 --- bodies cleared
-PASS  the queued lines were delivered (last: "WHITE: Bring me the pieces you find.")
+PASS  the queued lines were delivered (last: "WHITE: And then it didn't.")
 PASS  purge leaves nobody behind
 --- scores follow the story
 PASS  no White Smile at the window in the first stage
@@ -108,11 +108,15 @@ PASS  the altar now waits for the first ritual
 PASS  the book lists the ordinary offerings
 PASS  one page is torn, and only 'be careful-' is left
 PASS  and the next is ripped out to a stub
+PASS  the guide has pictures: the plan from above, the 3D view, both recipes, item icons
+PASS  and the picture font and images are in the jar
 PASS  the altar is crafted from cobblestone and raw iron
 PASS  ritual stones are crafted from cobblestone and coal
 --- altar refuses without a circle
 PASS  no ritual stones: the altar refuses
+PASS  and marks the four places the stones go (4)
 --- first ritual
+PASS  stones put where the book's picture shows fill every mark
 PASS  the first ritual only asks for ordinary things: [minecraft:coal, minecraft:raw_iron, minecraft:raw_copper, minecraft:cobblestone]
 PASS  one click offers a whole stack, but only what it needs (5 raw iron -> 3 left)
 PASS  charcoal counts as coal
@@ -161,7 +165,7 @@ PASS  both parts in hand: the bell chapter (BELL)
 PASS  a room was dug under the bell
 PASS  under the bell that was there, not somewhere else
 PASS  a chest down there holds the forgotten map
-PASS  and the place it leads to exists (-29 31 -158)
+PASS  and the place it leads to exists (205 37 -66)
 --- the map
 PASS  unfolding it makes a real filled map
 PASS  marked as the forgotten map
@@ -244,13 +248,13 @@ PASS  White keeps what the player says
 PASS  and says it back to them: You said "i will never trust you again".|Did you mean it?
 --- white at the corner of your eye
 --- white placed
-PASS  whole, it stands at the edge of the player's sight (74 degrees off, 1.5 blocks)
+PASS  whole, it stands at the edge of the player's sight (102 degrees off, 2.5 blocks)
 --- director timing
 --- timing result
-      director: 0.013 ms per tick over 401 ticks, 1 encounters ran by themselves
+      director: 0.015 ms per tick over 401 ticks, 1 encounters ran by themselves
       paused: "", running null
-      tension 0.48, stage WARNINGS, last failure SILHOUETTE_TREES: one of them is already here, recent [FOOTSTEPS_BEHIND]
+      tension 0.48, stage WARNINGS, last failure VANISHING_FOLLOWER: one of them is already here, recent [FOOTSTEPS_BEHIND]
 PASS  the director costs under a millisecond per tick
 PASS  and, left alone, it started something by itself
 
-SUMMARY: 169/169 checks passed, 0 failed
+SUMMARY: 173/173 checks passed, 0 failed

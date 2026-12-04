@@ -14,6 +14,7 @@ import net.minecraft.text.RawFilteredPair;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Hand;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.TypedActionResult;
 import net.minecraft.world.World;
 
@@ -54,44 +55,42 @@ public class RitualBookItem extends WrittenBookItem {
         pages.add(page(
                 "WHAT YOU NEED\n\n"
                         + "To offer:\n"
-                        + " 3 coal\n"
-                        + " 2 raw iron\n"
-                        + " 2 raw copper\n"
-                        + " 4 cobblestone\n\n"
+                        + " " + COAL + " 3 coal\n"
+                        + " " + IRON + " 2 raw iron\n"
+                        + " " + COPPER + " 2 raw copper\n"
+                        + " " + COBBLE + " 4 cobblestone\n\n"
                         + "To build:\n"
-                        + " 1 ritual altar\n"
-                        + " 4 ritual stones"));
+                        + " " + ALTAR + " 1 ritual altar\n"
+                        + " " + STONE + " 4 ritual stones"));
         pages.add(page(
-                "HOW TO MAKE THEM\n\n"
-                        + "2 ritual stones:\n"
-                        + " cobblestone + coal,\n"
-                        + " anywhere in the grid\n\n"
-                        + "1 ritual altar:\n"
-                        + "  [C][C][C]\n"
-                        + "  [C][I][C]\n"
-                        + "  [C][C][C]\n"
-                        + "C cobblestone\n"
-                        + "I raw iron"));
+                "HOW TO MAKE THEM\n"
+                        + "Ritual stones (x2):\n"
+                        + CRAFT_STONE + "\n\n"
+                        + "Ritual altar:\n"
+                        + CRAFT_ALTAR + "\n\n\n\n\n\n"
+                        + "Make the stones twice."));
         pages.add(page(
                 "ALL TOGETHER\n\n"
-                        + " 14 cobblestone\n"
-                        + "  5 coal\n"
-                        + "  3 raw iron\n"
-                        + "  2 raw copper\n\n"
+                        + " " + COBBLE + " 14 cobblestone\n"
+                        + " " + COAL + "  5 coal\n"
+                        + " " + IRON + "  3 raw iron\n"
+                        + " " + COPPER + "  2 raw copper\n\n"
                         + "A stone pickaxe and a "
                         + "short walk into any "
                         + "cave or cliff is enough.\n\n"
                         + "Charcoal counts as coal."));
         pages.add(page(
-                "THE CIRCLE\n\n"
-                        + "  .  [S]  .\n"
-                        + "  .   .   .\n"
-                        + " [S] (A) [S]\n"
-                        + "  .   .   .\n"
-                        + "  .  [S]  .\n\n"
-                        + "A = altar, S = stone.\n"
-                        + "Two blocks from the altar, "
-                        + "on the same floor."));
+                "WHERE THEY GO\n"
+                        + CIRCLE_ABOVE + "\n\n\n\n\n\n\n\n\n\n\n"
+                        + ALTAR + " altar in the middle.\n"
+                        + "X = leave it empty."));
+        pages.add(page(
+                "HOW IT LOOKS\n"
+                        + CIRCLE_VIEW + "\n\n\n\n\n\n\n\n\n"
+                        + "Put the altar down.\n"
+                        + "Walk 2 blocks out each\n"
+                        + "way and put a stone.\n"
+                        + "All on the same floor."));
         pages.add(page(
                 "THE OFFERING\n\n"
                         + "Hold the coal.\n"
@@ -105,6 +104,8 @@ public class RitualBookItem extends WrittenBookItem {
         pages.add(page(
                 "IF NOTHING HAPPENS\n\n"
                         + "- four stones near it?\n"
+                        + "  (click the altar: it "
+                        + "marks where they go)\n"
                         + "- holding something it "
                         + "asked for?\n"
                         + "- read this book first? "
@@ -205,8 +206,43 @@ public class RitualBookItem extends WrittenBookItem {
         return stack;
     }
 
+    // Pictures are glyphs in the mod's own book font (tools/build_book_pictures.py).
+    private static final Identifier PICTURES = Identifier.of("thesmile", "book");
+    private static final String CIRCLE_ABOVE = "\ue000";
+    private static final String CIRCLE_VIEW = "\ue001";
+    private static final String CRAFT_STONE = "\ue002";
+    private static final String CRAFT_ALTAR = "\ue003";
+    private static final String COAL = "\ue010";
+    private static final String IRON = "\ue011";
+    private static final String COPPER = "\ue012";
+    private static final String COBBLE = "\ue013";
+    private static final String ALTAR = "\ue014";
+    private static final String STONE = "\ue015";
+
+    /**
+     * A page of plain text in which every picture character is drawn from the
+     * book font, untinted (the book screen would otherwise ink it black).
+     */
     private static RawFilteredPair<Text> page(String text) {
-        return RawFilteredPair.of(Text.literal(text));
+        MutableText out = Text.empty();
+        StringBuilder run = new StringBuilder();
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c >= '\ue000' && c <= '\ue0ff') {
+                if (!run.isEmpty()) {
+                    out.append(Text.literal(run.toString()));
+                    run.setLength(0);
+                }
+                out.append(Text.literal(String.valueOf(c))
+                        .styled(style -> style.withFont(PICTURES).withColor(0xFFFFFF)));
+            } else {
+                run.append(c);
+            }
+        }
+        if (!run.isEmpty()) {
+            out.append(Text.literal(run.toString()));
+        }
+        return RawFilteredPair.of(out);
     }
 
     /** The top corner of a page, torn diagonally; three words survive. */

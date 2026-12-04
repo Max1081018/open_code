@@ -3,7 +3,12 @@ package dev.thesmile.block;
 import dev.thesmile.story.SmileRitualManager;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
+import org.jetbrains.annotations.Nullable;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.ActionResult;
@@ -21,6 +26,18 @@ import net.minecraft.world.World;
 public class RitualAltarBlock extends Block {
     public RitualAltarBlock(Settings settings) {
         super(settings);
+    }
+
+    /** Put down by hand, it shows where its four stones go, as the book does. */
+    @Override
+    public void onPlaced(World world, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
+        super.onPlaced(world, pos, state, placer, stack);
+        if (world instanceof ServerWorld serverWorld && placer instanceof ServerPlayerEntity player
+                && SmileRitualManager.circle(serverWorld, pos) < 4) {
+            SmileRitualManager.showSpots(serverWorld, pos);
+            player.sendMessage(Text.literal("Four ritual stones go where the marks are.")
+                    .formatted(Formatting.DARK_GRAY, Formatting.ITALIC), true);
+        }
     }
 
     @Override

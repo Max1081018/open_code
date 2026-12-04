@@ -98,9 +98,16 @@ public final class SmileQa {
      */
     private static void leaf(MinecraftClient client) {
         int each = 12;
-        int index = bookTicks / each;
-        int within = bookTicks % each;
+        // Give the held book a few ticks to arrive: the inventory update can
+        // come after the message asking for the screenshot.
+        int wait = 6;
         bookTicks++;
+        if (bookTicks <= wait) {
+            return;
+        }
+        int t = bookTicks - wait - 1;
+        int index = t / each;
+        int within = t % each;
         if (index >= bookPages.length) {
             client.setScreen(null);
             bookTicks = -1;

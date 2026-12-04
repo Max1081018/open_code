@@ -189,6 +189,13 @@ Altogether: 14 cobblestone, 5 coal, 3 raw iron, 2 raw copper. Charcoal counts as
 coal and cobbled deepslate as cobblestone. Place the altar, put one stone two
 blocks away on each side, then right-click the altar holding each offering.
 
+The book shows all of this in pictures: item icons next to the shopping list,
+both crafting grids, the circle from above (with the empty block between altar
+and stone crossed out) and a 3D view of the finished circle. They are glyphs in
+the mod's own book font, drawn by `tools/build_book_pictures.py`. In the world,
+placing the altar (or clicking it without enough stones) makes the empty stone
+spots glow for ten seconds.
+
 Later materials (Sealed Ash, Forgotten Bone, Pale Fragment, Bound Essence, Ritual
 Thread, Hollow Relic) come from crafting recipes, mob drops, chests in the
 generated structures and the village. Missing a chest or losing an item is
@@ -224,7 +231,7 @@ THESMILE_QA_HEADLESS=1 ./gradlew runServer
 
 Builds a test arena and a sealed cave, adds a real `ServerPlayerEntity` driven
 by the actual director, and plays the story start to finish. The report goes to
-`run/thesmile_qa_headless.txt`. Latest run: **169/169 checks passed**. It covers:
+`run/thesmile_qa_headless.txt`. Latest run: **173/173 checks passed**. It covers:
 
 - Black Smile arriving, watching, warning (word and gesture), being struck and
   vanishing; White Smile following as a companion.
@@ -261,10 +268,12 @@ gesture), White in each phase, the vessel joined and splitting, Black stepping
 between them, the particles and the static effect, and finally a live Black
 warning with its AI running. Frames are read from the real framebuffer into
 `run/screenshots/thesmile/`. It was run here under Xvfb with Mesa software
-rendering: all 28 frames were captured with no errors, and they show both
-faces matching the reference images, upright in every phase. The last five
-open the book in hand and photograph the guide, the torn *be careful-* page and
-the ripped-out stub (`book_page_*.png`).
+rendering: all 30 frames were captured with no errors, and they show both
+faces matching the reference images, upright in every phase. `book_page_*.png`
+open the book in hand: the item list, the crafting pictures, the circle from
+above, the 3D view, the torn *be careful-* page and the ripped-out stub.
+`23_altar_marks.png` shows an altar with two stones and the two empty spots
+glowing.
 
 The same run wrote OpenAL's output to a WAV file through the `wave` driver
 (`~/.alsoftrc`). That file has sound in 61 of its 88 seconds, with peaks at the

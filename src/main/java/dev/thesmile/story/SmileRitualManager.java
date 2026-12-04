@@ -32,6 +32,8 @@ import net.minecraft.state.property.Properties;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.particle.ParticleTypes;
 import net.minecraft.util.math.Vec3d;
 import org.jetbrains.annotations.Nullable;
 
@@ -159,8 +161,12 @@ public final class SmileRitualManager {
             hint(player, "The altar is cold. It is not waiting for anything from you yet.");
             return false;
         }
-        if (circle(world, pos) < 4) {
-            hint(player, "The altar needs a circle: at least four ritual stones around it.");
+        int stones = circle(world, pos);
+        if (stones < 4) {
+            int missing = 4 - stones;
+            showSpots(world, pos);
+            hint(player, missing + (missing == 1 ? " more ritual stone" : " more ritual stones")
+                    + ". Put them where the marks are: two blocks out from the altar, one on each side.");
             return false;
         }
         if (kind.equals("second") && story.hasCaveTarget()
@@ -235,7 +241,80 @@ public final class SmileRitualManager {
         return true;
     }
 
+    // ------------------------------------------------------- placement marks
+
+    /** Altars showing where their stones go, and until when. */
+    private static final Map<BlockPos, Long> MARKED = new HashMap<>();
+    private static final Map<BlockPos, ServerWorld> MARKED_IN = new HashMap<>();
+
+    /** The four places the book shows: two blocks out from the altar, on each side. */
+    public static List<BlockPos> spots(BlockPos altar) {
+        List<BlockPos> spots = new ArrayList<>();
+        for (Direction side : Direction.Type.HORIZONTAL) {
+            spots.add(altar.offset(side, 2));
+        }
+        return spots;
+    }
+
+    /** For ten seconds, mark every spot round this altar that still has no stone. */
+    public static void showSpots(ServerWorld world, BlockPos altar) {
+        BlockPos key = altar.toImmutable();
+        MARKED.put(key, world.getTime() + 200);
+        MARKED_IN.put(key, world);
+        markSpots(world, key);
+    }
+
+    /** How many spots are marked right now (for the tests). */
+    public static int markedSpots(ServerWorld world, BlockPos altar) {
+        Long until = MARKED.get(altar);
+        if (until == null || until < world.getTime() || MARKED_IN.get(altar) != world) {
+            return 0;
+        }
+        int open = 0;
+        for (BlockPos spot : spots(altar)) {
+            if (!world.getBlockState(spot).isOf(ModBlocks.RITUAL_STONE)) {
+                open++;
+            }
+        }
+        return open;
+    }
+
+    private static void markSpots(ServerWorld world, BlockPos altar) {
+        int open = 0;
+        for (BlockPos spot : spots(altar)) {
+            if (world.getBlockState(spot).isOf(ModBlocks.RITUAL_STONE)) {
+                continue;
+            }
+            open++;
+            Vec3d at = Vec3d.ofBottomCenter(spot);
+            world.spawnParticles(ModParticles.RITUAL_GLYPH, at.x, at.y + 0.15, at.z, 6, 0.25, 0.02, 0.25, 0.0);
+            world.spawnParticles(ParticleTypes.END_ROD, at.x, at.y + 0.2, at.z, 3, 0.05, 0.3, 0.05, 0.01);
+        }
+        if (open == 0 || !world.getBlockState(altar).isOf(ModBlocks.RITUAL_ALTAR)) {
+            MARKED.remove(altar);
+            MARKED_IN.remove(altar);
+        }
+    }
+
+    private static void tickMarks(ServerWorld world) {
+        if (MARKED.isEmpty() || world.getTime() % 8 != 0) {
+            return;
+        }
+        for (BlockPos altar : new ArrayList<>(MARKED.keySet())) {
+            if (MARKED_IN.get(altar) != world) {
+                continue;
+            }
+            if (MARKED.get(altar) < world.getTime()) {
+                MARKED.remove(altar);
+                MARKED_IN.remove(altar);
+                continue;
+            }
+            markSpots(world, altar);
+        }
+    }
+
     public static void tick(ServerWorld world) {
+        tickMarks(world);
         Running running = RUNNING.get(world);
         if (running == null) {
             return;
