@@ -2,6 +2,7 @@ package dev.thesmile.client;
 
 import dev.thesmile.TheSmile;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.ingame.BookScreen;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 
@@ -19,6 +20,9 @@ import java.nio.ByteBuffer;
  */
 public final class SmileQa {
     private static int stopIn = -1;
+    /** The book being leafed through for screenshots: pages to show, and ticks into the sequence. */
+    private static int[] bookPages;
+    private static int bookTicks = -1;
 
     private SmileQa() {
     }
@@ -36,6 +40,16 @@ public final class SmileQa {
         if (name.equals("done")) {
             TheSmile.LOGGER.info("[THE SMILE QA] scenario complete, stopping the client");
             stopIn = 40;
+            return;
+        }
+        if (name.startsWith("book:")) {
+            // "book:8,9,1": open the held book and photograph those pages.
+            String[] parts = name.substring(5).split(",");
+            bookPages = new int[parts.length];
+            for (int i = 0; i < parts.length; i++) {
+                bookPages[i] = Integer.parseInt(parts[i].trim());
+            }
+            bookTicks = 0;
             return;
         }
 
@@ -77,13 +91,51 @@ public final class SmileQa {
         }
     }
 
+    /**
+     * Opens the held book, then shows each requested page for half a second
+     * and photographs it. The game pauses while the book is open, as it would
+     * for a player; this runs on client ticks, so that does not matter.
+     */
+    private static void leaf(MinecraftClient client) {
+        int each = 12;
+        int index = bookTicks / each;
+        int within = bookTicks % each;
+        bookTicks++;
+        if (index >= bookPages.length) {
+            client.setScreen(null);
+            bookTicks = -1;
+            return;
+        }
+        if (index == 0 && within == 0) {
+            if (client.player == null) {
+                bookTicks = -1;
+                return;
+            }
+            BookScreen.Contents contents = BookScreen.Contents.create(client.player.getMainHandStack());
+            if (contents == null) {
+                TheSmile.LOGGER.warn("[THE SMILE QA] the held item is not a book");
+                bookTicks = -1;
+                return;
+            }
+            client.setScreen(new BookScreen(contents));
+        }
+        if (within == 1 && client.currentScreen instanceof BookScreen screen) {
+            screen.setPage(bookPages[index]);
+        }
+        if (within == each - 1) {
+            capture(client, "book_page_" + bookPages[index]);
+        }
+    }
+
     public static void tick(MinecraftClient client) {
         if (client.world != null && enabled()) {
             // Clean frames: no hotbar, no hand, as with F1.
             client.options.hudHidden = true;
             // A scripted run cannot answer a menu: anything that opens (and
             // would pause the integrated server) is logged and closed.
-            if (client.currentScreen != null) {
+            if (bookTicks >= 0) {
+                leaf(client);
+            } else if (client.currentScreen != null) {
                 TheSmile.LOGGER.info("[THE SMILE QA] closing screen {}", client.currentScreen.getClass().getName());
                 client.setScreen(null);
             }

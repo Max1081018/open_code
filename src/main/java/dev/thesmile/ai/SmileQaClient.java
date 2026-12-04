@@ -1,5 +1,9 @@
 package dev.thesmile.ai;
 
+import dev.thesmile.item.ModItems;
+import dev.thesmile.item.RitualBookItem;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.Hand;
 import dev.thesmile.TheSmile;
 import dev.thesmile.SmileConfig;
 import dev.thesmile.entity.FaceState;
@@ -125,6 +129,13 @@ public final class SmileQaClient {
             }
         });
         step("shot vanish", 6, (w, p) -> shot(p, "22_black_vanishing"));
+        // The book in hand: the guide, the torn page, the ripped stub.
+        step("book", 60, (w, p) -> {
+            clear();
+            ItemStack book = ((RitualBookItem) ModItems.FORGOTTEN_RITUAL).stackFor(SmileDirector.story(p));
+            p.setStackInHand(Hand.MAIN_HAND, book);
+            shot(p, "book:0,2,3,8,9");
+        });
         step("finish", 60, SmileQaClient::finish);
     }
 

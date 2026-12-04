@@ -1,6 +1,6 @@
-travelled to 642, 63, 635
+travelled to 962, 67, 955
 travel ok
-stage at 642, 63, 635
+stage at 962, 67, 955
 stage ok
 shot 00_stage_dusk
 shot empty ok
@@ -72,3 +72,5 @@ shot warning ok
 vanish ok
 shot 22_black_vanishing
 shot vanish ok
+shot book:0,2,3,8,9
+book ok

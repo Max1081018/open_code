@@ -80,6 +80,11 @@ does not hurt you. It warns, in single words and gestures:
 `YOU HELPED HIM`. It shakes its head, holds a palm up, points, looks behind you,
 and steps between you and the other one. The word it chooses depends on what is
 actually happening (who is near, what you are carrying, what you just did).
+If a zombie is coming up behind you, or a creeper is lit, Black comes out of
+hiding by itself, faces the danger, points at it and says `BEHIND YOU` or `RUN`.
+It then checks whether you listened (did you turn round, did you get away) and
+trusts you more or less for it. It shadows where you are *going*, not where you
+are, and when White gets close it steps between you on its own.
 
 **White Smile** — a white head with dark eyes and a dark grin on a body that
 changes with the story:
@@ -90,6 +95,18 @@ changes with the story:
 | `complete` | a solid body after the second ritual | warm, persuasive, follows you |
 | `turning` | wrong proportions, head held at the wrong angle | manipulative, stops answering straight |
 | `hostile` | pale, stretched, reaching | stalks you, freezes when you look, reaches when close |
+
+White, once hostile, hunts like something that knows you. It never moves while
+you are looking at it; if you stare for long, it is somewhere else when you look
+again. It keeps out of torchlight and away from anyone carrying a light. It
+moves when you are busy (in a chest, mining, looking at the ground, running) and
+holds still if you keep checking behind you, then creeps a little at a time. It
+heads for where you will be, not where you are. And it listens: things you say
+near it come back later, in its voice.
+
+Both read the same `PlayerModel`, rebuilt from what you actually do: your
+speed and heading, how often you spin round, whether you are busy, whether you
+are lit, and what is sneaking up on you.
 
 Each has its own brain (`BlackBrain`, `WhiteBrain`) and its own memory, saved
 with the world: how often Black warned you and whether you struck it, how many
@@ -149,8 +166,8 @@ broken.
 | Chapter | What happens |
 | --- | --- |
 | BEGINNING | *The Forgotten Ritual* turns up near you. |
-| RITUAL | The book is a plain guide: altar, four stones, what to offer and where to find it. |
-| FIRST_SUMMONING | Offer the items one at a time. One body rises with **two heads**, then tears in two. |
+| RITUAL | The book is a plain guide. One page near the end is torn: only *be careful-* is left. The next is ripped out to a stub. |
+| FIRST_SUMMONING | Offer the items at the altar (one click gives a whole stack). One body rises with **two heads**, then tears in two. |
 | WHITE_HELP | White Smile is incomplete and asks for help. Black Smile appears to warn. |
 | VILLAGE | White marks two villagers. A Ritual Thread draws out **Villager Blood** and a **Villager Heart**; the villager is left *Hollow* for a while and then recovers. Nobody has to die. |
 | BELL | A chest under a village bell. |
@@ -160,7 +177,19 @@ broken.
 | TRUTH | It stops pretending. Black Smile guides you to the torn pages. |
 | FINAL | The sealing, or giving it the book; then an epilogue that continues. |
 
-Materials (Sealed Ash, Forgotten Bone, Pale Fragment, Bound Essence, Ritual
+The first ritual only needs ordinary things:
+
+| What | How |
+| --- | --- |
+| Ritual Altar | 8 cobblestone around 1 raw iron |
+| 4 Ritual Stones | cobblestone + coal, shapeless, gives 2 (craft twice) |
+| Offering | 3 coal, 2 raw iron, 2 raw copper, 4 cobblestone |
+
+Altogether: 14 cobblestone, 5 coal, 3 raw iron, 2 raw copper. Charcoal counts as
+coal and cobbled deepslate as cobblestone. Place the altar, put one stone two
+blocks away on each side, then right-click the altar holding each offering.
+
+Later materials (Sealed Ash, Forgotten Bone, Pale Fragment, Bound Essence, Ritual
 Thread, Hollow Relic) come from crafting recipes, mob drops, chests in the
 generated structures and the village. Missing a chest or losing an item is
 recoverable: quest progress is read from what you actually hold.
@@ -195,7 +224,7 @@ THESMILE_QA_HEADLESS=1 ./gradlew runServer
 
 Builds a test arena and a sealed cave, adds a real `ServerPlayerEntity` driven
 by the actual director, and plays the story start to finish. The report goes to
-`run/thesmile_qa_headless.txt`. Last three consecutive runs: **146/146 checks passed** each. It covers:
+`run/thesmile_qa_headless.txt`. Latest run: **169/169 checks passed**. It covers:
 
 - Black Smile arriving, watching, warning (word and gesture), being struck and
   vanishing; White Smile following as a companion.
@@ -204,7 +233,15 @@ by the actual director, and plays the story start to finish. The report goes to
 - Encounter scoring, every encounter forced on the surface and underground, no
   immediate repeats, a door left ajar and put back, home changed and restored,
   signs.
-- The book; the first ritual (refused without a circle, the two-headed vessel,
+- The book (plain guide, the torn page, the ripped stub) and the new recipes;
+  the first ritual with ordinary items (whole stacks, charcoal, cobbled
+  deepslate);
+- The player model (prediction, turn-arounds, busy, light); Black warning about
+  a real zombie behind the player and a lit creeper, coming out of hiding by
+  itself, and intercepting White; White keeping out of torchlight, closing in
+  once it is gone, remembering and quoting the player, and standing at the edge
+  of sight as a companion.
+- The first ritual (refused without a circle, the two-headed vessel,
   the split); torn pages; the village (marking, the thread, Hollow villagers
   recovering, a killing being noticed); the bell, the real map, the wrong place,
   the cave, the second ritual; the betrayal, the truth, Black's guidance, the
@@ -224,8 +261,10 @@ gesture), White in each phase, the vessel joined and splitting, Black stepping
 between them, the particles and the static effect, and finally a live Black
 warning with its AI running. Frames are read from the real framebuffer into
 `run/screenshots/thesmile/`. It was run here under Xvfb with Mesa software
-rendering: all 23 frames were captured with no errors, and they show both
-faces matching the reference images, upright in every phase.
+rendering: all 28 frames were captured with no errors, and they show both
+faces matching the reference images, upright in every phase. The last five
+open the book in hand and photograph the guide, the torn *be careful-* page and
+the ripped-out stub (`book_page_*.png`).
 
 The same run wrote OpenAL's output to a WAV file through the `wave` driver
 (`~/.alsoftrc`). That file has sound in 61 of its 88 seconds, with peaks at the

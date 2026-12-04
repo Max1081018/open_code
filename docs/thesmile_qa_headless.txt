@@ -15,7 +15,7 @@ PASS  and spoken: "BLACK: BEHIND YOU"
 PASS  a sword does nothing to it
 PASS  it flinches
 PASS  Black remembers being struck (struck=1)
-PASS  and trusts the player less (-0.15)
+PASS  and trusts the player less (-0.2)
 --- black vanishes
 PASS  after being struck it leaves
 --- black gone
@@ -40,9 +40,9 @@ PASS  sealed: back to UNCERTAINTY
 --- intent classifier
 PASS  classified 15/15 phrases
 --- conversation
-      answered 14, silent 1, distinct lines 13
-PASS  White Smile answered most questions (14/15)
-PASS  with varied lines (13 distinct)
+      answered 15, silent 0, distinct lines 14
+PASS  White Smile answered most questions (15/15)
+PASS  with varied lines (14 distinct)
 PASS  and never the same line twice in a row
 PASS  lines are queued with pauses, not dumped at once
 PASS  it remembers how often it was spoken to
@@ -54,7 +54,7 @@ PASS  with nobody near, nobody answers (not in earshot)
 --- black interrupts
 PASS  Black Smile interrupts what White says about it
 --- bodies cleared
-PASS  the queued lines were delivered (last: "WHITE: And then it didn't.")
+PASS  the queued lines were delivered (last: "WHITE: Bring me the pieces you find.")
 PASS  purge leaves nobody behind
 --- scores follow the story
 PASS  no White Smile at the window in the first stage
@@ -73,7 +73,7 @@ PASS  VANISHING_FOLLOWER ran and was recorded
 PASS  VANISHING_FOLLOWER is now on cooldown
 PASS  recent history holds them in order
 --- no repeats
-PASS  the director picks something when every cooldown has passed (WHISPER)
+PASS  the director picks something when every cooldown has passed (BLACK_WARNING)
 PASS  and never the one that just happened
 --- underground encounters
 PASS  TUNNEL_END works underground
@@ -105,10 +105,19 @@ PASS  and it is right in front of them
 --- ritual chapter
 PASS  picking it up starts the ritual chapter (RITUAL)
 PASS  the altar now waits for the first ritual
+PASS  the book lists the ordinary offerings
+PASS  one page is torn, and only 'be careful-' is left
+PASS  and the next is ripped out to a stub
+PASS  the altar is crafted from cobblestone and raw iron
+PASS  ritual stones are crafted from cobblestone and coal
 --- altar refuses without a circle
 PASS  no ritual stones: the altar refuses
 --- first ritual
-PASS  offering everything by hand starts the first ritual
+PASS  the first ritual only asks for ordinary things: [minecraft:coal, minecraft:raw_iron, minecraft:raw_copper, minecraft:cobblestone]
+PASS  one click offers a whole stack, but only what it needs (5 raw iron -> 3 left)
+PASS  charcoal counts as coal
+PASS  cobbled deepslate counts as cobblestone
+PASS  four clicks with the right things start the first ritual
 PASS  the scene is running
 --- the vessel
 PASS  one body with two heads stands over the altar
@@ -152,7 +161,7 @@ PASS  both parts in hand: the bell chapter (BELL)
 PASS  a room was dug under the bell
 PASS  under the bell that was there, not somewhere else
 PASS  a chest down there holds the forgotten map
-PASS  and the place it leads to exists (101 36 -113)
+PASS  and the place it leads to exists (-29 31 -158)
 --- the map
 PASS  unfolding it makes a real filled map
 PASS  marked as the forgotten map
@@ -210,12 +219,38 @@ PASS  White Smile's memory survives
 PASS  Black Smile's memory survives
 PASS  pending world changes survive (1)
 PASS  and can still be undone after the reload
+--- player model
+PASS  it predicts where a running player will be (12.00, expected 12)
+PASS  and notices when they spin round to look behind
+PASS  staring at the ground counts as busy
+PASS  looking ahead does not
+PASS  a torch in hand counts as light
+--- black sees what you don't
+PASS  a zombie behind you, after you: BEHIND YOU (BEHIND YOU)
+PASS  a lit creeper: RUN
+--- black steps out to warn
+--- black warned about the zombie
+PASS  Black comes out of hiding on its own and says it ("BLACK: BEHIND YOU")
+--- black steps between
+PASS  Black steps in by itself when White closes in (INTERCEPT)
+--- white kept out by light
+--- white waits at the edge of the light
+PASS  with a torch in hand it keeps its distance (10.96 blocks)
+--- the torch goes away
+--- white comes in
+PASS  without it, and with the player distracted, it closes in (reached them)
+--- white remembers
+PASS  White keeps what the player says
+PASS  and says it back to them: You said "i will never trust you again".|Did you mean it?
+--- white at the corner of your eye
+--- white placed
+PASS  whole, it stands at the edge of the player's sight (74 degrees off, 1.5 blocks)
 --- director timing
 --- timing result
-      director: 0.015 ms per tick over 401 ticks, 1 encounters ran by themselves
+      director: 0.013 ms per tick over 401 ticks, 1 encounters ran by themselves
       paused: "", running null
-      tension 0.48, stage WARNINGS, last failure DOOR_AJAR: no closed door out of sight, recent [HOME_CHANGED]
+      tension 0.48, stage WARNINGS, last failure SILHOUETTE_TREES: one of them is already here, recent [FOOTSTEPS_BEHIND]
 PASS  the director costs under a millisecond per tick
 PASS  and, left alone, it started something by itself
 
-SUMMARY: 146/146 checks passed, 0 failed
+SUMMARY: 169/169 checks passed, 0 failed

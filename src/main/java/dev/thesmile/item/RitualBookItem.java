@@ -68,7 +68,7 @@ public class RitualBookItem extends WrittenBookItem {
                         + " anywhere in the grid\n\n"
                         + "1 ritual altar:\n"
                         + "  [C][C][C]\n"
-                        + "  [C][ I ][C]\n"
+                        + "  [C][I][C]\n"
                         + "  [C][C][C]\n"
                         + "C cobblestone\n"
                         + "I raw iron"));
