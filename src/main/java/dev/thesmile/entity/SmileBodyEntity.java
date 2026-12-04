@@ -164,6 +164,10 @@ public abstract class SmileBodyEntity extends PathAwareEntity {
             this.setVelocity(0.0, this.getVelocity().y, 0.0);
             return;
         }
+        if (this.isAiDisabled()) {
+            // Summoned with NoAI: a statue, as with any vanilla mob.
+            return;
+        }
         this.serverTick((ServerWorld) this.getWorld());
     }
 

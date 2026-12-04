@@ -21,8 +21,7 @@ jar.
 ./gradlew build
 ```
 
-Output: `build/libs/thesmile-1.0.0.jar` (~250 KB — code, four skins, eleven
-synthesised sounds, icon). Nothing is downloaded at runtime.
+Output: `build/libs/thesmile-1.0.0.jar` (code, skins, synthesised sounds). Nothing is downloaded at runtime.
 
 ## Install (desktop)
 
@@ -46,163 +45,145 @@ the desktop mod jar directly. The deliverable is the jar above.
 
 ## Playing it
 
-```
-/give @s thesmile:smile_spawn_egg
-```
+Nothing needs to be configured. Start a survival world and play normally: the
+first minutes are quiet, then the book turns up near you. Everything after that
+follows from what you do with it.
 
-or, with cheats:
+`config/thesmile.json` holds the tunables (`enabled`, `intensity`,
+`graceSeconds`, `quietMinutesAfterEncounter`, `maxEntities`, `hudEffects`,
+`volume`, `debug`). The defaults are the intended experience.
 
-```
-/smile summon                  put one somewhere you cannot see
-/smile info                    what it currently knows and feels
-/smile places                  where it thinks you live, mine and build
-/smile state OBSERVE|STALK|DECEIVE|INTERFERE|HUNT|RETREAT
-/smile event SILHOUETTE|TUNNEL|ROOF|DIG|DOOR|WINDOW|SIGN|CHAT|PARTICLE|PRESENCE
-/smile sign                    leave writing in a nearby cave
-/smile escalate 0-100          set its attention toward you
-/smile quiet <minutes>         force a quiet period
-/smile ghost                   one unexplained event, immediately
-/smile glitch                  a brief screen disturbance
-/smile save                    write its memory to disk now
-/smile reset | /smile clear
-```
+Both entities and every item are in the creative tab **The Smile**, including a
+spawn egg for each of them.
 
-`config/thesmile.json` holds every tunable. The defaults are the intended
-experience; you never need to open it.
-
-## What is in it
-
-### The body
-
-Vanilla player proportions, vanilla 64×64 skin layout, black body, glowing red
-eyes and a white notched grin. Four skins are the entire facial animation (red,
-white, blink, no face), rendered emissively so the face stays visible with no light
-at all. The renderer builds the pose every frame: walk/run blend, a still pose, a
-lean-and-peek pose, head tracking with slow scanning and rare twitches.
-
-### The intelligence
-
-`SmileBrain` is a decision loop, not a mob AI: perceive → remember → decide → act,
-across seven behaviours. It freezes when you look straight at it, moves only when
-you do not, closes distance while you look away, uses cover when you sweep the area,
-opens doors out of sight, and hunts only when pressure, darkness and distance all
-line up. It can lose you: hunting follows a last-known position, and if that fails
-it retreats and leaves.
-
-`SmileMemory` (on the entity, in NBT) holds last-seen position, a lossy map of where
-you spend time, how often you looked for it, whether you hide indoors, and how many
-times you approached it.
-
-`SmilePlaces` (in the world save, per player) is the long memory: places you visit,
-places you mine, places you build. Broken blocks and placed blocks feed it directly
-through Fabric's interaction events. It is written to
-`<world>/thesmile_state.json` and reloaded on start.
-
-### The director
-
-`SmileDirector` paces everything per player: attention rises in darkness, at night,
-underground and indoors, drains in daylight; encounters cost quiet periods (default
-6 minutes); bodies are capped; a session's first minutes are safe. Nothing is
-scripted to a fixed timetable — the director rolls rarely, and most rolls do nothing
-at all.
-
-### The events
-
-`SmileEvents` is a weighted table with per-event cooldowns (6–25 minutes) and
-context conditions, and it never repeats the same trick twice in a row:
-
-- **SILHOUETTE** — a body at the edge of sight that removes itself.
-- **TUNNEL** — something standing further down the cave you are in.
-- **ROOF** — footsteps on the roof above you.
-- **DIG** — digging from a direction with no tunnel in it.
-- **DOOR** — a door, trapdoor, gate or lever moved where you cannot see it.
-- **WINDOW** — dust and pressure outside a window at night.
-- **SIGN** — cave writing.
-- **CHAT** — one short line, in the dark, alone.
-- **PARTICLE**, **PRESENCE** — dust or air where nothing is standing.
-
-### Sound
-
-Sixteen synthesised sounds plus the world's own block sounds: footsteps use the
-actual step sound of the block being walked on, are scheduled as a rhythm rather
-than played instantly, and attenuate with distance (nothing at 32 blocks). Roof
-steps come from the roof. Cave digging uses the stone break sound at a hidden
-position. Silence is used deliberately — a state change is not always announced.
-The two rituals have their own sounds (the altar waking up and the second
-summoning), the book makes a page turn when it is opened, and the day itself has
-two sounds: dawn and nightfall.
-
-### Caves
-
-Underground is detected from sky light, block light and depth. Caves can produce
-writing (`SmileSigns`, fourteen lines, never visible from where you stand), distant
-digging and placement sounds, and appearances deeper in the tunnel you are already
-in. Signs are rare and placed only in real, dark, reachable cave space.
-
-### Chat
-
-`SmileChat` sends one of fourteen short lines, at most once every 4 minutes to
-2 hours, only when you are alone and in the dark, and only after it has seen you
-before. Most sessions get nothing.
-
-## The story: two entities, one ritual
-
-The expansion is a full multi-chapter story played in a normal survival world. It is
-not a cutscene: every step is an item, a recipe, a structure, a spawned body, a
-queue of dialogue lines or a saved story flag.
-
-**Black Smile** is the original body you already know. Its model, textures,
-proportions, red eyes and white grin are unchanged. It is quiet, it watches, it
-warns — and its warnings are almost unreadable.
-
-**White Smile** is new: a solid white head with dark eyes and a dark grin, on a
-spectral, translucent body (the exact negative of the black face), its own model,
-its own animations, its own brain and its own dialogue.
+### Commands (operators only, for testing)
 
 ```
-/smile story          the chapter, the flags and what it currently wants
-/smile quests         the material quest and the village quest
-/smile materials      the six ritual materials you carry
-/smile chapter <n>     jump to a chapter (1..10) for testing
-/smile altar          build a ritual altar where you look
-/smile ruin            build the buried ruin where you look
-/smile bell            build a bell chamber where you look
-/smile betray         trigger the late-story turn
-/smile ending <0-3>    pick a final direction
+/smile status                     chapter, horror stage, tension, and why nothing is happening
+/smile chapter <name>             jump to a chapter (runs what entering it does)
+/smile encounter [name]           list encounters with their current scores, or run one now
+/smile black                      put Black Smile somewhere you can see it
+/smile white [phase]              the same for White Smile: spectral|complete|turning|hostile
+/smile ask <text>                 what White Smile would answer to that, and the intent it heard
+/smile ritual [first|second|seal] build a circle in front of you and give what it needs
+/smile traces [undo]              list, or put back, every change they made to the world
+/smile ending <1-4>               end the story (1 sealed, 2 understood, 3 joined, 4 margins)
+/smile book | save | purge | reset
 ```
+
+## The two of them
+
+**Black Smile** — black body, glowing red eyes, a wide white grin, ears. It moves
+like stop-motion: whole steps, then nothing. It is a guardian, not a monster. It
+does not hurt you. It warns, in single words and gestures:
+`NO`, `NOT HIM`, `HE LIES`, `STOP`, `BEHIND YOU`, `NOT SAFE`, `RUN`,
+`YOU HELPED HIM`. It shakes its head, holds a palm up, points, looks behind you,
+and steps between you and the other one. The word it chooses depends on what is
+actually happening (who is near, what you are carrying, what you just did).
+
+**White Smile** — a white head with dark eyes and a dark grin on a body that
+changes with the story:
+
+| Phase | Look | Behaviour |
+| --- | --- | --- |
+| `spectral` | translucent, echoing, more solid each time you help it | friendly, asks for help, beckons |
+| `complete` | a solid body after the second ritual | warm, persuasive, follows you |
+| `turning` | wrong proportions, head held at the wrong angle | manipulative, stops answering straight |
+| `hostile` | pale, stretched, reaching | stalks you, freezes when you look, reaches when close |
+
+Each has its own brain (`BlackBrain`, `WhiteBrain`) and its own memory, saved
+with the world: how often Black warned you and whether you struck it, how many
+times you helped White, what it asked, what it is still waiting to hear back.
+
+### Talking to White Smile
+
+Type in normal chat while it is within 28 blocks. An offline intent classifier
+(`IntentClassifier`, phrase and keyword based, no network, no API) sorts what you
+said into intents (greeting, who are you, why help, refuse, agree, threaten,
+mention Black, and so on), and `DialogueEngine` picks a line from `DialogueBank`
+by intent, chapter, phase and what it remembers, never repeating a one-off line.
+If it asked you something, your next message is read as the answer. Black
+sometimes cuts in.
+
+## The horror stages
+
+The director tracks one stage per player, 1 to 8, from the chapter and from what
+has happened:
+
+1. **Uncertainty** — footsteps, digging, a whisper, nothing you can point at.
+2. **Distant** — a figure among trees, at the end of a tunnel, in a cave.
+3. **Environment** — a door left open, signs, something at home changed.
+4. **Warnings** — Black Smile steps out and warns.
+5. **Manipulation** — White Smile's requests have a shape.
+6. **Betrayal** — it is whole, and it lied.
+7. **Stalking** — it follows; it is always somewhere behind.
+8. **Danger** — it can hurt you now.
+
+### The encounter director
+
+`EncounterDirector` keeps a tension value per player: it rises in the dark, at
+night, underground and alone, and drains in daylight. When tension passes a
+threshold that drops as the stage rises, and a quiet gap (also shorter at later
+stages) has passed, it scores every encounter for the current situation and tries
+them in a weighted random order until one can actually be staged. The 13
+encounters, each with a minimum stage and its own cooldown:
+
+`SILHOUETTE_TREES`, `CAVE_WATCHER`, `WINDOW_FIGURE`, `DOOR_AJAR`,
+`FOOTSTEPS_BEHIND`, `DIGGING`, `TUNNEL_END`, `SIGN_AT_PLACE`, `HOME_CHANGED`,
+`WHITE_OUTSIDE`, `BLACK_WARNING`, `VANISHING_FOLLOWER`, `WHISPER`.
+
+It never repeats the last encounter, decays the weight of recent ones, prefers
+warnings and distance when you are hurt, and records history and cooldowns in the
+save. Nothing runs during the grace period, in peaceful, while you are dead or
+spectating, or while a ritual is in progress.
+
+### Changes to the world
+
+Only doors, trapdoors and gates, a sign, or a single small object at your home.
+Each change is recorded as a trace and put back automatically after a while
+(`/smile traces undo` puts back all of them at once). Player builds are never
+broken.
+
+## The story
 
 | Chapter | What happens |
 | --- | --- |
-| 1 RITUAL | A book, *The Forgotten Ritual*, lies near the first spawn. Walking over it opens it. |
-| 2 FIRST_SUMMONING | The altar accepts six materials. Two heads share one body, then separate. |
-| 3 WHITE_HELP | White Smile starts to talk, and asks for help. |
-| 4 VILLAGE | Farmers marked with the pale ritual. Villager Blood and a Villager Heart. |
-| 5 BELL | A chest under a village bell holds The Forgotten Map. |
-| 6 CAVE | The map points to a real, built ritual cave somewhere in the world. |
-| 7 SECOND_SUMMONING | The cave altar finishes what the first ritual started. |
-| 8 BETRAYAL | It becomes physical, then silent. Then it stops answering. |
-| 9 FINAL | Black Smile returns. The warnings become plain. |
-| 10 ENDING | Four different directions, chosen by what you actually did. |
+| BEGINNING | *The Forgotten Ritual* turns up near you. |
+| RITUAL | The book is a plain guide: altar, four stones, what to offer and where to find it. |
+| FIRST_SUMMONING | Offer the items one at a time. One body rises with **two heads**, then tears in two. |
+| WHITE_HELP | White Smile is incomplete and asks for help. Black Smile appears to warn. |
+| VILLAGE | White marks two villagers. A Ritual Thread draws out **Villager Blood** and a **Villager Heart**; the villager is left *Hollow* for a while and then recovers. Nobody has to die. |
+| BELL | A chest under a village bell. |
+| CAVE | **The Forgotten Map** is a real explorer map with a red X on a real, generated cave. |
+| SECOND_SUMMONING | The cave altar makes White Smile whole. |
+| BETRAYAL | It is still friendly. It is also wrong. |
+| TRUTH | It stops pretending. Black Smile guides you to the torn pages. |
+| FINAL | The sealing, or giving it the book; then an epilogue that continues. |
 
-The six materials — Sealed Ash, Forgotten Bone, Pale Fragment, Bound Essence,
-Ritual Thread and Hollow Relic — are real items from real sources (mining, mobs,
-structures, village trades) and are used in real recipes at the Ritual Altar. The
-book and map are ordinary written books in the real book screen. The book is
-recovered if it is destroyed. The story cannot be permanently soft-locked.
+Materials (Sealed Ash, Forgotten Bone, Pale Fragment, Bound Essence, Ritual
+Thread, Hollow Relic) come from crafting recipes, mob drops, chests in the
+generated structures and the village. Missing a chest or losing an item is
+recoverable: quest progress is read from what you actually hold.
 
-*The Forgotten Ritual* itself starts as a plain tutorial: numbered steps, four
-ASCII pictures (the six things, where each comes from, the altar, the room and the
-steps), and a troubleshooting page. It never names what the ritual actually
-contains; those pages only appear once the player has reached that chapter.
+Four endings, chosen by what you did, not by a menu:
 
-Every ritual material carries its own bright colour, and the ritual stones and the
-altar give off light (6 and 11), so a room you built is still readable with no
-torches at all. The book is always dropped two blocks in front of the player, at
-their own eye level and inside their view, and it is never lost: on death it is
-taken back out of the drop pile and returned to the inventory, exactly once.
+1. **Sealed** — sealed with Black Smile's help.
+2. **Understood** — sealed, you heeded its warnings and never struck it.
+3. **Joined** — you gave White Smile the book. It says it will see you tonight, and it does.
+4. **Margins** — sealed, but a villager died on the way.
 
-The two entities run two separate decision loops (`SmileBrain` for Black,
-`WhiteSmileBrain` for White) with separate memory, cooldowns and dialogue state.
+## Assets
+
+- **Skins**: generated by `tools/build_character_skins.py` from the two reference
+  images (128x128, laid out like a 64x64 player skin), with separate eye glow maps.
+- **Sounds**: 46 sound events, all synthesised offline by
+  `tools/build_horror_sounds.py` (layered noise, filters, envelopes, formant
+  voices). No samples from anywhere else; every file is original.
+- **Animation**: procedural, in `SmileBodyModel` / `VesselModel` (no GeckoLib):
+  idle breathing, stop-motion walk, stalking stillness, head tilt and snap,
+  appear and vanish distortion, reach, flinch, spectral float, and every warning
+  gesture.
+- **Particles**: spectral wisp, void ash, ritual glyph.
 
 ## Verification
 

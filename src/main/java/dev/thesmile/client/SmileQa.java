@@ -78,6 +78,10 @@ public final class SmileQa {
     }
 
     public static void tick(MinecraftClient client) {
+        if (client.world != null && enabled()) {
+            // Clean frames: no hotbar, no hand, as with F1.
+            client.options.hudHidden = true;
+        }
         if (stopIn < 0) {
             return;
         }
