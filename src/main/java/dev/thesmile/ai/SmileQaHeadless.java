@@ -38,6 +38,15 @@ import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.entity.mob.CreeperEntity;
+import net.minecraft.entity.mob.ZombieEntity;
+import dev.thesmile.item.RitualBookItem;
+import net.minecraft.recipe.Ingredient;
+import net.minecraft.text.Text;
+import net.minecraft.text.RawFilteredPair;
+import net.minecraft.component.type.WrittenBookContentComponent;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.registry.Registries;
 import net.minecraft.item.Items;
 import net.minecraft.network.ClientConnection;
 import net.minecraft.network.NetworkSide;
@@ -94,6 +103,9 @@ public final class SmileQaHeadless {
     @Nullable
     private static ServerPlayerEntity player;
     private static BlockPos center = BlockPos.ORIGIN;
+    @Nullable
+    private static Entity threat;
+    private static double lightDistance;
     @Nullable
     private static SmileEntity black;
     @Nullable
@@ -499,6 +511,14 @@ public final class SmileQaHeadless {
             check(Chapter.byId(story().chapter) == Chapter.RITUAL, "picking it up starts the ritual chapter ("
                     + Chapter.byId(story().chapter) + ")");
             check(SmileRitualManager.expected(story()).equals("first"), "the altar now waits for the first ritual");
+            String text = bookText(((RitualBookItem) ModItems.FORGOTTEN_RITUAL).stackFor(story()));
+            check(text.contains("raw copper") && text.contains("cobblestone"), "the book lists the ordinary offerings");
+            check(text.contains("be careful-"), "one page is torn, and only 'be careful-' is left");
+            check(text.contains("th|") && text.contains("wh\\"), "and the next is ripped out to a stub");
+            boolean altarEasy = recipeUses(world, "ritual_altar", Items.RAW_IRON, Items.COBBLESTONE);
+            boolean stonesEasy = recipeUses(world, "ritual_stone", Items.COAL, Items.COBBLESTONE);
+            check(altarEasy, "the altar is crafted from cobblestone and raw iron");
+            check(stonesEasy, "ritual stones are crafted from cobblestone and coal");
         });
 
         // ------------------------------------------------- first ritual
@@ -511,8 +531,27 @@ public final class SmileQaHeadless {
         step("first ritual", 120, world -> {
             BlockPos altar = center.add(0, 0, 4);
             circle(world, altar);
-            boolean started = offerAll(world, altar, SmileRitualManager.needs("first"));
-            check(started, "offering everything by hand starts the first ritual");
+            // As a player would: whole stacks, and the stand-ins the book allows.
+            Map<Item, Integer> needs = SmileRitualManager.needs("first");
+            check(needs.keySet().stream().allMatch(item -> Registries.ITEM.getId(item).getNamespace().equals("minecraft")),
+                    "the first ritual only asks for ordinary things: " + needs.keySet());
+            ItemStack iron = new ItemStack(Items.RAW_IRON, 5);
+            player().setStackInHand(Hand.MAIN_HAND, iron);
+            SmileRitualManager.useAltar(world, player(), altar);
+            check(iron.getCount() == 3, "one click offers a whole stack, but only what it needs (5 raw iron -> "
+                    + iron.getCount() + " left)");
+            player().setStackInHand(Hand.MAIN_HAND, new ItemStack(Items.CHARCOAL, 3));
+            SmileRitualManager.useAltar(world, player(), altar);
+            check(story().offerings.getOrDefault("minecraft:coal", 0) == 3, "charcoal counts as coal");
+            player().setStackInHand(Hand.MAIN_HAND, new ItemStack(Items.COBBLED_DEEPSLATE, 4));
+            SmileRitualManager.useAltar(world, player(), altar);
+            check(story().offerings.getOrDefault("minecraft:cobblestone", 0) == 4,
+                    "cobbled deepslate counts as cobblestone");
+            player().setStackInHand(Hand.MAIN_HAND, new ItemStack(Items.RAW_COPPER, 2));
+            SmileRitualManager.useAltar(world, player(), altar);
+            player().setStackInHand(Hand.MAIN_HAND, ItemStack.EMPTY);
+            boolean started = SmileRitualManager.running(world) != null;
+            check(started, "four clicks with the right things start the first ritual");
             check(SmileRitualManager.running(world) != null, "the scene is running");
         });
         step("the vessel", 260, world -> {
@@ -809,6 +848,117 @@ public final class SmileQaHeadless {
         });
 
         // ---------------------------------------------------- performance
+        // ------------------------------------------------- how they think
+        step("player model", 5, world -> {
+            PlayerModel path = new PlayerModel();
+            for (int i = 0; i <= 20; i++) {
+                path.observe(new Vec3d(0.3 * i, 64.0, 0.0), 0.0f, i);
+            }
+            Vec3d ahead = path.predict(new Vec3d(6.0, 64.0, 0.0), 20);
+            check(path.moving() && Math.abs(ahead.x - 12.0) < 0.8, "it predicts where a running player will be ("
+                    + round((float) ahead.x) + ", expected 12)");
+            PlayerModel spin = new PlayerModel();
+            spin.observe(Vec3d.ZERO, 0.0f, 0);
+            spin.observe(Vec3d.ZERO, 180.0f, 4);
+            check(spin.turnArounds() == 1 && spin.paranoia() > 0.9f, "and notices when they spin round to look behind");
+            teleport(center, 0.0f);
+            look(0.0f, 70.0f);
+            check(PlayerModel.of(player()).busy(player(), world.getTime()), "staring at the ground counts as busy");
+            look(0.0f, 0.0f);
+            check(!PlayerModel.of(player()).busy(player(), world.getTime()), "looking ahead does not");
+            player().setStackInHand(Hand.MAIN_HAND, new ItemStack(Items.TORCH));
+            check(PlayerModel.lit(world, player()), "a torch in hand counts as light");
+            player().setStackInHand(Hand.MAIN_HAND, ItemStack.EMPTY);
+        });
+        step("black sees what you don't", 5, world -> {
+            SmileDirector.purge(player());
+            teleport(center, 0.0f);
+            ZombieEntity zombie = EntityType.ZOMBIE.create(world);
+            zombie.refreshPositionAndAngles(center.getX() + 0.5, center.getY(), center.getZ() - 3.5, 0.0f, 0.0f);
+            zombie.setAiDisabled(true);
+            world.spawnEntity(zombie);
+            zombie.setTarget(player());
+            check(BlackBrain.chooseWord(world, player(), story()).equals("BEHIND YOU"),
+                    "a zombie behind you, after you: BEHIND YOU (" + BlackBrain.chooseWord(world, player(), story()) + ")");
+            CreeperEntity creeper = EntityType.CREEPER.create(world);
+            creeper.refreshPositionAndAngles(center.getX() + 3.5, center.getY(), center.getZ() + 2.5, 0.0f, 0.0f);
+            creeper.setAiDisabled(true);
+            world.spawnEntity(creeper);
+            creeper.ignite();
+            check(BlackBrain.chooseWord(world, player(), story()).equals("RUN"), "a lit creeper: RUN");
+            creeper.discard();
+            threat = zombie;
+            story().black.lastSpokeAt = 0L;
+            story().lastLine = "";
+            black = EncounterDirector.spawnBlack(world, player(), center.add(0, 0, 15));
+        });
+        step("black steps out to warn", 120, world -> {
+        });
+        step("black warned about the zombie", 5, world -> {
+            check(story().lastLine.contains("BEHIND YOU"), "Black comes out of hiding on its own and says it (\""
+                    + story().lastLine + "\")");
+            if (threat != null) {
+                threat.discard();
+                threat = null;
+            }
+            SmileDirector.purge(player());
+            black = EncounterDirector.spawnBlack(world, player(), center.add(0, 0, 15));
+            white = EncounterDirector.spawnWhite(world, player(), center.add(3, 0, -10), WhitePhase.HOSTILE);
+        });
+        step("black steps between", 20, world -> {
+            check(black != null && black.brain().mode() == BlackBrain.Mode.INTERCEPT,
+                    "Black steps in by itself when White closes in (" + (black == null ? "none" : black.brain().mode()) + ")");
+            SmileDirector.purge(player());
+            teleport(center, 0.0f);
+            player().setStackInHand(Hand.MAIN_HAND, new ItemStack(Items.TORCH));
+            white = EncounterDirector.spawnWhite(world, player(), center.add(0, 0, -12), WhitePhase.HOSTILE);
+        });
+        step("white kept out by light", 100, world -> {
+        });
+        step("white waits at the edge of the light", 5, world -> {
+            double d = white == null ? -1 : white.distanceTo(player());
+            check(white != null && white.isAlive() && d >= 8.5, "with a torch in hand it keeps its distance ("
+                    + round((float) d) + " blocks)");
+            lightDistance = d;
+            player().setStackInHand(Hand.MAIN_HAND, ItemStack.EMPTY);
+            look(0.0f, 70.0f); // busy: looking at the ground
+        });
+        step("the torch goes away", 120, world -> {
+        });
+        step("white comes in", 5, world -> {
+            boolean closer = white == null || white.isRemoved() || white.distanceTo(player()) < lightDistance - 4.0;
+            check(closer, "without it, and with the player distracted, it closes in ("
+                    + (white == null || white.isRemoved() ? "reached them" : round(white.distanceTo(player())) + " blocks") + ")");
+            look(0.0f, 0.0f);
+            SmileDirector.purge(player());
+            white = EncounterDirector.spawnWhite(world, player(), center.add(2, 0, 2), WhitePhase.TURNING);
+        });
+        step("white remembers", 5, world -> {
+            SmileDialogueManager.onChat(world, player(), "i will never trust you again");
+            check(story().white.quotes.contains("i will never trust you again"), "White keeps what the player says");
+            String line = white == null ? null : white.brain().quoteBack(world, player());
+            check(line != null && line.contains("never trust you"), "and says it back to them: " + line);
+            SmileDirector.purge(player());
+            look(0.0f, 0.0f);
+            white = EncounterDirector.spawnWhite(world, player(), center.add(1, 0, -2), WhitePhase.COMPLETE);
+        });
+        step("white at the corner of your eye", 100, world -> {
+        });
+        step("white placed", 5, world -> {
+            boolean corner = false;
+            String where = "gone";
+            if (white != null && white.isAlive()) {
+                Vec3d look = player().getRotationVec(1.0f);
+                Vec3d to = white.getPos().subtract(player().getPos());
+                Vec3d flat = new Vec3d(to.x, 0.0, to.z).normalize();
+                double dot = new Vec3d(look.x, 0.0, look.z).normalize().dotProduct(flat);
+                corner = dot > -0.35 && dot < 0.6 && to.horizontalLength() < 6.0;
+                where = String.format(Locale.ROOT, "%.0f degrees off, %.1f blocks",
+                        Math.toDegrees(Math.acos(MathHelper.clamp(dot, -1.0, 1.0))), to.horizontalLength());
+            }
+            check(corner, "whole, it stands at the edge of the player's sight (" + where + ")");
+            SmileDirector.purge(player());
+        });
         step("director timing", 400, world -> {
             SmileDirector.reset(player());
             SmileDirector.registerTestPlayer(player());
@@ -949,6 +1099,34 @@ public final class SmileQaHeadless {
     }
 
     /** Lays every needed item on the altar by hand, one at a time. True if the ritual began. */
+    private static String bookText(ItemStack book) {
+        StringBuilder builder = new StringBuilder();
+        WrittenBookContentComponent content = book.get(DataComponentTypes.WRITTEN_BOOK_CONTENT);
+        if (content != null) {
+            for (RawFilteredPair<Text> page : content.pages()) {
+                builder.append(page.raw().getString()).append('\n');
+            }
+        }
+        return builder.toString();
+    }
+
+    private static boolean recipeUses(ServerWorld world, String path, Item... items) {
+        return world.getRecipeManager().get(TheSmile.id(path)).map(entry -> {
+            for (Item item : items) {
+                boolean found = false;
+                for (Ingredient ingredient : entry.value().getIngredients()) {
+                    if (ingredient.test(new ItemStack(item))) {
+                        found = true;
+                    }
+                }
+                if (!found) {
+                    return false;
+                }
+            }
+            return true;
+        }).orElse(false);
+    }
+
     private static boolean offerAll(ServerWorld world, BlockPos altar, Map<Item, Integer> needs) {
         for (Map.Entry<Item, Integer> entry : needs.entrySet()) {
             for (int i = 0; i < entry.getValue(); i++) {

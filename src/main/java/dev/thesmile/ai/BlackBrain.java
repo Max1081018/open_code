@@ -11,6 +11,8 @@ import dev.thesmile.story.SmileDialogueManager;
 import dev.thesmile.story.SmileStory;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ItemEntity;
+import net.minecraft.entity.mob.CreeperEntity;
+import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -68,6 +70,10 @@ public final class BlackBrain {
     private ServerPlayerEntity focusCache;
     /** Ticks left of a feint lunge; it is gone when this runs out. */
     private int lunge;
+    /** What it pointed at when it warned, if it was something real. */
+    @Nullable
+    private Entity danger;
+    private boolean heedChecked;
 
     public BlackBrain(SmileEntity body) {
         this.body = body;
@@ -82,6 +88,7 @@ public final class BlackBrain {
         this.modeTicks = 0;
         this.warnStep = 0;
         this.observedTicks = 0;
+        this.heedChecked = false;
     }
 
     public void setFocus(ServerPlayerEntity player) {
@@ -167,6 +174,12 @@ public final class BlackBrain {
             this.updateFace(world.getRandom(), observed, distance);
         }
 
+        // A guardian first: whatever it was doing, it drops it for real danger.
+        if ((this.mode == Mode.WATCH || this.mode == Mode.SHADOW) && this.modeTicks % 5 == 0
+                && this.reflex(world, player, story)) {
+            return;
+        }
+
         switch (this.mode) {
             case WATCH -> this.watch(world, player, observed, distance, story);
             case SHADOW -> this.shadow(world, player, observed, distance);
@@ -182,6 +195,34 @@ public final class BlackBrain {
                 }
             }
         }
+    }
+
+    /**
+     * Steps in on its own: between the player and White Smile once White has
+     * started to turn, or out of hiding to warn about something the player has
+     * not seen coming. Returns true if it changed what it is doing.
+     */
+    private boolean reflex(ServerWorld world, ServerPlayerEntity player, SmileStory story) {
+        WhiteSmileEntity white = nearestWhite(world, player, 16.0);
+        if (white != null && !white.isLeaving() && white.phase().stage() >= WhitePhase.TURNING.stage()
+                && white.distanceTo(player) < 12.0) {
+            this.setMode(Mode.INTERCEPT);
+            return true;
+        }
+        if (PlayerModel.threat(world, player) != null && world.getTime() - story.black.lastSpokeAt > 400) {
+            this.word = "";
+            this.setMode(Mode.WARN);
+            return true;
+        }
+        return false;
+    }
+
+    /** How close it is willing to come to warn: further away from someone who hits it. */
+    private static double warnDistance(SmileStory story) {
+        if (story.black.struck >= 3) {
+            return 14.0;
+        }
+        return 7.0 + 5.0 * Math.max(0.0f, -story.black.trust) - 2.0 * Math.max(0.0f, story.black.trust);
     }
 
     private void updateFace(Random random, boolean observed, double distance) {
@@ -241,7 +282,10 @@ public final class BlackBrain {
         }
         this.body.setStandingStill(false);
         if (distance > 18.0 && this.modeTicks % 10 == 0) {
-            Vec3d target = SmileSenses.between(this.body, player, 14.0);
+            // It follows where they are going, not where they were.
+            Vec3d ahead = PlayerModel.of(player).predict(player.getPos(), 40);
+            Vec3d target = this.body.getPos().add(ahead.subtract(this.body.getPos()).normalize()
+                    .multiply(Math.max(0.0, this.body.getPos().distanceTo(ahead) - 14.0)));
             // It walks in bursts: quick, then nothing.
             boolean burst = (this.modeTicks / 30) % 3 != 0;
             if (burst) {
@@ -261,9 +305,11 @@ public final class BlackBrain {
     private void warnTick(ServerWorld world, ServerPlayerEntity player, double distance, SmileStory story) {
         this.body.setStandingStill(false);
         if (this.warnStep == 0) {
-            if (distance > 9.0 && this.modeTicks < 120) {
+            double stopAt = warnDistance(story);
+            boolean urgent = PlayerModel.threat(world, player) != null;
+            if (distance > stopAt + 2.0 && this.modeTicks < (urgent ? 40 : 120)) {
                 if (this.modeTicks % 10 == 1) {
-                    this.body.walkTo(SmileSenses.between(this.body, player, 7.0), 1.1);
+                    this.body.walkTo(SmileSenses.between(this.body, player, stopAt), urgent ? 1.4 : 1.1);
                 }
                 return;
             }
@@ -278,18 +324,65 @@ public final class BlackBrain {
         if (this.warnStep == 1 && this.modeTicks == 5) {
             String word = this.word.isEmpty() ? chooseWord(world, player, story) : this.word;
             this.word = word;
-            this.body.gesture(gestureFor(word));
+            this.danger = PlayerModel.threat(world, player);
+            if (this.danger != null) {
+                // Not a riddle this time: it points straight at the thing.
+                this.body.faceTowards(this.danger.getPos());
+                this.body.gesture(Gesture.POINT);
+            } else {
+                this.body.gesture(gestureFor(word));
+            }
             SmileDialogueManager.blackSay(world, player, word, 12);
             story.black.warnings++;
             this.warnStep = 2;
+        }
+        if (this.warnStep == 2 && this.modeTicks == 50 && !this.heedChecked) {
+            this.heedChecked = true;
+            this.judgeHeed(world, player, story);
         }
         if (this.warnStep == 2 && this.modeTicks > 75) {
             this.body.vanish();
         }
     }
 
+    /**
+     * Did the warning land? Spinning round after BEHIND YOU, or getting away
+     * after RUN, counts as listening; it trusts a player who listens, and comes
+     * closer next time.
+     */
+    private void judgeHeed(ServerWorld world, ServerPlayerEntity player, SmileStory story) {
+        PlayerModel model = PlayerModel.of(player);
+        boolean heeded;
+        switch (this.word) {
+            case "BEHIND YOU" -> heeded = model.turnedRecently(world.getTime(), 60);
+            case "RUN" -> {
+                Vec3d from = this.danger != null ? this.danger.getPos() : this.body.getPos();
+                Vec3d away = player.getPos().subtract(from);
+                heeded = model.moving() && model.velocity().dotProduct(away) > 0.0;
+            }
+            default -> {
+                return; // the other words cannot be checked from the outside
+            }
+        }
+        if (heeded) {
+            story.black.heeded++;
+            story.black.trust = Math.min(1.0f, story.black.trust + 0.15f);
+        } else {
+            story.black.ignored++;
+            story.black.trust = Math.max(-1.0f, story.black.trust - 0.05f);
+        }
+    }
+
     /** What it most needs the player to understand right now. */
     public static String chooseWord(ServerWorld world, ServerPlayerEntity player, SmileStory story) {
+        // Something real and close comes before anything about the story.
+        MobEntity threat = PlayerModel.threat(world, player);
+        if (threat instanceof CreeperEntity) {
+            return "RUN";
+        }
+        if (threat != null) {
+            return "BEHIND YOU";
+        }
         WhiteSmileEntity white = nearestWhite(world, player, 24.0);
         Chapter chapter = Chapter.byId(story.chapter);
         if (white != null) {
@@ -380,7 +473,9 @@ public final class BlackBrain {
             this.setMode(Mode.WATCH);
             return;
         }
-        Vec3d between = white.getPos().add(player.getPos()).multiply(0.5);
+        // Where White will be in a second, not where it is: it cuts White off.
+        Vec3d whiteNext = white.getPos().add(white.getVelocity().multiply(20.0));
+        Vec3d between = player.getPos().add(whiteNext.subtract(player.getPos()).multiply(0.45));
         if (this.body.getPos().distanceTo(between) > 1.5 && this.modeTicks % 5 == 0) {
             this.body.walkTo(between, 1.35);
         }

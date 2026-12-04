@@ -9,8 +9,10 @@ import net.minecraft.component.type.WrittenBookContentComponent;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.WrittenBookItem;
+import net.minecraft.text.MutableText;
 import net.minecraft.text.RawFilteredPair;
 import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 import net.minecraft.util.Hand;
 import net.minecraft.util.TypedActionResult;
 import net.minecraft.world.World;
@@ -45,77 +47,80 @@ public class RitualBookItem extends WrittenBookItem {
         pages.add(page(
                 "THE FORGOTTEN RITUAL\n\n"
                         + "A guide.\n\n"
-                        + "Written by somebody who "
-                        + "did this and is still "
-                        + "here to write it down.\n\n"
-                        + "Read all of it first."));
+                        + "It is easy. That is "
+                        + "the problem with it.\n\n"
+                        + "Read every page before "
+                        + "you start."));
         pages.add(page(
-                "START HERE\n\n"
-                        + "1. Gather the offerings.\n"
-                        + "2. Place the altar.\n"
-                        + "3. Put four ritual stones "
-                        + "around it, close.\n"
-                        + "4. Hold one offering.\n"
-                        + "5. Right click the altar.\n"
-                        + "6. Again, until it is full.\n\n"
-                        + "Then stand back."));
+                "WHAT YOU NEED\n\n"
+                        + "To offer:\n"
+                        + " 3 coal\n"
+                        + " 2 raw iron\n"
+                        + " 2 raw copper\n"
+                        + " 4 cobblestone\n\n"
+                        + "To build:\n"
+                        + " 1 ritual altar\n"
+                        + " 4 ritual stones"));
         pages.add(page(
-                "PICTURE 1: the offerings\n\n"
-                        + " ~~  ~~   sealed ash\n"
-                        + " --  --   bone\n"
-                        + " **  **   pale piece\n"
-                        + " @@       bound essence\n"
-                        + " ||       ritual thread\n"
-                        + " ()       hollow relic\n\n"
-                        + "x2  x2  x2  x1  x1  x1"));
+                "HOW TO MAKE THEM\n\n"
+                        + "2 ritual stones:\n"
+                        + " cobblestone + coal,\n"
+                        + " anywhere in the grid\n\n"
+                        + "1 ritual altar:\n"
+                        + "  [C][C][C]\n"
+                        + "  [C][ I ][C]\n"
+                        + "  [C][C][C]\n"
+                        + "C cobblestone\n"
+                        + "I raw iron"));
         pages.add(page(
-                "PICTURE 2: where\n\n"
-                        + " ash .... deep stone\n"
-                        + " bone ... skeletons\n"
-                        + " pale ... zombies\n"
-                        + " ess. ... zombies\n"
-                        + " thread . make it\n"
-                        + " relic .. deep caves\n\n"
-                        + "None of them are rare."));
+                "ALL TOGETHER\n\n"
+                        + " 14 cobblestone\n"
+                        + "  5 coal\n"
+                        + "  3 raw iron\n"
+                        + "  2 raw copper\n\n"
+                        + "A stone pickaxe and a "
+                        + "short walk into any "
+                        + "cave or cliff is enough.\n\n"
+                        + "Charcoal counts as coal."));
         pages.add(page(
-                "PICTURE 3: the circle\n\n"
-                        + "[S] .  [S]  . [S]\n"
-                        + " .   .   .   .  .\n"
-                        + "[S] .  (A)  . [S]\n"
-                        + " .   .   .   .  .\n"
-                        + "[S] .  [S]  . [S]\n\n"
-                        + "A = altar\n"
-                        + "S = ritual stone\n\n"
-                        + "Four at least, no more "
-                        + "than three blocks away."));
+                "THE CIRCLE\n\n"
+                        + "  .  [S]  .\n"
+                        + "  .   .   .\n"
+                        + " [S] (A) [S]\n"
+                        + "  .   .   .\n"
+                        + "  .  [S]  .\n\n"
+                        + "A = altar, S = stone.\n"
+                        + "Two blocks from the altar, "
+                        + "on the same floor."));
         pages.add(page(
-                "PICTURE 4: offering\n\n"
-                        + "One thing at a time.\n"
-                        + "The altar keeps what you "
-                        + "give it and says what it "
-                        + "still wants.\n\n"
-                        + "You can stop and come "
-                        + "back. It remembers.\n\n"
-                        + "When it is full, do not "
-                        + "run. Watch."));
+                "THE OFFERING\n\n"
+                        + "Hold the coal.\n"
+                        + "Right click the altar.\n"
+                        + "It takes what it needs.\n\n"
+                        + "Then the iron, the "
+                        + "copper, the stone.\n\n"
+                        + "It tells you what is "
+                        + "still missing.\n\n"
+                        + "When it is full, watch."));
         pages.add(page(
                 "IF NOTHING HAPPENS\n\n"
-                        + "- are four stones near?\n"
-                        + "- are you holding the "
-                        + "thing it asked for?\n"
-                        + "- is it the right time?\n\n"
-                        + "The altar always tells "
-                        + "you what is missing, "
+                        + "- four stones near it?\n"
+                        + "- holding something it "
+                        + "asked for?\n"
+                        + "- read this book first? "
+                        + "It only listens after.\n\n"
+                        + "The answer is written "
                         + "above your hotbar."));
         pages.add(page(
                 "A last note\n\n"
                         + "The book is not lost "
                         + "if you die with it.\n"
                         + "It comes back.\n\n"
-                        + "It always comes back.\n\n"
-                        + "Everything else can be "
-                        + "found again."));
-
+                        + "It always comes back."));
+        // The page somebody tore out in a hurry: only the corner is left.
+        pages.add(tornPage());
+        // And the one after it is gone completely: a stub along the spine.
+        pages.add(rippedStub());
         Chapter chapter = Chapter.byId((byte) story.chapter);
         if (chapter.atLeast(Chapter.RITUAL)) {
             pages.add(page(
@@ -202,6 +207,38 @@ public class RitualBookItem extends WrittenBookItem {
 
     private static RawFilteredPair<Text> page(String text) {
         return RawFilteredPair.of(Text.literal(text));
+    }
+
+    /** The top corner of a page, torn diagonally; three words survive. */
+    private static RawFilteredPair<Text> tornPage() {
+        MutableText text = Text.empty();
+        text.append(Text.literal("whatever it says\n").formatted(Formatting.DARK_GRAY));
+        text.append(Text.literal("when it is whole,\n").formatted(Formatting.DARK_GRAY));
+        text.append(Text.literal("do not\n\n").formatted(Formatting.DARK_GRAY));
+        text.append(Text.literal("be careful-\n").formatted(Formatting.DARK_RED, Formatting.BOLD));
+        text.append(Text.literal("\n"));
+        text.append(Text.literal("\\/\\/\\/\\/\\/\\/\\/\\/\\\n").formatted(Formatting.GRAY));
+        text.append(Text.literal(" \\/  \\/\\/  \\/  \\/\n").formatted(Formatting.GRAY));
+        text.append(Text.literal("\n\n\n\n\n").formatted(Formatting.GRAY));
+        return RawFilteredPair.of(text);
+    }
+
+    /**
+     * A page ripped out at the spine. What is left is a ragged strip with the
+     * first letters of each line still on it.
+     */
+    private static RawFilteredPair<Text> rippedStub() {
+        String[] stub = {
+                "th|", "it /", "wh\\", "he|", "no /", "ne\\", "ru|",
+                "do /", "it\\", "th|", "be /", "|", "\\", "/"};
+        MutableText text = Text.empty();
+        for (int i = 0; i < stub.length; i++) {
+            String line = stub[i];
+            int edge = Math.max(0, line.length() - 1);
+            text.append(Text.literal(line.substring(0, edge)).formatted(Formatting.DARK_GRAY));
+            text.append(Text.literal(line.substring(edge) + "\n").formatted(Formatting.GRAY));
+        }
+        return RawFilteredPair.of(text);
     }
 
     @Override

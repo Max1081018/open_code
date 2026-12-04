@@ -110,8 +110,10 @@ public final class SmileDirector {
             session.joinedAt = player.getEntityWorld().getTime();
             session.nextBeat = session.joinedAt + 1200L;
         });
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, minecraftServer) ->
-                SESSIONS.remove(handler.getPlayer().getUuid()));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, minecraftServer) -> {
+            SESSIONS.remove(handler.getPlayer().getUuid());
+            PlayerModel.forget(handler.getPlayer().getUuid());
+        });
 
         // The book is never lost; see SmileQuests.recoverBook.
         ServerPlayerEvents.COPY_FROM.register((oldPlayer, newPlayer, alive) -> {
@@ -125,6 +127,7 @@ public final class SmileDirector {
         PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
             if (player instanceof ServerPlayerEntity serverPlayer && world instanceof ServerWorld serverWorld) {
                 places(serverPlayer).mine(pos);
+                PlayerModel.of(serverPlayer).noteMined(serverWorld.getTime());
                 SmileQuests.onBlockBroken(serverWorld, serverPlayer, pos, state);
             }
         });
@@ -193,6 +196,7 @@ public final class SmileDirector {
         Session session = session(player);
         long now = world.getTime();
         story.playTicks++;
+        PlayerModel.of(player).observe(player, now);
         if (session.glitchTicks > 0) {
             session.glitchTicks--;
         }

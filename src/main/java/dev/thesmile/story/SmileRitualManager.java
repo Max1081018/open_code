@@ -174,13 +174,16 @@ public final class SmileRitualManager {
             story.ritualRunning = kind;
         }
         ItemStack held = player.getMainHandStack();
-        Item item = held.getItem();
+        Item item = SmileQuests.canonical(held.getItem());
         String id = Registries.ITEM.getId(item).toString();
         int want = needs.getOrDefault(item, 0);
         int given = story.offerings.getOrDefault(id, 0);
         if (want > 0 && given < want) {
-            held.decrementUnlessCreative(1, player);
-            story.offerings.put(id, given + 1);
+            // The whole stack goes at once, up to what is still wanted: one click,
+            // not eleven.
+            int take = Math.min(want - given, player.isCreative() ? want - given : held.getCount());
+            held.decrementUnlessCreative(take, player);
+            story.offerings.put(id, given + take);
             story.altarX = pos.getX();
             story.altarY = pos.getY();
             story.altarZ = pos.getZ();

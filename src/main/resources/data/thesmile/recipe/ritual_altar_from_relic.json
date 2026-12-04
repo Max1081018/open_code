@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SSS",
+    "SRS",
+    "SSS"
+  ],
+  "key": {
+    "S": {
+      "item": "thesmile:ritual_stone"
+    },
+    "R": {
+      "item": "thesmile:hollow_relic"
+    }
+  },
+  "result": {
+    "id": "thesmile:ritual_altar",
+    "count": 1
+  }
+}

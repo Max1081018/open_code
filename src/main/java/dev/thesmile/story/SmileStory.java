@@ -116,6 +116,8 @@ public final class SmileStory {
     public static final class BlackMemory {
         public int warnings;
         public int ignored;
+        /** Warnings the player visibly acted on. */
+        public int heeded;
         public int struck;
         public int interceptions;
         public int guided;
@@ -156,6 +158,10 @@ public final class SmileStory {
         /** Line ids already used, so a once-only line is never repeated. */
         public List<String> spoken = new ArrayList<>();
         public String lastLineId = "";
+        /** Things the player typed near it, word for word. It uses them later. */
+        public List<String> quotes = new ArrayList<>();
+        /** How many times it has said one of them back. */
+        public int quoted;
     }
 
     // ------------------------------------------------------------- helpers
@@ -208,6 +214,7 @@ public final class SmileStory {
         if (this.white.spoken == null) this.white.spoken = new ArrayList<>();
         if (this.white.pending == null) this.white.pending = "";
         if (this.white.lastLineId == null) this.white.lastLineId = "";
+        if (this.white.quotes == null) this.white.quotes = new ArrayList<>();
         if (this.encounterLast == null) this.encounterLast = new HashMap<>();
         if (this.recentEncounters == null) this.recentEncounters = new ArrayList<>();
         if (this.signs == null) this.signs = new ArrayList<>();

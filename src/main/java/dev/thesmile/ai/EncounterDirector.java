@@ -196,6 +196,11 @@ public final class EncounterDirector {
             if (s.health() < 0.4f && encounter == Encounter.BLACK_WARNING) {
                 score *= 2.0f;
             }
+            // Something real is coming for them and they have not seen it: that is
+            // what the guardian is for.
+            if (encounter == Encounter.BLACK_WARNING && PlayerModel.threat(s.world(), s.player()) != null) {
+                score *= 4.0f;
+            }
             scores.put(encounter, score * encounter.weight);
         }
         return scores;

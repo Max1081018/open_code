@@ -16,6 +16,7 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Hand;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.jetbrains.annotations.Nullable;
@@ -48,9 +49,17 @@ public final class WhiteBrain {
     private int repelled;
     /** A short appearance (a visit, a window) rather than the companion. */
     private boolean visitor;
+    /** It was stared at for a while; once the player looks away it moves somewhere else. */
+    private boolean seenLong;
+    @Nullable
+    private Vec3d relocateTo;
+    private int relocateTicks;
+    /** Which side of the player it likes to stand on: -1 left, 1 right. */
+    private final int side;
 
     public WhiteBrain(WhiteSmileEntity body) {
         this.body = body;
+        this.side = (body.getUuid().hashCode() & 1) == 0 ? 1 : -1;
     }
 
     public void setFocus(ServerPlayerEntity player) {
@@ -155,7 +164,16 @@ public final class WhiteBrain {
             this.body.vanish(); // the director brings it back somewhere sensible
             return;
         }
-        if (distance > far) {
+        if (this.body.phase() == WhitePhase.COMPLETE && distance < 16.0) {
+            // Always just at the edge of sight, never quite in front: turn your
+            // head and it is there.
+            Vec3d corner = PlayerModel.corner(player, near + 0.6, 72.0 * this.side);
+            if (this.body.getPos().squaredDistanceTo(corner) > 2.0 && this.ticks % 8 == 0) {
+                this.body.walkTo(corner, distance > 8.0 ? 1.2 : 0.9);
+            } else if (this.body.getPos().squaredDistanceTo(corner) <= 2.0) {
+                this.body.freeze();
+            }
+        } else if (distance > far) {
             if (this.ticks % 8 == 0) {
                 this.body.walkTo(SmileSenses.between(this.body, player, near + 0.5), distance > 14.0 ? 1.25 : 0.95);
             }
@@ -191,8 +209,15 @@ public final class WhiteBrain {
             }
         } else {
             this.body.setStandingStill(false);
+            PlayerModel model = PlayerModel.of(player);
+            // It moves when its steps are covered by yours, or you are busy.
+            boolean cover = model.moving() || model.busy(player, world.getTime());
             if (distance > 3.0 && this.ticks % 6 == 0) {
-                this.body.walkTo(SmileSenses.between(this.body, player, 2.0), 1.15);
+                if (cover || this.ticks % 60 < 12) {
+                    this.body.walkTo(PlayerModel.behind(player, 2.5), cover ? 1.15 : 0.75);
+                } else {
+                    this.body.freeze();
+                }
             }
             if (distance > 40.0) {
                 this.body.vanish();
@@ -201,29 +226,100 @@ public final class WhiteBrain {
         this.idleTalk(world, player, story);
     }
 
-    /** It has stopped pretending. */
+    /**
+     * It has stopped pretending. It hunts the way a person would if they could
+     * not be seen moving:
+     * <ul>
+     * <li>never moves while watched; stared at long enough, it relocates the
+     * moment the player looks away instead of simply coming on;</li>
+     * <li>moves while the player's own steps cover it, or while they are busy
+     * (in a chest, digging, looking down), and creeps when they stand and listen;</li>
+     * <li>a player who keeps spinning round has taught it to wait for a busy moment;</li>
+     * <li>comes in from behind, and cuts the corner when the player runs;</li>
+     * <li>will not come into the light. Carry a torch.</li>
+     * </ul>
+     */
     private void stalk(ServerWorld world, ServerPlayerEntity player, boolean observed, double distance,
                        SmileStory story) {
         HorrorStage stage = HorrorStage.of(story);
+        PlayerModel model = PlayerModel.of(player);
+        long now = world.getTime();
         if (observed) {
             this.body.freeze();
             this.body.setStandingStill(true);
+            this.relocateTicks = 0;
             if (this.observedTicks == 20) {
                 this.body.gesture(Gesture.HEAD_SNAP);
             }
-            if (this.observedTicks > 70 || (distance < 6.0 && this.observedTicks > 10)) {
+            if (this.observedTicks > 40) {
+                this.seenLong = true;
+            }
+            if ((distance < 6.0 && this.observedTicks > 10) || this.observedTicks > 240) {
                 this.body.playAt(world, ModSounds.WHITE_CLOSE, 0.6f, 0.9f);
                 this.body.vanish();
             }
             return;
         }
         this.body.setStandingStill(false);
-        if (distance > 2.2) {
-            if (this.ticks % 4 == 0) {
-                this.body.walkTo(player.getPos(), distance > 12.0 ? 1.5 : 1.25);
+
+        // Looked at for too long: as soon as the eyes leave it, it is somewhere else.
+        if (this.seenLong) {
+            this.seenLong = false;
+            BlockPos hide = SmileSenses.findHiddenSpot(world, player, this.body,
+                    Math.max(6.0, distance - 4.0), distance + 4.0);
+            if (hide != null) {
+                this.relocateTo = Vec3d.ofBottomCenter(hide);
+                this.relocateTicks = 80;
             }
-            if (this.ticks % 120 == 0) {
-                this.body.playAt(world, ModSounds.WHITE_BREATH, 0.5f, 0.9f);
+        }
+        if (this.relocateTicks > 0 && this.relocateTo != null) {
+            this.relocateTicks--;
+            if (this.ticks % 5 == 0) {
+                this.body.walkTo(this.relocateTo, 1.45);
+            }
+            if (this.body.getPos().squaredDistanceTo(this.relocateTo) < 2.0) {
+                this.relocateTicks = 0;
+            }
+            return;
+        }
+
+        // Light keeps it out. It waits at the edge of it.
+        if (PlayerModel.lit(world, player) && distance < 11.0) {
+            this.body.freeze();
+            if (distance < 9.0 && this.ticks % 10 == 0) {
+                Vec3d away = this.body.getPos().subtract(player.getPos());
+                if (away.lengthSquared() > 1.0e-4) {
+                    this.body.walkTo(player.getPos().add(away.normalize().multiply(10.0)), 1.1);
+                }
+            }
+            if (this.ticks % 90 == 0) {
+                this.body.playAt(world, ModSounds.WHITE_BREATH, 0.4f, 0.8f);
+            }
+            this.idleTalk(world, player, story);
+            if (this.ticks > 20 * 180) {
+                this.body.vanish();
+            }
+            return;
+        }
+
+        boolean cover = model.moving() || model.busy(player, now);
+        boolean wary = model.paranoia() >= 3.0f;
+        // Without cover it creeps, a few steps at a time; a player who keeps
+        // checking behind them gets nothing at all until they are busy.
+        boolean advance = cover || (!wary && this.ticks % 40 < 24);
+        if (distance > 2.2) {
+            if (advance) {
+                if (this.ticks % 4 == 0) {
+                    Vec3d target = distance > 10.0
+                            ? model.predict(player.getPos(), (int) (distance * 3.0))
+                            : PlayerModel.behind(player, 1.2);
+                    this.body.walkTo(target, distance > 12.0 ? 1.5 : cover ? 1.3 : 0.9);
+                }
+                if (cover && this.ticks % 120 == 0) {
+                    this.body.playAt(world, ModSounds.WHITE_BREATH, 0.5f, 0.9f);
+                }
+            } else {
+                this.body.freeze();
             }
         } else if (stage == HorrorStage.DANGER) {
             this.body.freeze();
@@ -285,7 +381,35 @@ public final class WhiteBrain {
         if (world.getTime() - story.white.lastSpokeAt < 1200 || this.body.distanceTo(player) > 16.0) {
             return;
         }
+        // It has been listening. Sometimes what it says is something you said.
+        if (!story.white.quotes.isEmpty() && world.getRandom().nextInt(100) < 40
+                && this.quoteBack(world, player) != null) {
+            return;
+        }
         DialogueEngine.speak(world, player, "idle", 10);
+    }
+
+    /**
+     * Says one of the player's own sentences back to them, in a way that fits
+     * what it has become. Returns the line, or null if it has nothing to quote.
+     */
+    @Nullable
+    public String quoteBack(ServerWorld world, ServerPlayerEntity player) {
+        SmileStory story = SmileDirector.story(player);
+        if (story.white.quotes.isEmpty()) {
+            return null;
+        }
+        String quote = story.white.quotes.get(world.getRandom().nextInt(story.white.quotes.size()));
+        String line = switch (this.body.phase()) {
+            case SPECTRAL -> "\"" + quote + "\"|I'm learning how you talk.";
+            case COMPLETE -> "\"" + quote + "\"|You said that. I keep everything you say.";
+            case TURNING -> "You said \"" + quote + "\".|Did you mean it?";
+            case HOSTILE -> "\"" + quote + "\"";
+        };
+        story.white.quoted++;
+        story.white.lastSpokeAt = world.getTime();
+        SmileDialogueManager.whiteParts(world, player, line.split("\\|"), 10);
+        return line;
     }
 
     // ------------------------------------------------------------ reactions

@@ -22,6 +22,7 @@ import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.Item;
+import net.minecraft.item.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -53,12 +54,12 @@ public final class SmileQuests {
     public static final Map<Item, Integer> SEALING = new LinkedHashMap<>();
 
     static {
-        FIRST_RITUAL.put(ModItems.SEALED_ASH, 2);
-        FIRST_RITUAL.put(ModItems.FORGOTTEN_BONE, 2);
-        FIRST_RITUAL.put(ModItems.PALE_FRAGMENT, 2);
-        FIRST_RITUAL.put(ModItems.BOUND_ESSENCE, 1);
-        FIRST_RITUAL.put(ModItems.RITUAL_THREAD, 1);
-        FIRST_RITUAL.put(ModItems.HOLLOW_RELIC, 1);
+        // The first one is meant to be easy: things any player has after ten
+        // minutes with a stone pickaxe. The strange materials come later.
+        FIRST_RITUAL.put(Items.COAL, 3);
+        FIRST_RITUAL.put(Items.RAW_IRON, 2);
+        FIRST_RITUAL.put(Items.RAW_COPPER, 2);
+        FIRST_RITUAL.put(Items.COBBLESTONE, 4);
 
         SECOND_RITUAL.put(ModItems.VILLAGER_BLOOD, 1);
         SECOND_RITUAL.put(ModItems.VILLAGER_HEART, 1);
@@ -292,7 +293,23 @@ public final class SmileQuests {
     // ---------------------------------------------------------------- helpers
 
     public static int count(PlayerEntity player, Item item) {
-        return player.getInventory().count(item);
+        int total = player.getInventory().count(item);
+        for (Map.Entry<Item, Item> alias : ALIASES.entrySet()) {
+            if (alias.getValue() == item) {
+                total += player.getInventory().count(alias.getKey());
+            }
+        }
+        return total;
+    }
+
+    /** Things the altar accepts in place of what the book names. */
+    public static final Map<Item, Item> ALIASES = Map.of(
+            Items.CHARCOAL, Items.COAL,
+            Items.COBBLED_DEEPSLATE, Items.COBBLESTONE);
+
+    /** The item the altar counts this as. */
+    public static Item canonical(Item item) {
+        return ALIASES.getOrDefault(item, item);
     }
 
     public static boolean has(PlayerEntity player, Map<Item, Integer> needed) {

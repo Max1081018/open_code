@@ -143,6 +143,30 @@ public final class SmileDialogueManager {
 
     /** Normal chat, routed to whoever is close enough to hear it. */
     public static void onChat(ServerWorld world, ServerPlayerEntity player, String raw) {
+        remember(world, player, raw);
         DialogueEngine.onChat(world, player, raw);
+    }
+
+    /**
+     * White Smile keeps what the player says near it, word for word, when it is
+     * the kind of thing worth saying back to them later.
+     */
+    static void remember(ServerWorld world, ServerPlayerEntity player, String raw) {
+        String text = raw.trim();
+        if (text.length() < 6 || text.length() > 64 || text.split("\\s+").length < 2) {
+            return;
+        }
+        boolean near = !world.getEntitiesByClass(dev.thesmile.entity.WhiteSmileEntity.class,
+                player.getBoundingBox().expand(dev.thesmile.dialogue.DialogueEngine.HEARING),
+                net.minecraft.entity.Entity::isAlive).isEmpty();
+        if (!near) {
+            return;
+        }
+        SmileStory story = SmileDirector.story(player);
+        story.white.quotes.remove(text);
+        story.white.quotes.add(text);
+        while (story.white.quotes.size() > 12) {
+            story.white.quotes.remove(0);
+        }
     }
 }

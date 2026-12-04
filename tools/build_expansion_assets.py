@@ -332,12 +332,30 @@ def build_recipes():
         "ingredients": [{"item": "minecraft:string"}, {"item": "thesmile:pale_fragment"}],
         "result": {"id": "thesmile:ritual_thread", "count": 1}
     })
+    # The easy recipes the first ritual uses: cobblestone, coal, raw iron.
     write_json(os.path.join(RECIPES, "ritual_stone.json"), {
+        "type": "minecraft:crafting_shapeless",
+        "category": "misc",
+        "ingredients": [{"tag": "minecraft:stone_crafting_materials"}, {"tag": "minecraft:coals"}],
+        "result": {"id": "thesmile:ritual_stone", "count": 2}
+    })
+    write_json(os.path.join(RECIPES, "ritual_altar.json"), {
+        "type": "minecraft:crafting_shaped",
+        "category": "misc",
+        "pattern": ["CCC", "CIC", "CCC"],
+        "key": {
+            "C": {"tag": "minecraft:stone_crafting_materials"},
+            "I": {"item": "minecraft:raw_iron"}
+        },
+        "result": {"id": "thesmile:ritual_altar", "count": 1}
+    })
+    # The original recipes still work, for anyone who has the materials.
+    write_json(os.path.join(RECIPES, "ritual_stone_from_ash.json"), {
         "type": "minecraft:crafting_shapeless",
         "ingredients": [{"item": "minecraft:stone"}, {"item": "thesmile:sealed_ash"}],
         "result": {"id": "thesmile:ritual_stone", "count": 4}
     })
-    write_json(os.path.join(RECIPES, "ritual_altar.json"), {
+    write_json(os.path.join(RECIPES, "ritual_altar_from_relic.json"), {
         "type": "minecraft:crafting_shaped",
         "pattern": ["SSS", "SRS", "SSS"],
         "key": {
