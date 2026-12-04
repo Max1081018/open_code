@@ -22,6 +22,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.Heightmap;
 
 import java.nio.file.Files;
@@ -58,7 +59,8 @@ public final class SmileQaClient {
     }
 
     static {
-        step("stage", 120, SmileQaClient::stage);
+        step("travel", 100, SmileQaClient::travel);
+        step("stage", 160, SmileQaClient::stage);
         step("shot empty", 80, (w, p) -> shot(p, "00_stage_dusk"));
 
         // Black Smile, posed.
@@ -177,6 +179,16 @@ public final class SmileQaClient {
     }
 
     // ------------------------------------------------------------------ steps
+
+    /** Away from anything earlier tests built, with no mobs to walk into frame. */
+    private static void travel(ServerWorld world, ServerPlayerEntity player) {
+        world.getServer().setDifficulty(Difficulty.PEACEFUL, true);
+        BlockPos far = player.getBlockPos().add(320, 0, 320);
+        world.getChunk(far);
+        BlockPos top = world.getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, far);
+        player.teleport(world, top.getX() + 0.5, top.getY() + 1, top.getZ() + 0.5, 0.0f, 0.0f);
+        report("travelled to " + top.toShortString());
+    }
 
     /** A flat, cleared strip of ground in front of the camera, at dusk. */
     private static void stage(ServerWorld world, ServerPlayerEntity player) {

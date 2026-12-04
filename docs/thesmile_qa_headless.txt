@@ -1,0 +1,221 @@
+--- setup
+PASS  setup: arena at 0, 71, 0, night=false
+--- black arrives
+PASS  Black Smile spawned on the arena
+PASS  it assembles itself (APPEAR gesture)
+--- black watches
+PASS  still there after two seconds of being looked at
+PASS  perfectly still while observed
+PASS  did not move while observed (0.00 blocks)
+--- black warns
+--- black warned
+PASS  the warning was counted (1)
+PASS  and spoken: "BLACK: BEHIND YOU"
+--- black struck
+PASS  a sword does nothing to it
+PASS  it flinches
+PASS  Black remembers being struck (struck=1)
+PASS  and trusts the player less (-0.15)
+--- black vanishes
+PASS  after being struck it leaves
+--- black gone
+PASS  removed when the vanish finished
+--- white companion
+PASS  White Smile spawned, spectral
+--- white keeps close
+PASS  still beside the player
+PASS  keeps a companion's distance (5.00)
+PASS  and never hurts the player while spectral
+PASS  only 15% materialized at first
+--- horror stages
+PASS  BEGINNING is stage UNCERTAINTY
+PASS  VILLAGE is stage ENVIRONMENT
+PASS  BELL is stage WARNINGS
+PASS  SECOND_SUMMONING is stage MANIPULATION
+PASS  BETRAYAL is stage MANIPULATION
+PASS  TRUTH is stage STALKING
+PASS  after the betrayal: BETRAYAL
+PASS  long into the truth: DANGER
+PASS  sealed: back to UNCERTAINTY
+--- intent classifier
+PASS  classified 15/15 phrases
+--- conversation
+      answered 14, silent 1, distinct lines 13
+PASS  White Smile answered most questions (14/15)
+PASS  with varied lines (13 distinct)
+PASS  and never the same line twice in a row
+PASS  lines are queued with pauses, not dumped at once
+PASS  it remembers how often it was spoken to
+--- pending question
+PASS  an answer to its question clears the question (agreed fetch_fragments)
+PASS  and the answer is remembered
+--- out of earshot
+PASS  with nobody near, nobody answers (not in earshot)
+--- black interrupts
+PASS  Black Smile interrupts what White says about it
+--- bodies cleared
+PASS  the queued lines were delivered (last: "WHITE: And then it didn't.")
+PASS  purge leaves nobody behind
+--- scores follow the story
+PASS  no White Smile at the window in the first stage
+PASS  but footsteps behind are possible
+PASS  nothing happens right after something happened
+--- forced encounters
+PASS  FOOTSTEPS_BEHIND ran and was recorded
+PASS  FOOTSTEPS_BEHIND is now on cooldown
+PASS  DIGGING ran and was recorded
+PASS  DIGGING is now on cooldown
+PASS  WHISPER ran and was recorded
+PASS  WHISPER is now on cooldown
+PASS  BLACK_WARNING ran and was recorded
+PASS  BLACK_WARNING is now on cooldown
+PASS  VANISHING_FOLLOWER ran and was recorded
+PASS  VANISHING_FOLLOWER is now on cooldown
+PASS  recent history holds them in order
+--- no repeats
+PASS  the director picks something when every cooldown has passed (WHISPER)
+PASS  and never the one that just happened
+--- underground encounters
+PASS  TUNNEL_END works underground
+PASS  CAVE_WATCHER works underground
+PASS  the test room counts as underground
+--- door ajar
+      door state Block{minecraft:oak_door}[facing=north,half=lower,hinge=left,open=false,powered=false], home BlockPos{x=8, y=72, z=8}, near home true
+PASS  DOOR_AJAR ran
+PASS  the closed door is open now
+PASS  and the change is traced
+--- door closes again
+PASS  undoing the traces closes it again
+--- home changed
+PASS  HOME_CHANGED ran
+PASS  the torch by the bed burns red now
+--- home restored
+PASS  undoing it gives the real torch back
+PASS  no traces left (0)
+--- signs
+PASS  a sign was placed
+PASS  it reads: I WAS HERE.
+PASS  the sign is traced
+PASS  and removed again by the undo
+--- the book
+--- book in front
+PASS  the book was dropped for a new player
+PASS  and it is right in front of them
+--- book picked up
+--- ritual chapter
+PASS  picking it up starts the ritual chapter (RITUAL)
+PASS  the altar now waits for the first ritual
+--- altar refuses without a circle
+PASS  no ritual stones: the altar refuses
+--- first ritual
+PASS  offering everything by hand starts the first ritual
+PASS  the scene is running
+--- the vessel
+PASS  one body with two heads stands over the altar
+PASS  and is already pulling apart (split 0.20)
+--- the split
+PASS  it splits into Black Smile and White Smile
+--- after the first ritual
+--- white help chapter
+PASS  the story moves on to WHITE_HELP (WHITE_HELP)
+PASS  the scene finished
+--- fragments
+PASS  White Smile is with the player
+PASS  three fragments given (3)
+PASS  its body thickens (0.15 -> 0.81)
+PASS  it asks to be shown home
+--- lead home
+--- village chapter
+PASS  White Smile now knows where the player lives
+PASS  the story moves to the village (VILLAGE)
+PASS  two ritual threads lie at their feet
+--- villagers
+--- marked
+PASS  two villagers are marked (2)
+PASS  both of them farmers
+--- the thread
+PASS  the thread does nothing to an unmarked villager
+PASS  the first part was taken
+PASS  the villager is not killed
+PASS  only hollowed
+PASS  slow and quiet for a while
+PASS  and the part is on the ground
+--- a killing
+PASS  killing one is remembered
+PASS  White Smile noticed
+PASS  the part still counts
+--- hollow recovers
+PASS  hollowed villagers come back to themselves
+--- to the bell
+--- bell chapter
+PASS  both parts in hand: the bell chapter (BELL)
+PASS  a room was dug under the bell
+PASS  under the bell that was there, not somewhere else
+PASS  a chest down there holds the forgotten map
+PASS  and the place it leads to exists (101 36 -113)
+--- the map
+PASS  unfolding it makes a real filled map
+PASS  marked as the forgotten map
+PASS  with a cross drawn on it
+--- cave chapter
+PASS  holding the map: the cave chapter (CAVE)
+--- wrong place
+PASS  the second ritual refuses the wrong altar
+--- go to the cave
+--- second ritual
+PASS  the cave was found
+PASS  deep underground
+PASS  the cave already has its circle
+PASS  the second ritual starts
+--- white made whole
+PASS  White Smile is complete
+PASS  fully materialized
+--- second summoning
+PASS  the story reaches the second summoning (SECOND_SUMMONING)
+--- betrayal
+--- betrayal chapter
+PASS  after a while: BETRAYAL
+PASS  White Smile is turning
+--- it stops pretending
+PASS  the betrayal happens
+PASS  stage BETRAYAL
+--- truth
+PASS  the conflict continues: TRUTH
+PASS  White Smile stalks (STALKING)
+PASS  and the book can still be sealed
+--- guidance
+PASS  Black Smile has somewhere to lead the player
+--- danger
+PASS  much later: DANGER
+--- it reaches you
+      white alive false, leaving true, phase HOSTILE, distance 2.00, observed false
+PASS  in the dark stage White Smile can hurt the player (20.00 -> 15.00)
+PASS  and remembers doing it
+--- seal
+PASS  three torn pages, a relic and ash start the seal
+--- ending
+PASS  the story ended
+PASS  a villager died on the way, so the ending is Margins (4)
+PASS  chapter FINAL
+PASS  both of them are gone
+--- other endings
+PASS  default: Sealed
+PASS  listened to Black and never struck it: Understood
+PASS  struck it once: Sealed
+--- save and reload
+PASS  the state file exists
+PASS  chapter survives a reload
+PASS  the ending survives
+PASS  White Smile's memory survives
+PASS  Black Smile's memory survives
+PASS  pending world changes survive (1)
+PASS  and can still be undone after the reload
+--- director timing
+--- timing result
+      director: 0.015 ms per tick over 401 ticks, 1 encounters ran by themselves
+      paused: "", running null
+      tension 0.48, stage WARNINGS, last failure DOOR_AJAR: no closed door out of sight, recent [HOME_CHANGED]
+PASS  the director costs under a millisecond per tick
+PASS  and, left alone, it started something by itself
+
+SUMMARY: 146/146 checks passed, 0 failed

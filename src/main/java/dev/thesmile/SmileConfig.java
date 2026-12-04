@@ -23,11 +23,10 @@ public final class SmileConfig {
     public boolean enabled = true;
     /** It cannot be killed by weapons. Only /kill reaches it. */
     public boolean invulnerable = true;
-    /** Hard cap on how many of them may exist at once. */
-    public int maxEntities = 2;
-    /** Percent chance per spawn roll (~every 30s per player) to begin an encounter. */
-    public float spawnChancePercent = 14.0f;
-    /** How long the world stays quiet after a close encounter, in minutes. */
+    /**
+     * How long the world stays quiet after an encounter, in minutes, early in
+     * the story. Later stages shorten the quiet in proportion.
+     */
     public int quietMinutesAfterEncounter = 6;
     /** Seconds after joining (or respawning) before it is allowed to find you. */
     public int graceSeconds = 90;
@@ -70,9 +69,7 @@ public final class SmileConfig {
     }
 
     private void clamp() {
-        maxEntities = Math.max(0, Math.min(8, maxEntities));
-        spawnChancePercent = Math.max(0.0f, Math.min(100.0f, spawnChancePercent));
-        quietMinutesAfterEncounter = Math.max(0, Math.min(60, quietMinutesAfterEncounter));
+        quietMinutesAfterEncounter = Math.max(1, Math.min(60, quietMinutesAfterEncounter));
         graceSeconds = Math.max(0, Math.min(1800, graceSeconds));
         intensity = Math.max(0.1f, Math.min(4.0f, intensity));
         volume = Math.max(0.0f, Math.min(4.0f, volume));

@@ -149,7 +149,9 @@ public final class EncounterDirector {
                 0.0f, 1.0f);
 
         // The quiet after something happened grows shorter as the story escalates.
-        long gap = (long) (20L * 60L * Math.max(1.5, 5.0 - 0.45 * situation.stage().level())
+        // Six minutes is the default quiet; the setting scales the whole curve.
+        double quiet = SmileConfig.INSTANCE.quietMinutesAfterEncounter / 6.0;
+        long gap = (long) (20L * 60L * Math.max(1.5, 5.0 - 0.45 * situation.stage().level()) * quiet
                 / Math.max(0.25f, SmileConfig.INSTANCE.intensity));
         if (situation.chapter() == Chapter.FINAL && story.ending != 3) {
             gap *= 5L; // an epilogue, not a sequel

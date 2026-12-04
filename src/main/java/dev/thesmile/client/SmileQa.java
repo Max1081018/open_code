@@ -81,6 +81,12 @@ public final class SmileQa {
         if (client.world != null && enabled()) {
             // Clean frames: no hotbar, no hand, as with F1.
             client.options.hudHidden = true;
+            // A scripted run cannot answer a menu: anything that opens (and
+            // would pause the integrated server) is logged and closed.
+            if (client.currentScreen != null) {
+                TheSmile.LOGGER.info("[THE SMILE QA] closing screen {}", client.currentScreen.getClass().getName());
+                client.setScreen(null);
+            }
         }
         if (stopIn < 0) {
             return;

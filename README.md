@@ -50,7 +50,7 @@ first minutes are quiet, then the book turns up near you. Everything after that
 follows from what you do with it.
 
 `config/thesmile.json` holds the tunables (`enabled`, `intensity`,
-`graceSeconds`, `quietMinutesAfterEncounter`, `maxEntities`, `hudEffects`,
+`graceSeconds`, `quietMinutesAfterEncounter`, `hudEffects`,
 `volume`, `debug`). The defaults are the intended experience.
 
 Both entities and every item are in the creative tab **The Smile**, including a
@@ -187,58 +187,67 @@ Four endings, chosen by what you did, not by a menu:
 
 ## Verification
 
-The project builds and is tested headlessly against a live dedicated server, because
-the verification container has no GPU and therefore no OpenGL 3.2 context.
+### Headless (dedicated server, the whole story)
 
 ```bash
 THESMILE_QA_HEADLESS=1 ./gradlew runServer
 ```
 
-It creates a flat arena and a sealed two-chamber cave, spawns a real player entity,
-runs the actual brain and director, and writes `run/thesmile_qa_headless.txt`. The
-last run: **100/100 checks passed, 0 exceptions**, covering
+Builds a test arena and a sealed cave, adds a real `ServerPlayerEntity` driven
+by the actual director, and plays the story start to finish. The report goes to
+`run/thesmile_qa_headless.txt`. Last three consecutive runs: **146/146 checks passed** each. It covers:
 
-- spawn, freezing while observed, moving only while unobserved,
-- memory of sightings, stalking distance and movement,
-- interference with a hidden trapdoor,
-- hunting and the grab, memory surviving save/reload,
-- presence and attention,
-- place memory (visits, mining, building) surviving a world save and reload,
-- a body placed in sight at the edge of a sightline and removed on its own,
-- roof/presence/particle/digging events,
-- underground detection, cave sign placement and sign text,
-- chat output, material footstep resolution and sound scheduling,
-- the whole story: book pickup and open, material gathering, altar and cave
-  altars, both rituals and both chapter jumps, the village quest, the bell
-  chamber and The Forgotten Map, White Smile, the betrayal, warnings,
-  dialogue delivery, story persistence across a save and reload, and the ending,
-- the book landing in front of the player, inside the view and within 4.5 blocks,
-- the book surviving a death exactly once and coming back if it was completely
-  gone,
-- the glow of the ritual stones and the altar, the five new sounds, and the
-  automatic grade (night closes the fog in, morning is open and warm, noon is
-  neutral, night air stays a cool blue rather than flat black).
+- Black Smile arriving, watching, warning (word and gesture), being struck and
+  vanishing; White Smile following as a companion.
+- All eight horror stages, the intent classifier, conversations, a pending
+  question being answered, earshot, Black interrupting.
+- Encounter scoring, every encounter forced on the surface and underground, no
+  immediate repeats, a door left ajar and put back, home changed and restored,
+  signs.
+- The book; the first ritual (refused without a circle, the two-headed vessel,
+  the split); torn pages; the village (marking, the thread, Hollow villagers
+  recovering, a killing being noticed); the bell, the real map, the wrong place,
+  the cave, the second ritual; the betrayal, the truth, Black's guidance, the
+  danger phase and White's strike; the sealing and all four endings.
+- Save and reload of all story state.
+- Director cost (about 0.014 ms per tick) and the director starting an encounter
+  by itself when left alone.
 
-Not verified, and not claimed: rendering, HUD effects, animation timing and the
-audio mix have never been seen or heard, because no graphical client can start in
-this environment.
-
-For a machine with a display, a client-side scenario harness exists that captures
-real screenshots at exact moments:
+### Client (real rendering, screenshots)
 
 ```bash
 THESMILE_QA=1 ./gradlew runClient --args="--quickPlaySingleplayer <world>"
 ```
 
-Screenshots are written to `run/screenshots/thesmile/`.
+Builds a set at dusk, then poses Black (close, far, at night, every warning
+gesture), White in each phase, the vessel joined and splitting, Black stepping
+between them, the particles and the static effect, and finally a live Black
+warning with its AI running. Frames are read from the real framebuffer into
+`run/screenshots/thesmile/`. It was run here under Xvfb with Mesa software
+rendering: all 23 frames were captured with no errors, and they show both
+faces matching the reference images, upright in every phase.
 
-## Limitations
+The same run wrote OpenAL's output to a WAV file through the `wave` driver
+(`~/.alsoftrc`). That file has sound in 61 of its 88 seconds, with peaks at the
+appear, warning and vanish moments, and the log shows no missing or failed mod
+sounds. The audio was measured, not listened to.
 
-- World manipulation is deliberately limited to doors, trapdoors, gates, levers,
-  sound and cave signs. It never breaks player builds and never edits blocks you
-  placed.
-- Unnatural tunnel generation is not implemented. Carving new geometry near an
-  arbitrary base risks destroying builds, which the design forbids; caves are
-  used instead of rewritten.
+The frames from the last run are in `docs/screenshots/`, and both reports are in
+`docs/thesmile_qa_headless.txt` and `docs/thesmile_qa_client.txt`.
+
+## Known limitations
+
+- Rendering was checked with Mesa software OpenGL under Xvfb, not on a GPU. The
+  shaders used are vanilla render layers, so no difference is expected.
+- The sounds are synthesised offline. They are original, but they are not
+  studio-recorded foley.
+- Dialogue is a classifier and a written line bank, not a language model. It
+  understands the phrasings it was written for, and answers anything else in
+  character without really understanding it.
+- Multiplayer: each player has their own story, chapter and stage. The two
+  entities are per-player, so two players near each other can each see their
+  own Black or White.
+- The sealing ritual and the epilogue are short compared with the middle of the
+  story.
 - `legacy/` contains the earlier prototype from this repository and is not
   compiled or included in the jar.

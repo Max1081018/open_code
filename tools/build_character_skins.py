@@ -124,28 +124,26 @@ def black_face_cells(variant):
             for hx in (-1, 0, 1, 2):
                 out[(col * S + hx, 3 * S + 1)] = halo1 if hx in (-1, 2) else eye_core
 
-    # The grin: corners turned up at row 4, a full row at 5, a narrower row
-    # at 6, with two dark notches between the teeth.
+    # The grin, traced from the reference at the texture's full resolution
+    # (16x16 on the face): a single white crescent - one raised point at each
+    # corner, a stepped curve down, a solid lower band - with two thin fangs of
+    # darkness hanging into the band from the open mouth above it. No second
+    # row of teeth, no grey seam: the reference has neither.
     if variant != "blank":
-        for col in (1, 6):
-            for dx in range(S):
-                for dy in range(S):
-                    out[(col * S + dx, 4 * S + dy)] = grin
-        for col in range(1, 7):
-            for dx in range(S):
-                for dy in range(S):
-                    out[(col * S + dx, 5 * S + dy)] = grin
-        for col in range(2, 6):
-            for dx in range(S):
-                for dy in range(S):
-                    out[(col * S + dx, 6 * S + dy)] = grin_low if dy == 1 else grin
-        # Fang notches hanging into the teeth from the top lip.
-        out[(6, 5 * S)] = gap
-        out[(9, 5 * S)] = gap
-        # A seam between upper and lower teeth that stops short of the corners.
-        for x in range(5, 11):
-            if x not in (6, 9):
-                out[(x, 6 * S)] = (150, 150, 146, 255)
+        grin_rows = {
+            10: [(2, 2), (13, 13)],
+            11: [(3, 5), (10, 12)],
+            12: [(4, 11)],
+            13: [(5, 10)],
+        }
+        for y, spans in grin_rows.items():
+            for x0, x1 in spans:
+                for x in range(x0, x1 + 1):
+                    out[(x, y)] = grin
+        # The open mouth above the band stays dark, and two fangs of it hang
+        # down into the teeth.
+        out[(6, 12)] = gap
+        out[(9, 12)] = gap
     return out
 
 

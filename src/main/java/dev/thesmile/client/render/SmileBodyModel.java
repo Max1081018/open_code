@@ -70,7 +70,20 @@ public class SmileBodyModel<T extends SmileBodyEntity> extends PlayerEntityModel
             // Its feet do not quite touch anything.
             limbDistance *= 0.25f;
         }
+        // One model instance draws every body of a type, and vanilla never
+        // resets these: everything below adds to them, so start from zero or
+        // the offsets pile up frame after frame (and from one body to the next).
+        this.head.roll = 0.0f;
+        this.body.yaw = 0.0f;
+        this.body.roll = 0.0f;
+        this.rightArm.roll = 0.0f;
+        this.leftArm.roll = 0.0f;
+        this.rightArm.yaw = 0.0f;
+        this.leftArm.yaw = 0.0f;
         super.setAngles(entity, limbAngle, limbDistance, age, headYaw, headPitch);
+        this.body.pitch = 0.0f;
+        this.rightArm.pivotY = 2.0f;
+        this.leftArm.pivotY = 2.0f;
 
         // Stiff, long arms that barely swing.
         float swing = black ? 0.3f : wrong ? 0.45f : 0.7f;

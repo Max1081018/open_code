@@ -274,25 +274,48 @@ public final class SmileSenses {
         Random random = world.getRandom();
         boolean below = searchBelow(world, player);
         Vec3d eye = player.getEyePos();
+        // Random first, so it is never in the same place twice...
         for (int attempt = 0; attempt < 40; attempt++) {
             double angle = random.nextDouble() * Math.PI * 2.0;
             double radius = minDistance + random.nextDouble() * Math.max(0.6, maxDistance - minDistance);
-            int x = MathHelper.floor(player.getX() + Math.cos(angle) * radius);
-            int z = MathHelper.floor(player.getZ() + Math.sin(angle) * radius);
-            BlockPos feet = floorAt(world, x, z, player.getBlockY(), below);
-            if (feet == null) {
-                continue;
+            BlockPos feet = spotAt(world, player, eye, angle, radius, below, cone, wantLine);
+            if (feet != null) {
+                return feet;
             }
-            Vec3d candidate = new Vec3d(x + 0.5, feet.getY() + 1.2, z + 0.5);
-            if (inViewCone(player, candidate, cone)) {
-                continue;
+        }
+        // ...then a sweep, because in a narrow tunnel the only good places are a
+        // sliver of the circle that random tries keep missing.
+        double offset = random.nextDouble() * Math.PI * 2.0;
+        for (int ring = 0; ring < 3; ring++) {
+            double radius = minDistance + (maxDistance - minDistance) * (ring + 0.5) / 3.0;
+            for (int step = 0; step < 64; step++) {
+                double angle = offset + step * Math.PI * 2.0 / 64.0;
+                BlockPos feet = spotAt(world, player, eye, angle, radius, below, cone, wantLine);
+                if (feet != null) {
+                    return feet;
+                }
             }
-            if (clearLine(world, eye, candidate, null) != wantLine) {
-                continue;
-            }
-            return feet;
         }
         return null;
+    }
+
+    @Nullable
+    private static BlockPos spotAt(ServerWorld world, ServerPlayerEntity player, Vec3d eye, double angle,
+                                   double radius, boolean below, double cone, boolean wantLine) {
+        int x = MathHelper.floor(player.getX() + Math.cos(angle) * radius);
+        int z = MathHelper.floor(player.getZ() + Math.sin(angle) * radius);
+        BlockPos feet = floorAt(world, x, z, player.getBlockY(), below);
+        if (feet == null) {
+            return null;
+        }
+        Vec3d candidate = new Vec3d(x + 0.5, feet.getY() + 1.2, z + 0.5);
+        if (inViewCone(player, candidate, cone)) {
+            return null;
+        }
+        if (clearLine(world, eye, candidate, null) != wantLine) {
+            return null;
+        }
+        return feet;
     }
 
     /**

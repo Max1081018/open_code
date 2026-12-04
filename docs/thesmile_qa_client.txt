@@ -1,0 +1,74 @@
+travelled to 642, 63, 635
+travel ok
+stage at 642, 63, 635
+stage ok
+shot 00_stage_dusk
+shot empty ok
+black ok
+shot 01_black_close
+shot black ok
+black tilt ok
+shot 02_black_head_tilt
+shot tilt ok
+black stop ok
+shot 03_black_palm_stop
+shot stop ok
+black point ok
+shot 04_black_point
+shot point ok
+black shake ok
+shot 05_black_shake_head
+shot shake ok
+black behind ok
+shot 06_black_look_behind
+shot behind ok
+black far ok
+shot 07_black_far
+shot far ok
+night ok
+shot 08_black_far_night
+shot night ok
+black night close ok
+shot 09_black_close_night
+shot night close ok
+dusk ok
+white spectral ok
+shot 10_white_spectral
+shot spectral ok
+white beckon ok
+shot 11_white_beckon
+shot beckon ok
+white complete ok
+shot 12_white_complete
+shot complete ok
+white turning ok
+shot 13_white_turning
+shot turning ok
+white hostile ok
+shot 14_white_hostile
+shot hostile ok
+white reach ok
+shot 15_white_reach
+shot reach ok
+vessel ok
+shot 16_vessel_joined
+shot vessel ok
+vessel split ok
+shot 17_vessel_splitting
+shot split ok
+pair ok
+shot 18_black_between
+shot pair ok
+particles ok
+shot 19_particles
+shot particles ok
+static ok
+shot 20_cinematic_static
+shot static ok
+live black mode WARN
+live warning ok
+shot 21_black_live_warning
+shot warning ok
+vanish ok
+shot 22_black_vanishing
+shot vanish ok
