@@ -1,2 +1,3 @@
 artifacts/ export-ignore
 build/ export-ignore
+docs/screenshots/ export-ignore
