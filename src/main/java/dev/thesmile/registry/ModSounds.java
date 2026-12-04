@@ -7,57 +7,69 @@ import net.minecraft.sound.SoundEvent;
 import net.minecraft.util.Identifier;
 
 /**
- * All of the mod's audio. Every sound here was synthesised for this mod, not
- * sampled from anywhere, and every one of them is quiet on purpose: the horror
- * comes from almost not hearing something.
+ * All of the mod's audio. Every file was synthesised for this mod by
+ * {@code tools/build_horror_sounds.py} (noise, oscillators, filters and a
+ * synthetic reverb), so nothing is sampled or borrowed. Most events have
+ * several variants so no single sound becomes recognisable through repetition.
  */
 public final class ModSounds {
-    /** Its footstep. Barely audible, and wrong. */
-    public static final SoundEvent STEP = register("step");
-    /** Slow, too regular breathing. */
-    public static final SoundEvent BREATH = register("breath");
-    /** Low distant rumble that could be anything. */
-    public static final SoundEvent DISTANT = register("distant");
-    /** A whisper where nobody is standing. */
-    public static final SoundEvent WHISPER = register("whisper");
-    /** The rare sting when it is right there. */
-    public static final SoundEvent STING = register("sting");
-    /** A low swell when it starts watching. */
-    public static final SoundEvent OBSERVE_START = register("observe_start");
-    /** The quiet click of it deciding to stop watching. */
-    public static final SoundEvent OBSERVE_END = register("observe_end");
-    /** Rising pressure when it starts hunting. */
-    public static final SoundEvent HUNT = register("hunt");
-    /** Downward sweep as it leaves. */
-    public static final SoundEvent VANISH = register("vanish");
-    /** Barely-there air tone when it is close. */
-    public static final SoundEvent PRESENCE = register("presence");
-    /** The sound a face makes when nothing is behind it. */
-    public static final SoundEvent SILENCE = register("silence");
-    /** White Smile, talking just under the edge of hearing. */
-    public static final SoundEvent WHITE_WHISPER = register("white_whisper");
-    /** A white step, which is almost the same sound as a black one. */
-    public static final SoundEvent WHITE_STEP = register("white_step");
-    /** White Smile leaving, which does not sound like the black one leaving. */
-    public static final SoundEvent WHITE_VANISH = register("white_vanish");
-    /** The room tone at an altar. Low, regular, wrong. */
-    public static final SoundEvent RITUAL_HUM = register("ritual_hum");
-    /** Black Smile trying to warn somebody who cannot understand it. */
+    // ---------------------------------------------------------- ambience
+    public static final SoundEvent AMB_WHISPER = register("amb_whisper");
+    public static final SoundEvent AMB_WIND = register("amb_wind");
+    public static final SoundEvent AMB_CAVE = register("amb_cave");
+    public static final SoundEvent AMB_DRONE = register("amb_drone");
+    public static final SoundEvent AMB_DISTANT = register("amb_distant");
+    public static final SoundEvent AMB_DISTORTION = register("amb_distortion");
+
+    // ------------------------------------------------------- black smile
+    public static final SoundEvent BLACK_STEP = register("black_step");
+    public static final SoundEvent BLACK_BREATH = register("black_breath");
+    public static final SoundEvent BLACK_VOCAL = register("black_vocal");
     public static final SoundEvent BLACK_WARN = register("black_warn");
-    /** A bell, under the ground, that nobody rang. */
-    public static final SoundEvent BELL_TONE = register("bell_tone");
-    /** Your own heartbeat, a little too fast for the situation. */
+    public static final SoundEvent BLACK_APPEAR = register("black_appear");
+    public static final SoundEvent BLACK_VANISH = register("black_vanish");
+    public static final SoundEvent BLACK_SCRATCH = register("black_scratch");
+    public static final SoundEvent BLACK_DRAG = register("black_drag");
+    public static final SoundEvent BLACK_KNOCK = register("black_knock");
+
+    // ------------------------------------------------------- white smile
+    public static final SoundEvent WHITE_STEP = register("white_step");
+    public static final SoundEvent WHITE_WHISPER = register("white_whisper");
+    public static final SoundEvent WHITE_BREATH = register("white_breath");
+    public static final SoundEvent WHITE_HUM = register("white_hum");
+    public static final SoundEvent WHITE_APPEAR = register("white_appear");
+    public static final SoundEvent WHITE_VANISH = register("white_vanish");
+    public static final SoundEvent WHITE_LAUGH = register("white_laugh");
+    public static final SoundEvent WHITE_SHRIEK = register("white_shriek");
+    public static final SoundEvent WHITE_CLOSE = register("white_close");
+
+    // ------------------------------------------------------------- world
+    public static final SoundEvent DOOR_CREAK = register("door_creak");
+    public static final SoundEvent OBJECT_MOVE = register("object_move");
+    public static final SoundEvent SIGN_APPEAR = register("sign_appear");
+    public static final SoundEvent IMPACT_FAR = register("impact_far");
+    public static final SoundEvent DIG_FAR = register("dig_far");
+
+    // ------------------------------------------------------------ ritual
+    public static final SoundEvent RITUAL_BUILD = register("ritual_build");
+    public static final SoundEvent RITUAL_OFFER = register("ritual_offer");
+    public static final SoundEvent RITUAL_WHISPERS = register("ritual_whispers");
+    public static final SoundEvent RITUAL_ENERGY = register("ritual_energy");
+    public static final SoundEvent RITUAL_SURGE = register("ritual_surge");
+    public static final SoundEvent RITUAL_SPLIT = register("ritual_split");
+    public static final SoundEvent RITUAL_TRANSFORM = register("ritual_transform");
+    public static final SoundEvent RITUAL_SEAL = register("ritual_seal");
+    public static final SoundEvent BELL_UNDER = register("bell_under");
+
+    // ------------------------------------------------------------ shared
+    public static final SoundEvent STING = register("sting");
     public static final SoundEvent HEARTBEAT = register("heartbeat");
-    /** The altar waking up when a ritual really begins. */
-    public static final SoundEvent RITUAL_START = register("ritual_start");
-    /** The moment White Smile is called out of the second altar. */
-    public static final SoundEvent WHITE_SUMMON = register("white_summon");
-    /** Morning arriving: warm, open, as if nothing had happened. */
-    public static final SoundEvent DAWN = register("dawn");
-    /** The light going: low, cold, and closer than the horizon. */
-    public static final SoundEvent NIGHTFALL = register("nightfall");
-    /** A page turning in a book that should have been closed. */
+    public static final SoundEvent PRESENCE = register("presence");
+    public static final SoundEvent OBSERVE = register("observe_start");
+    public static final SoundEvent SILENCE = register("silence");
     public static final SoundEvent BOOK_OPEN = register("book_open");
+    public static final SoundEvent DAWN = register("dawn");
+    public static final SoundEvent NIGHTFALL = register("nightfall");
 
     private ModSounds() {
     }

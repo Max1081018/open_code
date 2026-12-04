@@ -75,7 +75,14 @@ public final class SmileStructures {
 
     // ----------------------------------------------------------- bell chamber
 
-    /** Builds a room under the nearest bell, with a map in a chest. */
+    /**
+     * Builds a sealed room under the nearest bell, with the map in a chest.
+     * <p>
+     * The room sits well below the bell, with solid ground between its ceiling
+     * and the village, so nothing at the surface changes except a trapdoor two
+     * blocks from the bell. Chests, beds and other block entities in the way are
+     * left exactly as they were.
+     */
     public static boolean bellChamber(ServerWorld world, ServerPlayerEntity player) {
         BlockPos bell = findBell(world, player);
         if (bell == null) {
@@ -84,25 +91,35 @@ public final class SmileStructures {
         if (bell == null) {
             return false;
         }
-
-        BlockPos room = bell.down(4);
-        force(world, room, true);
+        force(world, bell, true);
+        int floorY = bell.getY() - 1;
+        while (floorY > world.getBottomY() + 12
+                && !world.getBlockState(new BlockPos(bell.getX(), floorY, bell.getZ())).isSolidBlock(world,
+                new BlockPos(bell.getX(), floorY, bell.getZ()))) {
+            floorY--;
+        }
+        BlockPos room = new BlockPos(bell.getX(), floorY - 7, bell.getZ());
         room(world, room, 3, 4);
 
-        BlockPos chestPos = room;
+        BlockPos chestPos = room.add(-2, 0, 0);
         world.setBlockState(chestPos, Blocks.CHEST.getDefaultState(), Block.NOTIFY_ALL);
         if (world.getBlockEntity(chestPos) instanceof Inventory chest) {
             chest.setStack(0, new ItemStack(ModItems.FORGOTTEN_MAP, 1));
-            chest.setStack(1, new ItemStack(ModItems.SEALED_ASH, 3));
-            chest.setStack(2, new ItemStack(ModItems.RITUAL_STONE, 8));
+            chest.setStack(1, new ItemStack(ModItems.SEALED_ASH, 2));
+            chest.setStack(2, new ItemStack(ModItems.BOUND_ESSENCE, 2));
         }
-
-        // Two lanterns, so the player can read the map when they find it.
-        world.setBlockState(room.add(-3, 1, -3), Blocks.LANTERN.getDefaultState(), Block.NOTIFY_ALL);
-        world.setBlockState(room.add(3, 1, 3), Blocks.LANTERN.getDefaultState(), Block.NOTIFY_ALL);
+        // Whoever read the book before you got this far.
+        world.setBlockState(room.add(-2, 0, -2), Blocks.SKELETON_SKULL.getDefaultState(), Block.NOTIFY_ALL);
+        world.setBlockState(room.add(-3, 1, -3), Blocks.SOUL_LANTERN.getDefaultState(), Block.NOTIFY_ALL);
+        world.setBlockState(room.add(3, 1, 3), Blocks.SOUL_LANTERN.getDefaultState(), Block.NOTIFY_ALL);
 
         shaft(world, room, 3);
-        force(world, room, false);
+        force(world, bell, false);
+
+        SmileStory story = dev.thesmile.ai.SmileDirector.story(player);
+        story.bellX = bell.getX();
+        story.bellY = bell.getY();
+        story.bellZ = bell.getZ();
         return true;
     }
 
@@ -168,10 +185,8 @@ public final class SmileStructures {
             int y = 26 + random.nextInt(12);
 
             BlockPos center = new BlockPos(x, y, z);
-            if (!world.isChunkLoaded(x >> 4, z >> 4)) {
-                // The room is built from scratch, so a chunk that has never been
-                // loaded is fine: force it, build it, and let it unload again.
-            }
+            // The room is built from scratch, so a chunk that has never been
+            // loaded is fine: it is forced, built, and let go again.
             force(world, center, true);
             room(world, center, 5, 5);
 
@@ -185,6 +200,12 @@ public final class SmileStructures {
                     }
                 }
             }
+            // Four candles, which go out one by one during the second ritual.
+            for (int[] corner : new int[][]{{2, 2}, {-2, 2}, {2, -2}, {-2, -2}}) {
+                world.setBlockState(center.add(corner[0], 0, corner[1]), Blocks.WHITE_CANDLE.getDefaultState()
+                        .with(net.minecraft.block.CandleBlock.CANDLES, 3)
+                        .with(net.minecraft.block.CandleBlock.LIT, true), Block.NOTIFY_ALL);
+            }
             world.setBlockState(center.add(-5, 1, -5), Blocks.SOUL_LANTERN.getDefaultState(), Block.NOTIFY_ALL);
             world.setBlockState(center.add(5, 1, 5), Blocks.SOUL_LANTERN.getDefaultState(), Block.NOTIFY_ALL);
             world.setBlockState(center.add(-5, 1, 5), Blocks.SOUL_LANTERN.getDefaultState(), Block.NOTIFY_ALL);
@@ -194,10 +215,8 @@ public final class SmileStructures {
             world.setBlockState(chestPos, Blocks.CHEST.getDefaultState(), Block.NOTIFY_ALL);
             if (world.getBlockEntity(chestPos) instanceof Inventory chest) {
                 chest.setStack(0, new ItemStack(ModItems.BOUND_ESSENCE, 2));
-                chest.setStack(1, new ItemStack(ModItems.RITUAL_THREAD, 2));
-                chest.setStack(2, new ItemStack(ModItems.HOLLOW_RELIC, 1));
-                chest.setStack(3, new ItemStack(ModItems.PALE_FRAGMENT, 2));
-                chest.setStack(4, new ItemStack(ModItems.SEALED_ASH, 2));
+                chest.setStack(1, new ItemStack(ModItems.HOLLOW_RELIC, 1));
+                chest.setStack(2, new ItemStack(ModItems.SEALED_ASH, 2));
             }
 
             shaft(world, center, 5);
@@ -270,7 +289,8 @@ public final class SmileStructures {
                     boolean edge = Math.abs(dx) > radius || Math.abs(dz) > radius
                             || dy == -1 || dy == height;
                     BlockPos pos = center.add(dx, dy, dz);
-                    if (world.getBlockState(pos).getBlock() == Blocks.BEDROCK) {
+                    if (world.getBlockState(pos).getBlock() == Blocks.BEDROCK
+                            || world.getBlockEntity(pos) != null) {
                         continue;
                     }
                     world.setBlockState(pos, edge

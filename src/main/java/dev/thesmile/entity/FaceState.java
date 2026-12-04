@@ -4,35 +4,34 @@ import dev.thesmile.TheSmile;
 import net.minecraft.util.Identifier;
 
 /**
- * The face is the only part of it that is ever clearly readable, and the face is
- * not stable.
- * <p>
- * The default is exactly what people describe when they try to explain it: two
- * dark red eyes and a wide white grin made of disconnected pixel strokes. The
- * eyes can turn white, they can shut, and the whole face can simply stop being
- * there.
- * <p>
- * These are real textures swapped at runtime on the normal Steve skin layout,
- * which is how the facial animation is done: the head never changes shape.
+ * Black Smile's face. The head never changes shape; the face is a texture
+ * swapped at runtime, with a separate emissive layer so the eyes and the grin
+ * glow in the dark while the body stays a hole in the scenery.
  */
 public enum FaceState {
-    /** Dark red eyes, white grin. The default. */
-    RED("face_red"),
+    /** Glowing red eyes, wide white grin. The default, as in the reference. */
+    RED("black_smile_red"),
     /** Small white eyes, same grin. Rare, and worse. */
-    WHITE("face_white"),
+    WHITE("black_smile_white"),
     /** Eyes become thin lines. The grin does not move. */
-    BLINK("face_blink"),
+    BLINK("black_smile_blink"),
     /** No eyes, no mouth. Nothing where the face should be. */
-    BLANK("face_blank");
+    BLANK("black_smile_blank");
 
     private final Identifier texture;
+    private final Identifier glow;
 
     FaceState(String file) {
         this.texture = TheSmile.id("textures/entity/" + file + ".png");
+        this.glow = TheSmile.id("textures/entity/" + file + "_glow.png");
     }
 
     public Identifier texture() {
         return this.texture;
+    }
+
+    public Identifier glow() {
+        return this.glow;
     }
 
     public byte id() {

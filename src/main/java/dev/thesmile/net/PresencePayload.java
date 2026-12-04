@@ -7,13 +7,19 @@ import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.network.packet.CustomPayload;
 
 /**
- * Server -> client: how much of a presence there is right now.
- * <p>
- * The client is told a single number between 0 and 1, plus a short glitch timer.
- * It is never told which state it is in, where it is, or whether the thing it is
- * about to feel is actually there.
+ * Server -> client, four times a second: how much of a presence there is, the
+ * horror stage, and a few bits of context the client ambience needs
+ * ({@link #UNDERGROUND}, {@link #DARK}, {@link #WHITE_NEAR}, {@link #BLACK_NEAR},
+ * {@link #RITUAL}). The client is never told where either of them is.
  */
-public record PresencePayload(float presence, int glitchTicks, boolean near) implements CustomPayload {
+public record PresencePayload(float presence, int glitchTicks, boolean near, int stage, int flags)
+        implements CustomPayload {
+    public static final int UNDERGROUND = 1;
+    public static final int DARK = 2;
+    public static final int WHITE_NEAR = 4;
+    public static final int BLACK_NEAR = 8;
+    public static final int RITUAL = 16;
+
     public static final CustomPayload.Id<PresencePayload> ID =
             new CustomPayload.Id<>(TheSmile.id("presence"));
 
@@ -21,7 +27,13 @@ public record PresencePayload(float presence, int glitchTicks, boolean near) imp
             PacketCodecs.FLOAT, PresencePayload::presence,
             PacketCodecs.VAR_INT, PresencePayload::glitchTicks,
             PacketCodecs.BOOL, PresencePayload::near,
+            PacketCodecs.VAR_INT, PresencePayload::stage,
+            PacketCodecs.VAR_INT, PresencePayload::flags,
             PresencePayload::new);
+
+    public boolean has(int flag) {
+        return (this.flags & flag) != 0;
+    }
 
     @Override
     public CustomPayload.Id<? extends CustomPayload> getId() {

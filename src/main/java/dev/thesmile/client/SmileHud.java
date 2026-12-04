@@ -30,6 +30,8 @@ public final class SmileHud {
             return;
         }
 
+        SmileCinematics.render(context, context.getScaledWindowWidth(), context.getScaledWindowHeight(),
+                tickCounter.getTickDelta(false));
         float presence = SmileClientState.presence();
         int glitch = SmileClientState.glitchTicks();
         if (presence < 0.06f && glitch <= 0) {

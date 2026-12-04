@@ -178,6 +178,47 @@ public final class SmileSenses {
     }
 
     /**
+     * The floor nearest to a height in one column. On the surface this is the
+     * top of the terrain; underground (or when {@code underground} is set) it
+     * scans the column around the reference height instead, so a cave, a mine
+     * or a tunnel gets the same treatment as a forest.
+     */
+    @Nullable
+    public static BlockPos floorAt(ServerWorld world, int x, int z, int referenceY, boolean underground) {
+        if (!world.isChunkLoaded(x >> 4, z >> 4)) {
+            return null;
+        }
+        if (!underground) {
+            int y = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z);
+            if (Math.abs(y - referenceY) <= 14) {
+                BlockPos feet = new BlockPos(x, y, z);
+                if (isStandable(world, feet)) {
+                    return feet;
+                }
+            }
+        }
+        for (int offset = 0; offset <= 6; offset++) {
+            for (int sign = -1; sign <= 1; sign += 2) {
+                BlockPos feet = new BlockPos(x, referenceY + offset * sign, z);
+                if (isStandable(world, feet)) {
+                    return feet;
+                }
+                if (offset == 0) {
+                    break;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Should searches around this player look in their cave rather than on the surface? */
+    public static boolean searchBelow(ServerWorld world, ServerPlayerEntity player) {
+        BlockPos pos = player.getBlockPos();
+        int top = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, pos.getX(), pos.getZ());
+        return top - pos.getY() > 4 || isUnderground(world, pos);
+    }
+
+    /**
      * A place it can stand and watch from: far enough to be a shape rather than a
      * face, with a clear line to the player, and outside where the player is
      * currently looking.
@@ -185,34 +226,7 @@ public final class SmileSenses {
     @Nullable
     public static BlockPos findVantage(ServerWorld world, ServerPlayerEntity player, Entity self,
                                        double minDistance, double maxDistance) {
-        Random random = world.getRandom();
-        Vec3d eye = player.getEyePos();
-        for (int attempt = 0; attempt < 32; attempt++) {
-            double angle = random.nextDouble() * Math.PI * 2.0;
-            double radius = minDistance + random.nextDouble() * Math.max(0.6, maxDistance - minDistance);
-            int x = MathHelper.floor(player.getX() + Math.cos(angle) * radius);
-            int z = MathHelper.floor(player.getZ() + Math.sin(angle) * radius);
-            if (world.isChunkLoaded(x >> 4, z >> 4) == false) {
-                continue;
-            }
-            int y = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z);
-            if (Math.abs(y - player.getY()) > 14) {
-                continue;
-            }
-            BlockPos feet = new BlockPos(x, y, z);
-            if (!isStandable(world, feet)) {
-                continue;
-            }
-            Vec3d candidate = new Vec3d(x + 0.5, y + 1.2, z + 0.5);
-            if (inViewCone(player, candidate, 0.6)) {
-                continue;
-            }
-            if (!clearLine(world, eye, candidate, self)) {
-                continue;
-            }
-            return feet;
-        }
-        return null;
+        return findSpot(world, player, minDistance, maxDistance, 0.6, true);
     }
 
     /**
@@ -222,34 +236,91 @@ public final class SmileSenses {
     @Nullable
     public static BlockPos findHiddenSpot(ServerWorld world, ServerPlayerEntity player, Entity self,
                                           double minDistance, double maxDistance) {
+        return findSpot(world, player, minDistance, maxDistance, 0.35, false);
+    }
+
+    /** A spot in plain sight, inside the player's view: for being seen on purpose. */
+    @Nullable
+    public static BlockPos findVisibleSpot(ServerWorld world, ServerPlayerEntity player,
+                                           double minDistance, double maxDistance) {
         Random random = world.getRandom();
+        boolean below = searchBelow(world, player);
         Vec3d eye = player.getEyePos();
+        Vec3d look = player.getRotationVec(1.0f);
+        double yaw = Math.atan2(look.z, look.x);
         for (int attempt = 0; attempt < 32; attempt++) {
+            double angle = yaw + (random.nextDouble() - 0.5) * 0.9;
+            double radius = minDistance + random.nextDouble() * Math.max(0.6, maxDistance - minDistance);
+            int x = MathHelper.floor(player.getX() + Math.cos(angle) * radius);
+            int z = MathHelper.floor(player.getZ() + Math.sin(angle) * radius);
+            BlockPos feet = floorAt(world, x, z, player.getBlockY(), below);
+            if (feet == null) {
+                continue;
+            }
+            Vec3d candidate = new Vec3d(x + 0.5, feet.getY() + 1.2, z + 0.5);
+            if (clearLine(world, eye, candidate, null)) {
+                return feet;
+            }
+        }
+        return null;
+    }
+
+    private static BlockPos findSpot(ServerWorld world, ServerPlayerEntity player, double minDistance,
+                                     double maxDistance, double cone, boolean wantLine) {
+        Random random = world.getRandom();
+        boolean below = searchBelow(world, player);
+        Vec3d eye = player.getEyePos();
+        for (int attempt = 0; attempt < 40; attempt++) {
             double angle = random.nextDouble() * Math.PI * 2.0;
             double radius = minDistance + random.nextDouble() * Math.max(0.6, maxDistance - minDistance);
             int x = MathHelper.floor(player.getX() + Math.cos(angle) * radius);
             int z = MathHelper.floor(player.getZ() + Math.sin(angle) * radius);
-            if (!world.isChunkLoaded(x >> 4, z >> 4)) {
+            BlockPos feet = floorAt(world, x, z, player.getBlockY(), below);
+            if (feet == null) {
                 continue;
             }
-            int y = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z);
-            if (Math.abs(y - player.getY()) > 16) {
+            Vec3d candidate = new Vec3d(x + 0.5, feet.getY() + 1.2, z + 0.5);
+            if (inViewCone(player, candidate, cone)) {
                 continue;
             }
-            BlockPos feet = new BlockPos(x, y, z);
-            if (!isStandable(world, feet)) {
-                continue;
-            }
-            Vec3d candidate = new Vec3d(x + 0.5, y + 1.2, z + 0.5);
-            if (inViewCone(player, candidate, 0.35)) {
-                continue;
-            }
-            if (clearLine(world, eye, candidate, self)) {
+            if (clearLine(world, eye, candidate, null) != wantLine) {
                 continue;
             }
             return feet;
         }
         return null;
+    }
+
+    /**
+     * The far end of whatever the player is looking down: walks the look
+     * direction until the line is blocked and returns the last floor that is
+     * still in sight. This is how something ends up standing at the end of a
+     * tunnel.
+     */
+    @Nullable
+    public static BlockPos findAlongLook(ServerWorld world, ServerPlayerEntity player,
+                                         double minDistance, double maxDistance) {
+        Vec3d eye = player.getEyePos();
+        Vec3d look = player.getRotationVec(1.0f);
+        Vec3d flat = new Vec3d(look.x, 0.0, look.z);
+        if (flat.lengthSquared() < 0.01) {
+            return null;
+        }
+        flat = flat.normalize();
+        BlockPos best = null;
+        for (double distance = minDistance; distance <= maxDistance; distance += 1.0) {
+            Vec3d point = eye.add(flat.multiply(distance));
+            BlockPos feet = floorAt(world, MathHelper.floor(point.x), MathHelper.floor(point.z),
+                    player.getBlockY(), true);
+            if (feet == null) {
+                continue;
+            }
+            if (!clearLine(world, eye, Vec3d.ofCenter(feet).add(0.0, 0.7, 0.0), null)) {
+                break;
+            }
+            best = feet;
+        }
+        return best;
     }
 
     /** A point that sits between it and the player, at a chosen distance. */

@@ -4,29 +4,43 @@ import dev.thesmile.TheSmile;
 import net.minecraft.util.Identifier;
 
 /**
- * A white head that is physically there, and a body that mostly is not.
+ * How far White Smile has come back into the world.
  * <p>
- * The spectral texture keeps the body at a low alpha and the face fully opaque:
- * the head is the only solid part, which is exactly how it first appears. Once
- * it is complete the texture is opaque, and once it stops pretending it is both
- * opaque and no longer patient.
+ * The ids are stored in saves, so a new phase is appended rather than inserted:
+ * TURNING sits between COMPLETE and HOSTILE in the story, which {@link #stage()}
+ * expresses, but has the id 3.
  */
 public enum WhitePhase {
-    /** Incomplete. A real head on a body that is mostly not there. */
-    SPECTRAL("face_white_spectral"),
-    /** Whole, and quiet about it. */
-    COMPLETE("face_white_body"),
-    /** It has stopped asking. */
-    HOSTILE("face_white_hostile");
+    /** Incomplete: a solid white head on a translucent, fading body. */
+    SPECTRAL("white_smile_spectral", 0),
+    /** Whole, and friendly about it. */
+    COMPLETE("white_smile_complete", 1),
+    /** It has stopped asking. Taller, thinner, the smile too wide. */
+    HOSTILE("white_smile_hostile", 3),
+    /** Still friendly. The face no longer quite agrees with the voice. */
+    TURNING("white_smile_turning", 2);
 
     private final Identifier texture;
+    private final Identifier glow;
+    private final int stage;
 
-    WhitePhase(String file) {
+    WhitePhase(String file, int stage) {
         this.texture = TheSmile.id("textures/entity/" + file + ".png");
+        this.glow = TheSmile.id("textures/entity/" + file + "_glow.png");
+        this.stage = stage;
     }
 
     public Identifier texture() {
         return this.texture;
+    }
+
+    public Identifier glow() {
+        return this.glow;
+    }
+
+    /** Position in the story: 0 spectral, 1 complete, 2 turning, 3 hostile. */
+    public int stage() {
+        return this.stage;
     }
 
     public byte id() {

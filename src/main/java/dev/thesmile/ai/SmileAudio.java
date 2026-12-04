@@ -29,7 +29,7 @@ public final class SmileAudio {
         BlockState state = world.getBlockState(floor);
         BlockSoundGroup group = state.getSoundGroup();
         SoundEvent step = group.getStepSound();
-        return step == null ? ModSounds.STEP : step;
+        return step == null ? ModSounds.BLACK_STEP : step;
     }
 
     /**

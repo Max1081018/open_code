@@ -4,42 +4,42 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import dev.thesmile.SmileConfig;
 import dev.thesmile.TheSmile;
+import dev.thesmile.entity.SmileBodyEntity;
 import dev.thesmile.entity.SmileEntity;
 import dev.thesmile.entity.WhitePhase;
 import dev.thesmile.entity.WhiteSmileEntity;
+import dev.thesmile.item.ModItems;
+import dev.thesmile.net.CinematicPayload;
+import dev.thesmile.net.PresencePayload;
 import dev.thesmile.story.SmileChapterManager;
 import dev.thesmile.story.SmileDialogueManager;
 import dev.thesmile.story.SmileQuests;
 import dev.thesmile.story.SmileRitualManager;
 import dev.thesmile.story.SmileStory;
 import dev.thesmile.story.SmileStructures;
-import dev.thesmile.net.PresencePayload;
-import dev.thesmile.registry.ModEntities;
-import dev.thesmile.registry.ModSounds;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
-import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.minecraft.block.BlockState;
-import net.minecraft.item.BlockItem;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
+import dev.thesmile.story.SmileVillage;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.entity.Entity;
+import net.minecraft.item.BlockItem;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundCategory;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
 import net.minecraft.util.WorldSavePath;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.Difficulty;
-import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
 import java.nio.file.Files;
@@ -51,51 +51,44 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * The director.
+ * The director: runs the story, the pacing and both entities for every player.
  * <p>
- * One intelligence per world is not enough: the world also needs pacing, or the
- * mod becomes a mob that shows up constantly. The director decides how uneasy a
- * player is, when the world is allowed to be quiet, when an encounter may begin,
- * and how much of any of this the client is told.
+ * Per player it keeps a {@link SmileStory} (saved) and a {@link Session}
+ * (transient). Once a second it advances the story and quests, keeps White
+ * Smile's companion body around in the chapters it belongs to, runs the story
+ * beats that are not random (Black Smile guiding the player to a torn page,
+ * stepping between the player and White Smile, the stalking in the last
+ * chapter), and lets the {@link EncounterDirector} decide whether something
+ * happens. Four times a second it tells the client how close a presence is.
  * <p>
- * Attention climbs in darkness and underground and falls in daylight, which is why
- * a lit base genuinely feels safer without ever being perfectly safe. It is
- * persisted to disk, so the pacing survives restarting the world.
+ * Everything is saved to {@code thesmile_state.json} in the world folder, and
+ * every time stored there is world time, so it means the same after a restart.
  */
 public final class SmileDirector {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final Map<UUID, Mind> MINDS = new HashMap<>();
+    private static final Map<UUID, SmileStory> STORIES = new HashMap<>();
+    private static final Map<UUID, SmilePlaces> PLACES = new HashMap<>();
+    private static final Map<UUID, Session> SESSIONS = new HashMap<>();
+    /** Players that are not in the player list (the headless test). */
+    private static final Map<UUID, ServerPlayerEntity> TEST_PLAYERS = new HashMap<>();
 
     private static int tickCounter;
+    @Nullable
     private static MinecraftServer server;
 
     private SmileDirector() {
     }
 
-    /** Everything the director tracks for one player. */
-    static final class Mind {
-        float attention;
-        long quietUntil;
-        long lastEncounter;
+    /** What only matters while the player is online. */
+    static final class Session {
         long joinedAt;
-        long nextRoll;
         int glitchTicks;
         float presence;
-        int encounters;
-        /** Where this player goes, mines and builds, persisted with the world. */
-        final SmilePlaces places = new SmilePlaces();
-        long nextVisitSample;
-        long nextEvent;
-        /** The story this player is actually in, persisted with the world. */
-        SmileStory story = new SmileStory();
         long nextWhite;
-        long nextWarning;
-        /** Where the player last died, so the book can be taken back out of the
-         *  pile before the next player entity is created. */
-        int deathX;
-        int deathY;
-        int deathZ;
-        boolean hasDeathSpot;
+        long nextBeat;
+        long nextIntercept;
+        @Nullable
+        BlockPos death;
     }
 
     public static void init() {
@@ -103,64 +96,47 @@ public final class SmileDirector {
             server = started;
             load(started);
         });
-
         ServerLifecycleEvents.SERVER_STOPPING.register(SmileDirector::save);
-
         ServerTickEvents.END_SERVER_TICK.register(SmileDirector::onServerTick);
 
         ServerWorldEvents.UNLOAD.register((minecraftServer, world) -> {
             SmileIllusions.clear(world);
             SmileDialogueManager.clear(world);
-            SmileRitualManager.clear(world);
         });
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, minecraftServer) -> {
             ServerPlayerEntity player = handler.getPlayer();
-            Mind mind = mind(player);
-            mind.joinedAt = minecraftServer.getTicks();
-            mind.nextRoll = mind.joinedAt + 400L + player.getRandom().nextInt(600);
+            Session session = session(player);
+            session.joinedAt = player.getEntityWorld().getTime();
+            session.nextBeat = session.joinedAt + 1200L;
         });
-
         ServerPlayConnectionEvents.DISCONNECT.register((handler, minecraftServer) ->
-                MINDS.remove(handler.getPlayer().getUuid()));
+                SESSIONS.remove(handler.getPlayer().getUuid()));
 
-        // The book is not a thing you can lose. Whatever happens to the player,
-        // it comes back with them, and the copy that was dropped where they
-        // died is removed so there is never a duplicate.
+        // The book is never lost; see SmileQuests.recoverBook.
         ServerPlayerEvents.COPY_FROM.register((oldPlayer, newPlayer, alive) -> {
-            if (!(newPlayer.getEntityWorld() instanceof ServerWorld world)) {
-                return;
+            if (newPlayer.getEntityWorld() instanceof ServerWorld world) {
+                Session session = session(newPlayer);
+                SmileQuests.recoverBook(world, newPlayer, session.death);
+                session.death = null;
             }
-            Mind mind = mind(newPlayer);
-            BlockPos death = mind.hasDeathSpot
-                    ? new BlockPos(mind.deathX, mind.deathY, mind.deathZ)
-                    : null;
-            mind.hasDeathSpot = false;
-            SmileQuests.recoverBook(world, newPlayer, death);
         });
 
-        // What the player works on is part of what it knows about them. Breaking is
-        // unambiguous; a right click only counts as building when a block is held.
         PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
-            if (!world.isClient() && player instanceof ServerPlayerEntity serverPlayer
-                    && world instanceof ServerWorld serverWorld) {
-                mind(serverPlayer).places.mine(pos);
+            if (player instanceof ServerPlayerEntity serverPlayer && world instanceof ServerWorld serverWorld) {
+                places(serverPlayer).mine(pos);
                 SmileQuests.onBlockBroken(serverWorld, serverPlayer, pos, state);
             }
         });
 
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
-            if (!world.isClient() && hand == Hand.MAIN_HAND
-                    && player instanceof ServerPlayerEntity serverPlayer
+            if (!world.isClient() && hand == Hand.MAIN_HAND && player instanceof ServerPlayerEntity serverPlayer
                     && player.getStackInHand(hand).getItem() instanceof BlockItem) {
-                BlockPos target = hitResult.getBlockPos().offset(hitResult.getSide());
-                mind(serverPlayer).places.build(target);
+                places(serverPlayer).build(hitResult.getBlockPos().offset(hitResult.getSide()));
             }
             return ActionResult.PASS;
         });
 
-        // Talking to White Smile is typing in normal chat. It answers when it
-        // wants to, which is not every time.
         ServerMessageEvents.CHAT_MESSAGE.register((message, sender, params) -> {
             if (sender.getEntityWorld() instanceof ServerWorld world) {
                 String text = message.getContent().getString();
@@ -170,16 +146,9 @@ public final class SmileDirector {
             }
         });
 
-        // Villagers, skeletons and zombies are the only sources of the
-        // ingredients, and only when the story is actually at that point.
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
-            if (entity instanceof ServerPlayerEntity deadPlayer) {
-                Mind mind = mind(deadPlayer);
-                BlockPos spot = deadPlayer.getBlockPos();
-                mind.deathX = spot.getX();
-                mind.deathY = spot.getY();
-                mind.deathZ = spot.getZ();
-                mind.hasDeathSpot = true;
+            if (entity instanceof ServerPlayerEntity dead) {
+                session(dead).death = dead.getBlockPos();
                 return;
             }
             if (source.getAttacker() instanceof ServerPlayerEntity player
@@ -193,460 +162,367 @@ public final class SmileDirector {
 
     private static void onServerTick(MinecraftServer minecraftServer) {
         tickCounter++;
-        if (tickCounter % 600 == 0) {
+        if (tickCounter % 1200 == 0) {
             save(minecraftServer);
         }
-
-        for (ServerPlayerEntity player : minecraftServer.getPlayerManager().getPlayerList()) {
-            tickPlayer(minecraftServer, player);
+        if (tickCounter % 100 == 0) {
+            for (ServerWorld world : minecraftServer.getWorlds()) {
+                SmileTraces.tick(world, false);
+                SmileVillage.tick(world);
+            }
         }
-    }
-
-    private static void tickPlayer(MinecraftServer minecraftServer, ServerPlayerEntity player) {
-        if (player.getEntityWorld() instanceof ServerWorld world) {
-            tickWorld(minecraftServer, player, world);
-        }
-    }
-
-    /**
-     * Runs the per-player simulation for a player that is not in the player list,
-     * which is what the headless test harness uses.
-     */
-    public static void tickFor(ServerPlayerEntity player, ServerWorld world) {
-        MinecraftServer current = server;
-        if (current != null) {
-            tickWorld(current, player, world);
-        }
-    }
-
-    private static void tickWorld(MinecraftServer minecraftServer, ServerPlayerEntity player, ServerWorld world) {
-        Mind mind = mind(player);
-        long now = minecraftServer.getTicks();
-
-        // Unease builds in the dark and underground, and drains in the open.
-        BlockPos pos = player.getBlockPos();
-        boolean dark = SmileSenses.blockLight(world, pos) < 8;
-        boolean night = !world.isDay();
-        boolean deep = pos.getY() < 52;
-
-        float gain = 0.0f;
-        if (dark) {
-            gain += 0.00018f;
-        }
-        if (night && dark) {
-            gain += 0.00016f;
-        }
-        if (deep && dark) {
-            gain += 0.00012f;
-        }
-        if (SmileSenses.isSheltered(world, pos)) {
-            gain += 0.00003f;
-        }
-        float delta = gain - 0.00011f;
-        mind.attention = MathHelper.clamp(
-                mind.attention + delta * SmileConfig.INSTANCE.intensity, 0.0f, 1.0f);
-
-        if (mind.glitchTicks > 0) {
-            mind.glitchTicks--;
-        }
-
-        SmileIllusions.tick(world);
-
-        // The story is a real sequence of events in the world, run from the
-        // same per-player tick, because it is about this player and not about
-        // the server. These are all cheap reads; the expensive work (building
-        // structures) only happens at the exact moment a chapter turns over.
-        if (!mind.story.bookPlaced && now - mind.joinedAt > 80) {
-            mind.story.bookPlaced = SmileStructures.placeBook(world, player);
-        }
-        if (tickCounter % 20 == 0) {
-            SmileRitualManager.tick(world);
+        for (ServerWorld world : minecraftServer.getWorlds()) {
+            SmileIllusions.tick(world);
             SmileDialogueManager.tick(world);
-            SmileQuests.tick(world, player, mind.story);
-            SmileChapterManager.tick(world, player, mind.story);
-            maintainWhite(world, player, mind, now);
-            maybeWarning(world, player, mind, now);
+            SmileRitualManager.tick(world);
+        }
+        for (ServerPlayerEntity player : minecraftServer.getPlayerManager().getPlayerList()) {
+            if (player.getEntityWorld() instanceof ServerWorld world) {
+                tickPlayer(player, world);
+            }
+        }
+    }
+
+    /** Runs one player's simulation; the headless test calls this for its fake player. */
+    public static void tickFor(ServerPlayerEntity player, ServerWorld world) {
+        tickPlayer(player, world);
+    }
+
+    private static void tickPlayer(ServerPlayerEntity player, ServerWorld world) {
+        SmileStory story = story(player);
+        Session session = session(player);
+        long now = world.getTime();
+        story.playTicks++;
+        if (session.glitchTicks > 0) {
+            session.glitchTicks--;
         }
 
-        // Where the player spends their time, sampled rarely: this is what makes a
-        // house feel watched and a mine feel worked months later.
-        if (now >= mind.nextVisitSample) {
-            mind.nextVisitSample = now + 60L;
-            mind.places.visit(pos);
+        if (!story.bookPlaced && now - session.joinedAt > 80 && player.isAlive()) {
+            story.bookPlaced = SmileStructures.placeBook(world, player);
         }
 
-        if (now >= mind.nextEvent) {
-            mind.nextEvent = now + 400L + player.getRandom().nextInt(1100);
-            if (!isQuiet(player) && mind.attention > 0.12f
-                    && player.getRandom().nextFloat() * 100.0f < 40.0f * SmileConfig.INSTANCE.intensity) {
-                SmileEvents.Kind kind = SmileEvents.roll(world, player, sightings(world, player),
-                        mind.places, now, true);
-                if (kind != null) {
-                    glitch(player, 2);
-                    mind.attention = MathHelper.clamp(mind.attention + 0.03f, 0.0f, 1.0f);
+        if ((tickCounter + (player.getId() & 15)) % 20 == 0) {
+            places(player).visit(player.getBlockPos());
+            SmileQuests.tick(world, player, story);
+            SmileChapterManager.tick(world, player, story);
+            if (active(world, player, session, now)) {
+                maintainWhite(world, player, story, session, now);
+                storyBeats(world, player, story, session, now);
+                EncounterDirector.Situation situation = EncounterDirector.read(world, player, story);
+                if (EncounterDirector.pace(situation)) {
+                    EncounterDirector.Encounter encounter = EncounterDirector.run(situation);
+                    if (encounter != null) {
+                        glitch(player, 2);
+                        if (SmileConfig.INSTANCE.debug) {
+                            TheSmile.LOGGER.info("[THE SMILE] encounter {} for {}", encounter,
+                                    player.getName().getString());
+                        }
+                    }
+                }
+            }
+            if (SmileConfig.INSTANCE.debug) {
+                player.sendMessage(net.minecraft.text.Text.literal("[SMILE] " + describe(player)), true);
+            }
+        }
+
+        if (tickCounter % 5 == 0 && player.networkHandler != null && !TEST_PLAYERS.containsKey(player.getUuid())) {
+            float presence = computePresence(player, world, story);
+            session.presence = presence;
+            ServerPlayNetworking.send(player, new PresencePayload(presence, session.glitchTicks, presence > 0.42f,
+                    HorrorStage.of(story).level(), flags(world, player, story)));
+        }
+    }
+
+    /** May anything happen to this player at all right now? */
+    private static boolean active(ServerWorld world, ServerPlayerEntity player, Session session, long now) {
+        return SmileConfig.INSTANCE.enabled && player.isAlive() && !player.isSpectator()
+                && world.getDifficulty() != Difficulty.PEACEFUL
+                && now - session.joinedAt >= SmileConfig.INSTANCE.graceSeconds * 20L
+                && SmileRitualManager.running(world) == null;
+    }
+
+    private static int flags(ServerWorld world, ServerPlayerEntity player, SmileStory story) {
+        int flags = 0;
+        BlockPos pos = player.getBlockPos();
+        if (SmileSenses.isUnderground(world, pos)) {
+            flags |= PresencePayload.UNDERGROUND;
+        }
+        if (SmileSenses.isDark(world, pos)) {
+            flags |= PresencePayload.DARK;
+        }
+        if (!world.getEntitiesByClass(WhiteSmileEntity.class, player.getBoundingBox().expand(20.0),
+                Entity::isAlive).isEmpty()) {
+            flags |= PresencePayload.WHITE_NEAR;
+        }
+        if (!world.getEntitiesByClass(SmileEntity.class, player.getBoundingBox().expand(32.0),
+                Entity::isAlive).isEmpty()) {
+            flags |= PresencePayload.BLACK_NEAR;
+        }
+        if (SmileRitualManager.running(world) != null) {
+            flags |= PresencePayload.RITUAL;
+        }
+        return flags;
+    }
+
+    // ----------------------------------------------------------- white smile
+
+    public static WhitePhase whitePhaseFor(SmileStory story) {
+        Chapter chapter = Chapter.byId(story.chapter);
+        if (chapter.atLeast(Chapter.TRUTH) || story.betrayal) {
+            return WhitePhase.HOSTILE;
+        }
+        if (chapter == Chapter.BETRAYAL) {
+            return WhitePhase.TURNING;
+        }
+        if (chapter == Chapter.SECOND_SUMMONING) {
+            return WhitePhase.COMPLETE;
+        }
+        return WhitePhase.SPECTRAL;
+    }
+
+    /** In the chapters where it walks beside the player, it is never simply gone for long. */
+    private static void maintainWhite(ServerWorld world, ServerPlayerEntity player, SmileStory story,
+                                      Session session, long now) {
+        Chapter chapter = Chapter.byId(story.chapter);
+        if (!chapter.atLeast(Chapter.WHITE_HELP) || chapter.atLeast(Chapter.TRUTH) || story.betrayal) {
+            return;
+        }
+        WhitePhase phase = whitePhaseFor(story);
+        for (WhiteSmileEntity white : world.getEntitiesByClass(WhiteSmileEntity.class,
+                player.getBoundingBox().expand(64.0), Entity::isAlive)) {
+            if (!white.brain().isVisitor()) {
+                if (white.phase() != phase && phase.stage() > white.phase().stage()) {
+                    white.setPhase(phase);
+                }
+                return;
+            }
+        }
+        if (now < session.nextWhite) {
+            return;
+        }
+        session.nextWhite = now + 400 + world.getRandom().nextInt(500);
+        BlockPos spot = SmileSenses.findHiddenSpot(world, player, null, 7.0, 15.0);
+        if (spot != null) {
+            EncounterDirector.spawnWhite(world, player, spot, phase);
+        }
+    }
+
+    /** What has to happen for the story to continue, rather than what might happen. */
+    private static void storyBeats(ServerWorld world, ServerPlayerEntity player, SmileStory story,
+                                   Session session, long now) {
+        Chapter chapter = Chapter.byId(story.chapter);
+
+        // Black Smile gets between them, once the white one is no longer harmless.
+        if (now >= session.nextIntercept && chapter.atLeast(Chapter.SECOND_SUMMONING) && chapter != Chapter.FINAL) {
+            for (WhiteSmileEntity white : world.getEntitiesByClass(WhiteSmileEntity.class,
+                    player.getBoundingBox().expand(9.0), Entity::isAlive)) {
+                if (white.isLeaving() || world.getRandom().nextInt(3) != 0) {
+                    continue;
+                }
+                session.nextIntercept = now + 20L * 60L * 3L;
+                BlockPos spot = SmileSenses.floorAt(world,
+                        MathHelper.floor((white.getX() + player.getX()) / 2.0 + 1.0),
+                        MathHelper.floor((white.getZ() + player.getZ()) / 2.0), player.getBlockY(), true);
+                if (spot != null) {
+                    SmileEntity black = EncounterDirector.spawnBlack(world, player, spot);
+                    if (black != null) {
+                        black.brain().setMode(BlackBrain.Mode.INTERCEPT);
+                    }
+                }
+                break;
+            }
+        }
+
+        if (now < session.nextBeat) {
+            return;
+        }
+        session.nextBeat = now + 20L * 60L * (3 + world.getRandom().nextInt(4));
+
+        boolean hunted = chapter == Chapter.TRUTH || (chapter == Chapter.FINAL && story.ending == 3);
+        if (chapter == Chapter.TRUTH) {
+            // Black Smile leads the player to the pages that were torn out.
+            int owned = player.getInventory().count(ModItems.TORN_PAGE);
+            if (story.pagesFound + owned < 3 && !bodyNear(world, player, SmileEntity.class, 64.0)) {
+                Vec3d target = BlackBrain.guideSpot(world, player);
+                BlockPos from = SmileSenses.findVisibleSpot(world, player, 8.0, 12.0);
+                if (target != null && from != null) {
+                    SmileEntity black = EncounterDirector.spawnBlack(world, player, from);
+                    if (black != null) {
+                        black.brain().guide(target, true);
+                        return;
+                    }
                 }
             }
         }
-
-        if (now >= mind.nextRoll) {
-            mind.nextRoll = now + 600L + player.getRandom().nextInt(300);
-            roll(minecraftServer, player, world, mind, now);
-        }
-
-        if (SmileConfig.INSTANCE.debug && tickCounter % 20 == 0) {
-            player.sendMessage(net.minecraft.text.Text.literal("[SMILE] " + describe(player)), true);
-        }
-
-        if (tickCounter % 5 == 0) {
-            float presence = computePresence(player, world);
-            mind.presence = presence;
-            if (player.networkHandler != null) {
-                ServerPlayNetworking.send(player, new PresencePayload(presence, mind.glitchTicks,
-                        presence > 0.42f));
+        if (hunted) {
+            // And White Smile hunts, more often in the dark.
+            if (!bodyNear(world, player, WhiteSmileEntity.class, 48.0)
+                    && (SmileSenses.isDark(world, player.getBlockPos()) || !world.isDay()
+                    || world.getRandom().nextInt(3) == 0)) {
+                BlockPos spot = SmileSenses.findHiddenSpot(world, player, null, 20.0, 34.0);
+                if (spot != null) {
+                    EncounterDirector.spawnWhite(world, player, spot, WhitePhase.HOSTILE);
+                }
             }
         }
     }
 
-    // --------------------------------------------------------------- pacing
-
-    private static void roll(MinecraftServer minecraftServer, ServerPlayerEntity player,
-                             ServerWorld world, Mind mind, long now) {
-        if (!SmileConfig.INSTANCE.enabled) {
-            return;
-        }
-        if (player.isSpectator() || player.isCreative() || !player.isAlive()) {
-            return;
-        }
-        if (world.getDifficulty() == Difficulty.PEACEFUL) {
-            return;
-        }
-        if (now - mind.joinedAt < SmileConfig.INSTANCE.graceSeconds * 20L) {
-            return;
-        }
-        if (isQuiet(player)) {
-            return;
-        }
-
-        List<SmileEntity> nearby = world.getEntitiesByClass(SmileEntity.class,
-                player.getBoundingBox().expand(80.0), Entity::isAlive);
-        if (nearby.size() >= SmileConfig.INSTANCE.maxEntities) {
-            return;
-        }
-
-        // Long stretches with nothing at all are part of the design, not a failure.
-        if (mind.attention < 0.22f) {
-            return;
-        }
-        BlockPos pos = player.getBlockPos();
-        if (!SmileSenses.isNightOrDeep(world, pos) && !SmileSenses.isSheltered(world, pos)) {
-            return;
-        }
-
-        // Some of what happens is not a body at all.
-        if (player.getRandom().nextInt(100) < 30) {
-            ghost(world, player, mind);
-            return;
-        }
-
-        float chance = SmileConfig.INSTANCE.spawnChancePercent * SmileConfig.INSTANCE.intensity;
-        if (player.getRandom().nextFloat() * 100.0f > chance) {
-            return;
-        }
-        spawnFor(player);
+    private static boolean bodyNear(ServerWorld world, ServerPlayerEntity player,
+                                    Class<? extends SmileBodyEntity> type, double range) {
+        return !world.getEntitiesByClass(type, player.getBoundingBox().expand(range), Entity::isAlive).isEmpty();
     }
 
-    /** Something unusual that is not, as far as the player can prove, THE SMILE. */
-    public static void ghost(ServerWorld world, ServerPlayerEntity player, @Nullable Mind mind) {
-        SmileEvents.Kind kind = SmileEvents.roll(world, player, sightings(world, player),
-                mind == null ? null : mind.places, world.getTime(), true);
-        if (kind == null) {
-            int roll = player.getRandom().nextInt(4);
-            if (roll == 0) {
-                SmileIllusions.footsteps(world, player, 3 + player.getRandom().nextInt(4));
-            } else if (roll == 1) {
-                SmileIllusions.whisper(world, player);
-            } else if (roll == 2) {
-                SmileIllusions.interfere(world, player);
-            } else {
-                SmileIllusions.distant(world, player);
-            }
-        }
-        glitch(player, 2 + player.getRandom().nextInt(3));
-        if (mind != null) {
-            mind.attention = MathHelper.clamp(mind.attention + 0.05f, 0.0f, 1.0f);
-        } else {
-            Mind stored = mind(player);
-            stored.attention = MathHelper.clamp(stored.attention + 0.05f, 0.0f, 1.0f);
-        }
+    // --------------------------------------------------------------- queries
+
+    public static SmileStory story(ServerPlayerEntity player) {
+        return STORIES.computeIfAbsent(player.getUuid(), id -> new SmileStory());
     }
 
-    // ------------------------------------------------------------------ state
-
-    /** Everything the world has learned about where this player goes. */
-    public static SmilePlaces places(ServerPlayerEntity player) {
-        return mind(player).places;
-    }
-
-    /** How much this player has already been watched, across all of them. */
-    public static int sightings(ServerWorld world, ServerPlayerEntity player) {
-        int best = 0;
-        for (SmileEntity smile : world.getEntitiesByClass(SmileEntity.class,
-                player.getBoundingBox().expand(96.0), Entity::isAlive)) {
-            best = Math.max(best, smile.memory().sightings());
-        }
-        return best;
-    }
-
-    public static float attention(ServerPlayerEntity player) {
-        return mind(player).attention;
-    }
-
-    public static float presence(ServerPlayerEntity player) {
-        return mind(player).presence;
-    }
-
-    public static void setAttention(ServerPlayerEntity player, float value) {
-        mind(player).attention = MathHelper.clamp(value, 0.0f, 1.0f);
-    }
-
-    public static boolean isQuiet(ServerPlayerEntity player) {
-        MinecraftServer current = server;
-        long now = current == null ? 0L : current.getTicks();
-        return now < mind(player).quietUntil;
-    }
-
-    public static void quietFor(ServerPlayerEntity player, int minutes) {
-        MinecraftServer current = server;
-        long now = current == null ? 0L : current.getTicks();
-        mind(player).quietUntil = now + minutes * 1200L;
-    }
-
-    public static void glitch(ServerPlayerEntity player, int ticks) {
-        Mind mind = mind(player);
-        mind.glitchTicks = Math.max(mind.glitchTicks, ticks);
-    }
-
-    public static void noteSighting(ServerPlayerEntity player, float amount) {
-        Mind mind = mind(player);
-        mind.attention = MathHelper.clamp(mind.attention + amount, 0.0f, 1.0f);
-    }
-
-    public static void noteAttack(ServerPlayerEntity player) {
-        Mind mind = mind(player);
-        mind.attention = MathHelper.clamp(mind.attention + 0.32f, 0.0f, 1.0f);
-        glitch(player, 6);
-    }
-
-    public static void noteHunt(ServerPlayerEntity player) {
-        Mind mind = mind(player);
-        mind.attention = Math.min(1.0f, mind.attention + 0.0016f);
-    }
-
-    public static void noteGrab(ServerPlayerEntity player) {
-        Mind mind = mind(player);
-        mind.lastEncounter = server == null ? 0L : server.getTicks();
-        mind.encounters++;
-        mind.attention = MathHelper.clamp(mind.attention * 0.55f, 0.0f, 1.0f);
-        quietFor(player, SmileConfig.INSTANCE.quietMinutesAfterEncounter);
-        glitch(player, 20);
-    }
-
-    public static void noteEncounterEnd(ServerPlayerEntity player) {
-        Mind mind = mind(player);
-        mind.lastEncounter = server == null ? 0L : server.getTicks();
-        mind.encounters++;
-        mind.attention = MathHelper.clamp(mind.attention * 0.7f, 0.0f, 1.0f);
-        quietFor(player, SmileConfig.INSTANCE.quietMinutesAfterEncounter);
-    }
-
+    /** Forgets everything about this player: the story starts again from the beginning. */
     public static void reset(ServerPlayerEntity player) {
-        Mind mind = mind(player);
-        mind.attention = 0.0f;
-        mind.quietUntil = 0L;
-        mind.glitchTicks = 0;
-        mind.encounters = 0;
+        STORIES.put(player.getUuid(), new SmileStory());
+        PLACES.remove(player.getUuid());
+        SESSIONS.remove(player.getUuid());
     }
 
-    public static String describe(ServerPlayerEntity player) {
-        Mind mind = mind(player);
-        long now = server == null ? 0L : server.getTicks();
-        return "attention " + Math.round(mind.attention * 100.0f) + "%, encounters " + mind.encounters
-                + ", quiet " + Math.max(0L, (mind.quietUntil - now) / 20L) + "s, presence "
-                + Math.round(mind.presence * 100.0f) + "%";
+    public static SmilePlaces places(ServerPlayerEntity player) {
+        return PLACES.computeIfAbsent(player.getUuid(), id -> new SmilePlaces());
     }
 
-    // ------------------------------------------------------------------ spawn
+    private static Session session(ServerPlayerEntity player) {
+        return SESSIONS.computeIfAbsent(player.getUuid(), id -> {
+            Session session = new Session();
+            session.joinedAt = player.getEntityWorld().getTime();
+            return session;
+        });
+    }
 
-    /** Places one of them somewhere the player cannot see. */
-    public static boolean spawnFor(ServerPlayerEntity player) {
-        if (!(player.getEntityWorld() instanceof ServerWorld world)) {
-            return false;
+    /**
+     * Where the player lives: the bed they sleep in, else the place White Smile
+     * was shown, else the corner of the world they keep coming back to.
+     */
+    @Nullable
+    public static BlockPos homeOf(ServerPlayerEntity player) {
+        BlockPos bed = player.getSpawnPointPosition();
+        if (bed != null && player.getSpawnPointDimension() == player.getEntityWorld().getRegistryKey()) {
+            return bed;
         }
-        SmileEntity smile = ModEntities.SMILE.create(world);
-        if (smile == null) {
-            return false;
+        SmileStory story = story(player);
+        if (story.white.knowsHome) {
+            return new BlockPos(story.white.homeX, story.white.homeY, story.white.homeZ);
         }
-        BlockPos spot = SmileSenses.findHiddenSpot(world, player, smile, 26.0, 42.0);
-        if (spot == null) {
-            spot = SmileSenses.findHiddenSpot(world, player, smile, 16.0, 28.0);
-        }
-        if (spot == null) {
-            return false;
-        }
-
-        smile.refreshPositionAndAngles(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5,
-                world.getRandom().nextFloat() * 360.0f, 0.0f);
-        smile.brain().setFocus(player);
-        smile.setSmileState(SmileState.OBSERVE);
-        world.spawnEntity(smile);
-
-        world.playSound(null, player.getX(), player.getY(), player.getZ(),
-                ModSounds.OBSERVE_START, SoundCategory.AMBIENT,
-                0.5f * SmileConfig.INSTANCE.volume, 0.95f);
-        return true;
+        BlockPos cell = places(player).home();
+        return cell == null ? null : cell.add(8, 0, 8);
     }
 
     @Nullable
-    public static SmileEntity nearestSmile(ServerWorld world, ServerPlayerEntity player, double range) {
-        SmileEntity best = null;
-        double bestDistance = range;
-        for (SmileEntity smile : world.getEntitiesByClass(SmileEntity.class,
-                player.getBoundingBox().expand(range), Entity::isAlive)) {
-            double distance = Math.sqrt(smile.squaredDistanceTo(player));
-            if (distance < bestDistance) {
-                bestDistance = distance;
-                best = smile;
+    public static ServerPlayerEntity offlineTestPlayer(UUID id) {
+        return TEST_PLAYERS.get(id);
+    }
+
+    public static void registerTestPlayer(ServerPlayerEntity player) {
+        TEST_PLAYERS.put(player.getUuid(), player);
+        session(player).joinedAt = player.getEntityWorld().getTime() - 20L * 3600L;
+    }
+
+    public static void unregisterTestPlayer(ServerPlayerEntity player) {
+        TEST_PLAYERS.remove(player.getUuid());
+    }
+
+    public static float presence(ServerPlayerEntity player) {
+        return session(player).presence;
+    }
+
+    public static void glitch(ServerPlayerEntity player, int ticks) {
+        Session session = session(player);
+        session.glitchTicks = Math.max(session.glitchTicks, ticks);
+    }
+
+    /** A screen effect on this player's client only. */
+    public static void cinematic(ServerPlayerEntity player, String kind, int ticks, float strength) {
+        if (player.networkHandler != null && !TEST_PLAYERS.containsKey(player.getUuid())) {
+            ServerPlayNetworking.send(player, new CinematicPayload(kind, ticks, strength));
+        }
+    }
+
+    /** Lets the next encounter happen immediately (commands and tests). */
+    public static void hurry(ServerPlayerEntity player) {
+        SmileStory story = story(player);
+        story.tension = 1.0f;
+        story.lastEncounterAt = 0L;
+        Session session = session(player);
+        session.joinedAt = 0L;
+        session.nextBeat = 0L;
+        session.nextWhite = 0L;
+    }
+
+    public static String describe(ServerPlayerEntity player) {
+        SmileStory story = story(player);
+        return "chapter " + Chapter.byId(story.chapter) + ", stage " + HorrorStage.of(story).level()
+                + ", tension " + Math.round(story.tension * 100.0f) + "%, encounters " + story.encounterCount
+                + ", presence " + Math.round(session(player).presence * 100.0f) + "%";
+    }
+
+    /**
+     * Clears whatever encounter was going on so a ritual scene has the stage to
+     * itself. The companion White Smile is kept for the second ritual.
+     */
+    public static void purgeEncounters(ServerPlayerEntity player, boolean keepCompanion) {
+        if (!(player.getEntityWorld() instanceof ServerWorld world)) {
+            return;
+        }
+        for (SmileBodyEntity body : world.getEntitiesByClass(SmileBodyEntity.class,
+                player.getBoundingBox().expand(96.0), Entity::isAlive)) {
+            if (keepCompanion && body instanceof WhiteSmileEntity white && !white.brain().isVisitor()) {
+                continue;
             }
+            body.removeQuietly();
         }
-        return best;
     }
 
-    // ---------------------------------------------------------------- story
-
-    /** The story state for one player, created on first use. */
-    public static SmileStory story(ServerPlayerEntity player) {
-        Mind mind = mind(player);
-        if (mind.story == null) {
-            mind.story = new SmileStory();
-        }
-        return mind.story;
-    }
-
-    /** White Smile is no longer asking. Its own brain takes it from here. */
-    public static void markBetrayal(ServerPlayerEntity player) {
+    /** Removes both of them around a player, without any theatre. */
+    public static int purge(ServerPlayerEntity player) {
         if (!(player.getEntityWorld() instanceof ServerWorld world)) {
-            return;
+            return 0;
         }
-        for (WhiteSmileEntity white : world.getEntitiesByClass(WhiteSmileEntity.class,
-                player.getBoundingBox().expand(128.0), Entity::isAlive)) {
-            white.setPhase(WhitePhase.HOSTILE);
-            white.brain().setFocus(player);
+        int count = 0;
+        for (SmileBodyEntity body : world.getEntitiesByClass(SmileBodyEntity.class,
+                player.getBoundingBox().expand(192.0), Entity::isAlive)) {
+            body.removeQuietly();
+            count++;
         }
-        SmileDialogueManager.blackSay(world, player, "TOO LATE.", 20);
-        glitch(player, 20);
+        return count;
     }
 
-    /** Removes both of them at an ending, without making it a battle. */
-    public static void purge(ServerPlayerEntity player) {
-        if (!(player.getEntityWorld() instanceof ServerWorld world)) {
-            return;
-        }
-        for (SmileEntity smile : world.getEntitiesByClass(SmileEntity.class,
-                player.getBoundingBox().expand(160.0), Entity::isAlive)) {
-            smile.discard();
-        }
-        for (WhiteSmileEntity white : world.getEntitiesByClass(WhiteSmileEntity.class,
-                player.getBoundingBox().expand(160.0), Entity::isAlive)) {
-            white.discard();
-        }
-    }
-
-    /** White Smile is never allowed to simply be absent for the whole chapter. */
-    private static void maintainWhite(ServerWorld world, ServerPlayerEntity player,
-                                      Mind mind, long now) {
-        Chapter chapter = Chapter.byId((byte) mind.story.chapter);
-        if (!chapter.atLeast(Chapter.WHITE_HELP) || chapter == Chapter.FINAL
-                || chapter == Chapter.SECOND_SUMMONING) {
-            return;
-        }
-        if (!world.getEntitiesByClass(WhiteSmileEntity.class,
-                player.getBoundingBox().expand(96.0), Entity::isAlive).isEmpty()) {
-            return;
-        }
-        if (now < mind.nextWhite) {
-            return;
-        }
-        mind.nextWhite = now + 600 + player.getRandom().nextInt(600);
-
-        WhiteSmileEntity white = ModEntities.WHITE_SMILE.create(world);
-        if (white == null) {
-            return;
-        }
-        boolean hostile = mind.story.betrayal;
-        BlockPos spot = SmileSenses.findHiddenSpot(world, player, white,
-                hostile ? 18.0 : 7.0, hostile ? 34.0 : 15.0);
-        if (spot == null) {
-            return;
-        }
-        double dx = player.getX() - (spot.getX() + 0.5);
-        double dz = player.getZ() - (spot.getZ() + 0.5);
-        float yaw = (float) (Math.atan2(dz, dx) * 180.0 / Math.PI) - 90.0f;
-        white.refreshPositionAndAngles(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, yaw, 0.0f);
-        white.brain().setFocus(player);
-        white.setPhase(hostile ? WhitePhase.HOSTILE : WhitePhase.SPECTRAL);
-        world.spawnEntity(white);
-    }
-
-    /** Black Smile begins leaving warnings once the second ritual is done. */
-    private static void maybeWarning(ServerWorld world, ServerPlayerEntity player,
-                                     Mind mind, long now) {
-        Chapter chapter = Chapter.byId((byte) mind.story.chapter);
-        if (!chapter.atLeast(Chapter.SECOND_SUMMONING) || chapter == Chapter.FINAL) {
-            return;
-        }
-        if (now < mind.nextWarning || isQuiet(player)) {
-            return;
-        }
-        mind.nextWarning = now + 600L + player.getRandom().nextInt(1200);
-        if (player.getRandom().nextInt(100) < 55) {
-            SmileEvents.force(world, player, SmileEvents.Kind.WARNING);
-        }
-    }
-
-    private static float computePresence(ServerPlayerEntity player, ServerWorld world) {
+    private static float computePresence(ServerPlayerEntity player, ServerWorld world, SmileStory story) {
         float presence = 0.0f;
-        for (SmileEntity smile : world.getEntitiesByClass(SmileEntity.class,
+        for (SmileBodyEntity body : world.getEntitiesByClass(SmileBodyEntity.class,
                 player.getBoundingBox().expand(64.0), Entity::isAlive)) {
-            double distance = Math.sqrt(smile.squaredDistanceTo(player));
+            if (body instanceof WhiteSmileEntity white && white.phase().stage() < WhitePhase.TURNING.stage()) {
+                continue; // a friendly companion is not a presence
+            }
+            double distance = Math.sqrt(body.squaredDistanceTo(player));
             float closeness = (float) Math.max(0.0, 1.0 - distance / 56.0);
-            if (SmileSenses.isObservedBy(player, smile)) {
-                closeness = Math.max(closeness, 0.65f + 0.35f * (float) Math.max(0.0, 1.0 - distance / 40.0));
+            if (SmileSenses.isObservedBy(player, body)) {
+                closeness = Math.max(closeness, 0.6f + 0.4f * (float) Math.max(0.0, 1.0 - distance / 40.0));
             }
             presence = Math.max(presence, closeness);
         }
-        presence = Math.max(presence, mind(player).attention * 0.35f);
+        presence = Math.max(presence, story.tension * 0.3f);
         return MathHelper.clamp(presence, 0.0f, 1.0f);
     }
 
-    private static Mind mind(ServerPlayerEntity player) {
-        return MINDS.computeIfAbsent(player.getUuid(), id -> new Mind());
-    }
+    // ----------------------------------------------------------- persistence
 
-    // ------------------------------------------------------------ persistence
-
-    /** Force a save now; used by commands and the QA harness. */
     public static void saveNow() {
-        MinecraftServer current = server;
-        if (current != null) {
-            save(current);
+        if (server != null) {
+            save(server);
         }
     }
 
-    /** Re-read the save file, exactly as a server restart would. */
     public static void reloadFromDisk() {
-        MinecraftServer current = server;
-        if (current != null) {
-            load(current);
+        if (server != null) {
+            load(server);
         }
     }
 
@@ -657,76 +533,85 @@ public final class SmileDirector {
     private static void save(MinecraftServer minecraftServer) {
         try {
             State state = new State();
-            for (Map.Entry<UUID, Mind> entry : MINDS.entrySet()) {
-                Mind mind = entry.getValue();
-                PlayerState stored = new PlayerState(entry.getKey().toString(), mind.attention,
-                        mind.quietUntil, mind.lastEncounter, mind.encounters);
-                stored.visits = mind.places.visitList();
-                stored.mining = mind.places.miningList();
-                stored.building = mind.places.buildingList();
-                stored.story = mind.story;
+            for (Map.Entry<UUID, SmileStory> entry : STORIES.entrySet()) {
+                PlayerState stored = new PlayerState();
+                stored.id = entry.getKey().toString();
+                stored.story = entry.getValue();
+                SmilePlaces places = PLACES.get(entry.getKey());
+                if (places != null) {
+                    stored.visits = places.visitList();
+                    stored.mining = places.miningList();
+                    stored.building = places.buildingList();
+                }
                 state.players.add(stored);
             }
+            state.traces = new ArrayList<>(SmileTraces.all());
+            state.village = SmileVillage.save();
             Path path = statePath(minecraftServer);
             Files.createDirectories(path.getParent());
-            Files.writeString(path, GSON.toJson(state));
+            Path temp = path.resolveSibling("thesmile_state.json.tmp");
+            Files.writeString(temp, GSON.toJson(state));
+            Files.move(temp, path, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         } catch (Exception exception) {
-            TheSmile.LOGGER.warn("[THE SMILE] Could not save director state.", exception);
+            TheSmile.LOGGER.warn("[THE SMILE] Could not save the story.", exception);
         }
     }
 
     private static void load(MinecraftServer minecraftServer) {
-        MINDS.clear();
+        STORIES.clear();
+        PLACES.clear();
+        SmileTraces.load(null);
         try {
             Path path = statePath(minecraftServer);
             if (!Files.exists(path)) {
                 return;
             }
             State state = GSON.fromJson(Files.readString(path), State.class);
-            if (state == null || state.players == null) {
+            if (state == null) {
                 return;
             }
-            for (PlayerState stored : state.players) {
-                Mind mind = new Mind();
-                mind.attention = stored.attention;
-                mind.quietUntil = stored.quiet;
-                mind.lastEncounter = stored.lastEncounter;
-                mind.encounters = stored.encounters;
-                mind.places.load(stored.visits, stored.mining, stored.building);
-                mind.story = stored.story == null ? new SmileStory() : stored.story;
-                MINDS.put(UUID.fromString(stored.id), mind);
+            if (state.players != null) {
+                for (PlayerState stored : state.players) {
+                    UUID id = UUID.fromString(stored.id);
+                    SmileStory story = stored.story == null ? new SmileStory() : stored.story.repair();
+                    if (state.version < 4) {
+                        migrate(story);
+                    }
+                    STORIES.put(id, story);
+                    SmilePlaces places = new SmilePlaces();
+                    places.load(stored.visits, stored.mining, stored.building);
+                    PLACES.put(id, places);
+                }
             }
+            SmileTraces.load(state.traces);
+            SmileVillage.load(state.village);
         } catch (Exception exception) {
-            TheSmile.LOGGER.warn("[THE SMILE] Could not read director state.", exception);
+            TheSmile.LOGGER.warn("[THE SMILE] Could not read the story; starting fresh.", exception);
         }
     }
 
+    /** Version 3 saves stored server-uptime timestamps and had no TRUTH chapter. */
+    private static void migrate(SmileStory story) {
+        if (story.chapter >= Chapter.TRUTH.ordinal()) {
+            story.chapter = Chapter.FINAL.ordinal();
+        }
+        story.lastEncounterAt = 0L;
+        story.lastWarningAt = 0L;
+        story.lastTalkAt = 0L;
+    }
+
     private static final class State {
-        int version = 3;
+        int version = 4;
         List<PlayerState> players = new ArrayList<>();
+        List<SmileTraces.Trace> traces = new ArrayList<>();
+        SmileVillage.Saved village;
     }
 
     private static final class PlayerState {
         String id;
-        float attention;
-        long quiet;
-        long lastEncounter;
-        int encounters;
-        /** Place memory: x, y, z, count per known place. */
         List<int[]> visits;
         List<int[]> mining;
         List<int[]> building;
         SmileStory story;
-
-        PlayerState() {
-        }
-
-        PlayerState(String id, float attention, long quiet, long lastEncounter, int encounters) {
-            this.id = id;
-            this.attention = attention;
-            this.quiet = quiet;
-            this.lastEncounter = lastEncounter;
-            this.encounters = encounters;
-        }
     }
 }

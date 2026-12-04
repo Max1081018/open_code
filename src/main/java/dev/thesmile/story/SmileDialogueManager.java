@@ -1,9 +1,14 @@
 package dev.thesmile.story;
 
-import dev.thesmile.ai.Chapter;
+import dev.thesmile.SmileConfig;
 import dev.thesmile.ai.SmileDirector;
+import dev.thesmile.dialogue.DialogueEngine;
+import dev.thesmile.entity.SmileEntity;
+import dev.thesmile.entity.WhiteSmileEntity;
+import dev.thesmile.registry.ModSounds;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.sound.SoundCategory;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.world.World;
@@ -15,15 +20,19 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * What they say.
+ * How the voices reach the player.
  * <p>
- * Not a chatbot. Every line is short, chosen from what is actually true about
- * this player at this moment, and delivered after a delay - or not at all. White
- * Smile is the one that can talk; Black Smile can only manage one or two words,
- * and it is the one that was trying to help.
+ * Everything spoken goes through one small queue per world, so lines arrive
+ * after a pause and in pieces rather than all at once. White Smile speaks in
+ * grey chat with a soft whisper at its own position. Black Smile only ever has
+ * one or two words; they come in dark red, on screen as well as in chat, with a
+ * low voice from wherever it is standing. The narrator is italic and has no
+ * sound at all.
  */
 public final class SmileDialogueManager {
-    private record Line(long due, UUID player, Text text) {
+    public enum Voice { WHITE, BLACK, NARRATOR }
+
+    private record Line(long due, UUID player, Voice voice, String text) {
     }
 
     private static final Map<World, List<Line>> QUEUE = new HashMap<>();
@@ -46,10 +55,52 @@ public final class SmileDialogueManager {
         lines.removeAll(due);
         for (Line line : due) {
             ServerPlayerEntity player = world.getServer().getPlayerManager().getPlayer(line.player());
+            if (player == null) {
+                player = SmileDirector.offlineTestPlayer(line.player());
+            }
             if (player != null && player.getEntityWorld() == world) {
-                player.sendMessage(line.text(), false);
+                deliver(world, player, line.voice(), line.text());
             }
         }
+    }
+
+    private static void deliver(ServerWorld world, ServerPlayerEntity player, Voice voice, String text) {
+        SmileStory story = SmileDirector.story(player);
+        story.lastLine = voice.name() + ": " + text;
+        switch (voice) {
+            case WHITE -> {
+                player.sendMessage(Text.literal("White Smile: ").formatted(Formatting.WHITE)
+                        .append(Text.literal(text).formatted(Formatting.GRAY)), false);
+                WhiteSmileEntity white = DialogueEngine.nearestWhite(world, player);
+                if (white != null && !text.equals("...")) {
+                    world.playSound(null, white.getX(), white.getEyeY(), white.getZ(), ModSounds.WHITE_WHISPER,
+                            SoundCategory.HOSTILE, 0.45f * SmileConfig.INSTANCE.volume,
+                            0.95f + world.getRandom().nextFloat() * 0.1f);
+                }
+            }
+            case BLACK -> {
+                Text word = Text.literal(text).formatted(Formatting.DARK_RED, Formatting.BOLD);
+                player.sendMessage(Text.literal("? ").formatted(Formatting.DARK_GRAY).append(word), false);
+                player.sendMessage(word, true);
+                SmileEntity black = DialogueEngine.nearestBlack(world, player);
+                double x = black != null ? black.getX() : player.getX();
+                double y = black != null ? black.getEyeY() : player.getEyeY();
+                double z = black != null ? black.getZ() : player.getZ();
+                world.playSound(null, x, y, z, ModSounds.BLACK_VOCAL, SoundCategory.HOSTILE,
+                        0.8f * SmileConfig.INSTANCE.volume, 0.9f);
+                story.black.lastSpokeAt = world.getTime();
+            }
+            case NARRATOR -> player.sendMessage(Text.literal(text)
+                    .formatted(Formatting.DARK_GRAY, Formatting.ITALIC), false);
+        }
+    }
+
+    private static void queue(ServerWorld world, ServerPlayerEntity player, Voice voice, String text, int delay) {
+        List<Line> lines = QUEUE.computeIfAbsent(world, key -> new ArrayList<>());
+        if (lines.size() > 24) {
+            return;
+        }
+        lines.add(new Line(world.getTime() + Math.max(1, delay), player.getUuid(), voice, text));
     }
 
     public static void clear(World world) {
@@ -61,233 +112,37 @@ public final class SmileDialogueManager {
         return lines == null ? 0 : lines.size();
     }
 
-    // ------------------------------------------------------------- white words
+    // ---------------------------------------------------------------- voices
 
-    public static void tell(ServerPlayerEntity player, String text) {
-        player.sendMessage(Text.literal("<White Smile> " + text).formatted(Formatting.GRAY), false);
-    }
-
+    /** One White Smile line. */
     public static void say(ServerWorld world, ServerPlayerEntity player, String text, int delay) {
-        List<Line> lines = QUEUE.computeIfAbsent(world, key -> new ArrayList<>());
-        if (lines.size() > 12) {
-            return;
-        }
-        lines.add(new Line(world.getTime() + Math.max(1, delay), player.getUuid(),
-                Text.literal("<White Smile> " + text).formatted(Formatting.GRAY)));
+        queue(world, player, Voice.WHITE, text, delay);
     }
 
-    public static void blackSay(ServerWorld world, ServerPlayerEntity player, String text, int delay) {
-        List<Line> lines = QUEUE.computeIfAbsent(world, key -> new ArrayList<>());
-        if (lines.size() > 12) {
-            return;
+    /** A White Smile line in pieces, each after a pause that fits the one before it. */
+    public static void whiteParts(ServerWorld world, ServerPlayerEntity player, String[] parts, int delay) {
+        int at = delay;
+        for (String part : parts) {
+            String text = part.trim();
+            if (text.isEmpty()) {
+                continue;
+            }
+            queue(world, player, Voice.WHITE, text, at);
+            at += text.equals("...") ? 50 : 22 + text.length() * 2;
         }
-        lines.add(new Line(world.getTime() + Math.max(1, delay), player.getUuid(),
-                Text.literal("<Black Smile> " + text).formatted(Formatting.DARK_RED)));
+    }
+
+    /** One or two words from Black Smile. */
+    public static void blackSay(ServerWorld world, ServerPlayerEntity player, String word, int delay) {
+        queue(world, player, Voice.BLACK, word, delay);
     }
 
     public static void narrate(ServerWorld world, ServerPlayerEntity player, String text, int delay) {
-        List<Line> lines = QUEUE.computeIfAbsent(world, key -> new ArrayList<>());
-        if (lines.size() > 12) {
-            return;
-        }
-        lines.add(new Line(world.getTime() + Math.max(1, delay), player.getUuid(),
-                Text.literal(text).formatted(Formatting.DARK_GRAY, Formatting.ITALIC)));
+        queue(world, player, Voice.NARRATOR, text, delay);
     }
 
-    // ---------------------------------------------------------- player talking
-
-    /** Called by the server chat event for each message the player sends. */
+    /** Normal chat, routed to whoever is close enough to hear it. */
     public static void onChat(ServerWorld world, ServerPlayerEntity player, String raw) {
-        SmileStory story = SmileDirector.story(player);
-        Chapter chapter = Chapter.byId((byte) story.chapter);
-        String message = raw.toLowerCase().trim();
-        if (message.isEmpty()) {
-            return;
-        }
-
-        // Black Smile can only manage warnings, and only after the book is found.
-        if (chapter.ordinal() > Chapter.BEGINNING.ordinal()
-                && chapter.ordinal() < Chapter.WHITE_HELP.ordinal()) {
-            if (world.getRandom().nextInt(3) == 0) {
-                blackSay(world, player, warning(), 30 + world.getRandom().nextInt(90));
-            }
-            return;
-        }
-
-        if (story.ended || chapter == Chapter.FINAL) {
-            if (message.contains("why") || message.contains("what")) {
-                narrate(world, player, "It is already done. The book is closed.", 30);
-            }
-            return;
-        }
-
-        if (chapter == Chapter.BETRAYAL && story.betrayal) {
-            if (tryEnding(world, player, story, message)) {
-                return;
-            }
-            hostile(world, player, message);
-            return;
-        }
-
-        if (chapter == Chapter.WHITE_HELP || chapter == Chapter.VILLAGE
-                || chapter == Chapter.BELL || chapter == Chapter.CAVE
-                || chapter == Chapter.SECOND_SUMMONING) {
-            answer(world, player, story, chapter, message);
-        }
-    }
-
-    private static void answer(ServerWorld world, ServerPlayerEntity player, SmileStory story,
-                               Chapter chapter, String message) {
-        int silence = world.getRandom().nextInt(6);
-        if (silence == 0) {
-            return;
-        }
-        int delay = 20 + world.getRandom().nextInt(120);
-
-        if (message.contains("why") && (message.contains("help") || message.contains("you")
-                || message.contains("should"))) {
-            say(world, player, "Because I cannot do this alone.", delay);
-            return;
-        }
-        if (message.contains("where")) {
-            if (world.getRandom().nextInt(2) == 0) {
-                say(world, player, "Close.", delay);
-            } else {
-                say(world, player, "Not here.", delay);
-            }
-            return;
-        }
-        if (message.contains("black") || (message.contains("who") && message.contains("he"))) {
-            say(world, player, "He is the one who stopped it. Do not listen to him.", delay);
-            return;
-        }
-        if (message.contains("danger") || message.contains("hurt") || message.contains("kill")) {
-            say(world, player, "Not to you.", delay);
-            return;
-        }
-        if (message.contains("follow")) {
-            say(world, player, "I have nowhere else to be.", delay);
-            return;
-        }
-        if (message.contains("bell")) {
-            say(world, player, "Look under it. It was never a bell.", delay);
-            return;
-        }
-        if (message.contains("village") || message.contains("villager")) {
-            say(world, player, "The ones who work the fields. Not all of them.", delay);
-            return;
-        }
-        if (message.contains("cave") || message.contains("map")) {
-            if (story.hasCaveTarget()) {
-                say(world, player, "The map already knows.", delay);
-            } else {
-                say(world, player, "Not yet.", delay);
-            }
-            return;
-        }
-        if (message.contains("thank")) {
-            say(world, player, "Don't.", delay);
-            return;
-        }
-        if (message.contains("trust") || message.contains("lying")) {
-            say(world, player, "You can trust me.", delay);
-            return;
-        }
-        if (message.contains("what") && message.contains("need")) {
-            say(world, player, need(chapter), delay);
-            return;
-        }
-        if (message.contains("help")) {
-            say(world, player, need(chapter), delay);
-            return;
-        }
-        if (message.contains("stop") || message.contains("leave")) {
-            if (world.getRandom().nextInt(2) == 0) {
-                say(world, player, "No.", delay);
-            }
-            return;
-        }
-
-        if (world.getRandom().nextInt(3) == 0) {
-            say(world, player, oneWord(world), delay);
-        }
-    }
-
-    private static String need(Chapter chapter) {
-        return switch (chapter) {
-            case WHITE_HELP -> "Pale fragments. The white ones, from under the ground. Three of them.";
-            case VILLAGE -> "The ones who work the fields. Only two of them.";
-            case BELL -> "The bell, and what is buried under it.";
-            case CAVE -> "Go where the map points. There is a room down there.";
-            case SECOND_SUMMONING -> "Nothing. Not any more.";
-            default -> "Wait.";
-        };
-    }
-
-    private static String oneWord(ServerWorld world) {
-        String[] words = {"...", "Listen.", "Later.", "No.", "Stay.", "Don't."};
-        return words[world.getRandom().nextInt(words.length)];
-    }
-
-    private static String warning() {
-        String[] words = {"NO.", "STOP.", "WRONG.", "HE LIES.", "DON'T.", "TOO LATE.", "BEHIND YOU."};
-        return words[(int) (System.nanoTime() & 7) % words.length];
-    }
-
-    private static void hostile(ServerWorld world, ServerPlayerEntity player, String message) {
-        int delay = 10 + world.getRandom().nextInt(40);
-        if (message.contains("why")) {
-            say(world, player, "You already did.", delay);
-            return;
-        }
-        if (message.contains("stop") || message.contains("leave")) {
-            say(world, player, "No.", delay);
-            return;
-        }
-        if (message.contains("black") || message.contains("help")) {
-            say(world, player, "He is too late.", delay);
-            return;
-        }
-        if (message.contains("trust") || message.contains("sorry")) {
-            say(world, player, "You should have read the whole book.", delay);
-            return;
-        }
-        if (world.getRandom().nextInt(3) == 0) {
-            say(world, player, oneWord(world), delay);
-        }
-    }
-
-    private static boolean tryEnding(ServerWorld world, ServerPlayerEntity player,
-                                     SmileStory story, String message) {
-        int ending = 0;
-        if (message.contains("separate") || message.contains("apart")
-                || message.contains("put them back")) {
-            ending = 1;
-        } else if (message.contains("kill it") || message.contains("stop it")
-                || message.contains("help me") || message.contains("black")) {
-            ending = 2;
-        } else if (message.contains("join") || message.contains("stay with")
-                || message.contains("trust")) {
-            ending = 3;
-        } else if (message.contains("third") || message.contains("neither")
-                || message.contains("both of them")) {
-            ending = 4;
-        }
-        if (ending == 0) {
-            return false;
-        }
-        SmileChapterManager.ending(world, player, ending);
-        return true;
-    }
-
-    /** A line said once, ever, at the moment it becomes true. */
-    public static void proactive(ServerWorld world, ServerPlayerEntity player,
-                                 String key, String text, int delay) {
-        SmileStory story = SmileDirector.story(player);
-        if (story.saidBefore(key)) {
-            return;
-        }
-        story.markSaid(key);
-        say(world, player, text, delay);
+        DialogueEngine.onChat(world, player, raw);
     }
 }

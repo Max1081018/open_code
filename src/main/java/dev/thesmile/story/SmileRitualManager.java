@@ -1,250 +1,570 @@
 package dev.thesmile.story;
 
+import dev.thesmile.SmileConfig;
+import dev.thesmile.TheSmile;
+import dev.thesmile.ai.BlackBrain;
 import dev.thesmile.ai.Chapter;
+import dev.thesmile.ai.EncounterDirector;
 import dev.thesmile.ai.SmileDirector;
-import dev.thesmile.ai.SmileState;
 import dev.thesmile.block.ModBlocks;
+import dev.thesmile.dialogue.DialogueEngine;
+import dev.thesmile.entity.Gesture;
+import dev.thesmile.entity.SmileBodyEntity;
 import dev.thesmile.entity.SmileEntity;
+import dev.thesmile.entity.VesselEntity;
 import dev.thesmile.entity.WhitePhase;
 import dev.thesmile.entity.WhiteSmileEntity;
 import dev.thesmile.registry.ModEntities;
+import dev.thesmile.registry.ModParticles;
 import dev.thesmile.registry.ModSounds;
-import net.minecraft.particle.ParticleTypes;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.CandleBlock;
+import net.minecraft.block.Blocks;
+import net.minecraft.entity.Entity;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.registry.Registries;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvent;
+import net.minecraft.state.property.Properties;
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
-import net.minecraft.util.math.MathHelper;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.function.Consumer;
 
 /**
- * The two rituals.
+ * The three rituals, played as short scenes in the world.
  * <p>
- * The first one is a summoning, but it is really a separation: one body, two
- * heads, then one of them leaves. The second one is the one the book did not
- * describe accurately, and it is the one that completes White Smile. Both run as
- * a timed sequence of real events in the world, not as a spawn of two mobs.
+ * An altar only works inside a circle of at least four ritual stones. Offerings
+ * are laid on it one at a time by hand (right-click while holding one), and are
+ * remembered in the save, so nothing is lost if the player leaves half way.
+ * When the last one is laid down, the scene plays:
+ * <ul>
+ * <li><b>first</b>: one body with two heads rises out of the altar and slowly
+ * tears in two. The black half shakes its head at the player and is gone; the
+ * white half stays, mostly not there.</li>
+ * <li><b>second</b>: in the cave, White Smile becomes solid while the candles in
+ * the room go out one by one and Black Smile arrives too late to stop it.</li>
+ * <li><b>seal</b>: the torn pages go back in, Black Smile holds the altar, and
+ * White Smile is pulled away.</li>
+ * </ul>
  */
 public final class SmileRitualManager {
-    private record Action(long due, String label, Runnable step) {
+    /** A scene in progress. */
+    public static final class Running {
+        final String kind;
+        final UUID player;
+        final BlockPos altar;
+        final long start;
+        final List<Step> steps = new ArrayList<>();
+        int next;
+        @Nullable
+        UUID vessel;
+        @Nullable
+        UUID black;
+        @Nullable
+        UUID white;
+
+        Running(String kind, UUID player, BlockPos altar, long start) {
+            this.kind = kind;
+            this.player = player;
+            this.altar = altar;
+            this.start = start;
+        }
+
+        public String kind() {
+            return this.kind;
+        }
+
+        public long elapsed(ServerWorld world) {
+            return world.getTime() - this.start;
+        }
     }
 
-    private static final Map<World, List<Action>> ACTIONS = new HashMap<>();
+    private record Step(int at, Consumer<Scene> action) {
+    }
+
+    /** What a step gets to work with. */
+    private record Scene(ServerWorld world, ServerPlayerEntity player, Running running, Vec3d center) {
+        @Nullable
+        <T extends Entity> T entity(@Nullable UUID id, Class<T> type) {
+            if (id == null) {
+                return null;
+            }
+            Entity entity = this.world.getEntity(id);
+            return type.isInstance(entity) && entity.isAlive() ? type.cast(entity) : null;
+        }
+    }
+
+    private static final Map<ServerWorld, Running> RUNNING = new HashMap<>();
 
     private SmileRitualManager() {
     }
 
-    public static void init() {
-        // Registration happens in ModItems; this exists so the manager is loaded
-        // next to the block that uses it.
+    @Nullable
+    public static Running running(ServerWorld world) {
+        return RUNNING.get(world);
     }
 
-    public static void tick(ServerWorld world) {
-        List<Action> actions = ACTIONS.get(world);
-        if (actions == null || actions.isEmpty()) {
-            return;
-        }
-        long now = world.getTime();
-        List<Action> due = new ArrayList<>();
-        for (Action action : actions) {
-            if (action.due() <= now) {
-                due.add(action);
+    // -------------------------------------------------------------- the altar
+
+    /** Which ritual this altar is for right now, or null if none. */
+    @Nullable
+    public static String expected(SmileStory story) {
+        return switch (Chapter.byId(story.chapter)) {
+            case RITUAL -> "first";
+            case CAVE -> "second";
+            case TRUTH -> "seal";
+            default -> null;
+        };
+    }
+
+    public static Map<Item, Integer> needs(String kind) {
+        return switch (kind) {
+            case "first" -> SmileQuests.FIRST_RITUAL;
+            case "second" -> SmileQuests.SECOND_RITUAL;
+            default -> SmileQuests.SEALING;
+        };
+    }
+
+    /** How many ritual stones stand around the altar, within three blocks, at its own height. */
+    public static int circle(ServerWorld world, BlockPos altar) {
+        int stones = 0;
+        for (BlockPos pos : BlockPos.iterate(altar.add(-3, -1, -3), altar.add(3, 1, 3))) {
+            if (world.getBlockState(pos).isOf(ModBlocks.RITUAL_STONE)) {
+                stones++;
             }
         }
-        actions.removeAll(due);
-        for (Action action : due) {
-            try {
-                action.step().run();
-            } catch (RuntimeException exception) {
-                dev.thesmile.TheSmile.LOGGER.warn("[THE SMILE] a ritual step failed", exception);
-            }
-        }
+        return stones;
     }
 
-    private static void schedule(ServerWorld world, int delay, String label, Runnable step) {
-        List<Action> actions = ACTIONS.computeIfAbsent(world, key -> new ArrayList<>());
-        if (actions.size() > 24) {
-            return;
-        }
-        actions.add(new Action(world.getTime() + Math.max(1, delay), label, step));
-    }
-
-    public static void clear(World world) {
-        ACTIONS.remove(world);
-    }
-
-    public static int pending(World world) {
-        List<Action> actions = ACTIONS.get(world);
-        return actions == null ? 0 : actions.size();
-    }
-
-    // ---------------------------------------------------------------- the altar
-
-    /** Runs when a player uses a ritual altar. Returns true when it did something. */
+    /** A right click on an altar. Always handles the click; returns whether anything changed. */
     public static boolean useAltar(ServerWorld world, ServerPlayerEntity player, BlockPos pos) {
         SmileStory story = SmileDirector.story(player);
-        Chapter chapter = Chapter.byId((byte) story.chapter);
-
-        if (chapter == Chapter.RITUAL) {
-            if (!SmileQuests.has(player, SmileQuests.FIRST_RITUAL)) {
-                SmileDialogueManager.narrate(world, player,
-                        "The altar stays cold. It is still missing: "
-                                + SmileQuests.progress(player, SmileQuests.FIRST_RITUAL),
-                        10);
-                return true;
+        if (RUNNING.containsKey(world)) {
+            return false;
+        }
+        String kind = expected(story);
+        if (kind == null) {
+            hint(player, "The altar is cold. It is not waiting for anything from you yet.");
+            return false;
+        }
+        if (circle(world, pos) < 4) {
+            hint(player, "The altar needs a circle: at least four ritual stones around it.");
+            return false;
+        }
+        if (kind.equals("second") && story.hasCaveTarget()
+                && pos.getSquaredDistance(new BlockPos(story.caveX, story.caveY, story.caveZ)) > 24 * 24) {
+            hint(player, "Not here. The map knows where.");
+            return false;
+        }
+        Map<Item, Integer> needs = needs(kind);
+        if (!kind.equals(story.ritualRunning)) {
+            story.offerings.clear();
+            story.ritualRunning = kind;
+        }
+        ItemStack held = player.getMainHandStack();
+        Item item = held.getItem();
+        String id = Registries.ITEM.getId(item).toString();
+        int want = needs.getOrDefault(item, 0);
+        int given = story.offerings.getOrDefault(id, 0);
+        if (want > 0 && given < want) {
+            held.decrementUnlessCreative(1, player);
+            story.offerings.put(id, given + 1);
+            story.altarX = pos.getX();
+            story.altarY = pos.getY();
+            story.altarZ = pos.getZ();
+            Vec3d top = Vec3d.ofCenter(pos).add(0.0, 0.7, 0.0);
+            world.playSound(null, top.x, top.y, top.z, ModSounds.RITUAL_OFFER, SoundCategory.BLOCKS,
+                    0.9f * SmileConfig.INSTANCE.volume, 0.8f + 0.1f * given);
+            world.spawnParticles(ModParticles.RITUAL_GLYPH, top.x, top.y, top.z, 10, 0.3, 0.2, 0.3, 0.02);
+            hint(player, SmileQuests.progress(needs, story.offerings));
+            if (complete(needs, story.offerings)) {
+                begin(world, player, pos, kind);
             }
-            SmileQuests.consume(player, SmileQuests.FIRST_RITUAL);
-            story.ritualComplete = true;
-            firstSummoning(world, player, pos);
             return true;
         }
+        hint(player, "The altar wants: " + SmileQuests.progress(needs, story.offerings));
+        return false;
+    }
 
-        if (chapter == Chapter.CAVE) {
-            if (!SmileQuests.has(player, SmileQuests.SECOND_RITUAL)) {
-                SmileDialogueManager.say(world, player,
-                        "Not yet. I need: " + SmileQuests.progress(player, SmileQuests.SECOND_RITUAL), 10);
-                return true;
+    private static boolean complete(Map<Item, Integer> needs, Map<String, Integer> offered) {
+        for (Map.Entry<Item, Integer> entry : needs.entrySet()) {
+            if (offered.getOrDefault(Registries.ITEM.getId(entry.getKey()).toString(), 0) < entry.getValue()) {
+                return false;
             }
-            SmileQuests.consume(player, SmileQuests.SECOND_RITUAL);
-            story.secondDone = true;
-            secondSummoning(world, player, pos);
-            return true;
         }
-
-        SmileDialogueManager.narrate(world, player, "Nothing happens. It is not the right time.", 10);
         return true;
     }
 
-    // ------------------------------------------------------------- first ritual
-
-    private static void firstSummoning(ServerWorld world, ServerPlayerEntity player, BlockPos pos) {
-        Vec3d center = Vec3d.ofCenter(pos).add(0.0, 1.0, 0.0);
-        float yaw = yawToward(player, center);
-
-        SmileEntity black = ModEntities.SMILE.create(world);
-        WhiteSmileEntity white = ModEntities.WHITE_SMILE.create(world);
-        if (black == null || white == null) {
-            return;
-        }
-
-        black.refreshPositionAndAngles(center.x + 0.45, center.y, center.z, yaw, 0.0f);
-        white.refreshPositionAndAngles(center.x - 0.45, center.y, center.z, yaw, 0.0f);
-        black.brain().setFocus(player);
-        black.brain().forceState(world, SmileState.DECEIVE);
-        white.brain().setFocus(player);
-
-        world.spawnEntity(black);
-        world.spawnEntity(white);
-
-        world.playSound(null, center.x, center.y, center.z, ModSounds.RITUAL_START,
-                SoundCategory.AMBIENT, 1.0f, 0.8f);
-        world.playSound(null, center.x, center.y, center.z, ModSounds.RITUAL_HUM,
-                SoundCategory.AMBIENT, 1.0f, 0.7f);
-        world.spawnParticles(ParticleTypes.SOUL, center.x, center.y + 0.6, center.z,
-                30, 0.6, 0.8, 0.6, 0.02);
-        world.spawnParticles(ParticleTypes.END_ROD, center.x, center.y + 1.2, center.z,
-                16, 0.5, 0.7, 0.5, 0.01);
-        SmileDirector.glitch(player, 30);
-
-        schedule(world, 40, "first-particles", () -> {
-            if (white.isAlive()) {
-                world.spawnParticles(ParticleTypes.SMOKE, white.getX(), white.getY() + 1.0, white.getZ(),
-                        24, 0.35, 0.9, 0.35, 0.02);
-            }
-            if (black.isAlive()) {
-                world.spawnParticles(ParticleTypes.SQUID_INK, black.getX(), black.getY() + 1.2, black.getZ(),
-                        24, 0.35, 0.9, 0.35, 0.02);
-            }
-        });
-        schedule(world, 70, "first-separate", () -> {
-            if (white.isAlive()) {
-                // The white head pulls away from the black body.
-                white.refreshPositionAndAngles(center.x + 2.6, center.y, center.z + 2.6,
-                        yaw, 0.0f);
-                white.setVelocity(0.0, 0.0, 0.0);
-                world.playSound(null, white.getX(), white.getY(), white.getZ(), ModSounds.WHITE_VANISH,
-                        SoundCategory.HOSTILE, 0.8f, 0.8f);
-            }
-            if (black.isAlive()) {
-                black.brain().forceState(world, SmileState.OBSERVE);
-            }
-        });
-        schedule(world, 110, "first-black-gone", () -> {
-            if (black.isAlive()) {
-                black.vanish(world);
-            }
-        });
-        schedule(world, 150, "first-advance", () -> {
-            SmileChapterManager.advance(world, player, Chapter.FIRST_SUMMONING);
-        });
-        schedule(world, 190, "first-help", () -> {
-            SmileChapterManager.advance(world, player, Chapter.WHITE_HELP);
-        });
+    private static void hint(ServerPlayerEntity player, String text) {
+        player.sendMessage(Text.literal(text).formatted(Formatting.DARK_GRAY, Formatting.ITALIC), true);
     }
 
-    // ------------------------------------------------------------ second ritual
+    // ---------------------------------------------------------------- scenes
 
-    private static void secondSummoning(ServerWorld world, ServerPlayerEntity player, BlockPos pos) {
-        Vec3d center = Vec3d.ofCenter(pos).add(0.0, 1.0, 0.0);
-        WhiteSmileEntity white = ModEntities.WHITE_SMILE.create(world);
-        if (white == null) {
+    /** Starts a scene. Commands and tests can call this directly. */
+    public static boolean begin(ServerWorld world, ServerPlayerEntity player, BlockPos altar, String kind) {
+        if (RUNNING.containsKey(world)) {
+            return false;
+        }
+        Running running = new Running(kind, player.getUuid(), altar.toImmutable(), world.getTime());
+        switch (kind) {
+            case "first" -> first(running);
+            case "second" -> second(running);
+            case "seal" -> seal(running);
+            default -> {
+                return false;
+            }
+        }
+        RUNNING.put(world, running);
+        SmileDirector.purgeEncounters(player, kind.equals("second"));
+        return true;
+    }
+
+    public static void tick(ServerWorld world) {
+        Running running = RUNNING.get(world);
+        if (running == null) {
             return;
         }
-        white.refreshPositionAndAngles(center.x, center.y, center.z, yawToward(player, center), 0.0f);
-        white.brain().setFocus(player);
-        world.spawnEntity(white);
+        ServerPlayerEntity player = world.getServer().getPlayerManager().getPlayer(running.player);
+        if (player == null) {
+            player = SmileDirector.offlineTestPlayer(running.player);
+        }
+        if (player == null || player.getEntityWorld() != world) {
+            // The player left mid-scene: it stops, and the offerings wait on the altar.
+            abort(world, running);
+            return;
+        }
+        Scene scene = new Scene(world, player, running, Vec3d.ofBottomCenter(running.altar).add(0.0, 1.0, 0.0));
+        long elapsed = running.elapsed(world);
+        while (running.next < running.steps.size() && running.steps.get(running.next).at() <= elapsed) {
+            Step step = running.steps.get(running.next++);
+            try {
+                step.action().accept(scene);
+            } catch (RuntimeException exception) {
+                TheSmile.LOGGER.warn("[THE SMILE] a ritual step failed", exception);
+            }
+        }
+        // Between steps the circle breathes.
+        if (elapsed % 10 == 0) {
+            glyphRing(world, running.altar, 6);
+        }
+        if (running.next >= running.steps.size()) {
+            RUNNING.remove(world);
+        }
+    }
 
-        world.playSound(null, center.x, center.y, center.z, ModSounds.WHITE_SUMMON,
-                SoundCategory.AMBIENT, 1.0f, 0.9f);
-        world.playSound(null, center.x, center.y, center.z, ModSounds.RITUAL_HUM,
-                SoundCategory.AMBIENT, 1.0f, 0.55f);
-        world.spawnParticles(ParticleTypes.SOUL_FIRE_FLAME, center.x, center.y + 1.0, center.z,
-                24, 0.4, 0.7, 0.4, 0.01);
-        SmileDirector.glitch(player, 40);
+    private static void abort(ServerWorld world, Running running) {
+        for (UUID id : new UUID[]{running.vessel, running.black, running.white}) {
+            if (id != null && world.getEntity(id) instanceof SmileBodyEntity body) {
+                body.removeQuietly();
+            }
+        }
+        RUNNING.remove(world);
+    }
 
-        schedule(world, 20, "second-chapter", () -> SmileChapterManager.advance(world, player, Chapter.SECOND_SUMMONING));
-        schedule(world, 60, "second-complete", () -> {
-            if (!white.isAlive()) {
+    private static void at(Running running, int tick, Consumer<Scene> action) {
+        running.steps.add(new Step(tick, action));
+    }
+
+    private static void sound(Scene scene, SoundEvent sound, float volume, float pitch) {
+        scene.world().playSound(null, scene.center().x, scene.center().y, scene.center().z, sound,
+                SoundCategory.AMBIENT, volume * SmileConfig.INSTANCE.volume, pitch);
+    }
+
+    private static void glyphRing(ServerWorld world, BlockPos altar, int count) {
+        for (int i = 0; i < count; i++) {
+            double angle = world.getRandom().nextDouble() * Math.PI * 2.0;
+            world.spawnParticles(ModParticles.RITUAL_GLYPH, altar.getX() + 0.5 + Math.cos(angle) * 3.0,
+                    altar.getY() + 0.2, altar.getZ() + 0.5 + Math.sin(angle) * 3.0, 1, 0.05, 0.05, 0.05, 0.01);
+        }
+    }
+
+    // ------------------------------------------------------------ the first
+
+    private static void first(Running running) {
+        at(running, 0, scene -> {
+            sound(scene, ModSounds.RITUAL_BUILD, 1.0f, 1.0f);
+            sound(scene, ModSounds.RITUAL_WHISPERS, 0.9f, 1.0f);
+            SmileDirector.cinematic(scene.player(), "pulse", 500, 0.6f);
+            SmileDialogueManager.narrate(scene.world(), scene.player(), "The stones answer the altar.", 10);
+        });
+        at(running, 40, scene -> {
+            VesselEntity vessel = ModEntities.VESSEL.create(scene.world());
+            if (vessel == null) {
                 return;
             }
-            white.setPhase(WhitePhase.COMPLETE);
-            world.spawnParticles(ParticleTypes.END_ROD, white.getX(), white.getY() + 1.2, white.getZ(),
-                    40, 0.4, 0.9, 0.4, 0.02);
-            world.playSound(null, white.getX(), white.getY(), white.getZ(), ModSounds.WHITE_STEP,
-                    SoundCategory.HOSTILE, 0.9f, 0.7f);
+            vessel.refreshPositionAndAngles(scene.center().x, scene.center().y, scene.center().z, 0.0f, 0.0f);
+            vessel.faceTowards(scene.player().getPos());
+            vessel.setFocusId(scene.player().getUuid());
+            scene.world().spawnEntity(vessel);
+            vessel.arrive();
+            running.vessel = vessel.getUuid();
+            sound(scene, ModSounds.RITUAL_ENERGY, 1.0f, 0.9f);
         });
-        schedule(world, 120, "second-speak", () -> {
-            if (white.isAlive()) {
-                SmileDialogueManager.say(world, player, "I am whole.", 0);
-            }
-        });
-        schedule(world, 170, "second-vanish", () -> {
-            if (white.isAlive()) {
-                white.vanish(world);
-            }
-            SmileDialogueManager.narrate(world, player, "It has stopped talking. It is looking at you.", 30);
-        });
-        schedule(world, 240, "second-betray", () -> SmileChapterManager.advance(world, player, Chapter.BETRAYAL));
-    }
-
-    private static float yawToward(ServerPlayerEntity player, Vec3d pos) {
-        double dx = player.getX() - pos.x;
-        double dz = player.getZ() - pos.z;
-        return (float) (Math.atan2(dz, dx) * 180.0 / Math.PI) - 90.0f;
-    }
-
-    /** Places a ritual altar at a position, used by the cave generator. */
-    public static void placeAltar(ServerWorld world, BlockPos pos) {
-        world.setBlockState(pos, ModBlocks.RITUAL_ALTAR.getDefaultState(),
-                net.minecraft.block.Block.NOTIFY_ALL);
-        if (MathHelper.abs(pos.getX()) % 7 == 0) {
-            // No-op, kept so the import is not removed if the altar gains a marker.
+        for (int t = 60; t <= 360; t += 10) {
+            final float split = (t - 60) / 300.0f;
+            final int tick = t;
+            at(running, t, scene -> {
+                VesselEntity vessel = scene.entity(running.vessel, VesselEntity.class);
+                if (vessel == null) {
+                    return;
+                }
+                vessel.setSplit(split);
+                vessel.faceTowards(scene.player().getPos());
+                if (tick == 60) {
+                    vessel.gesture(Gesture.STRAIN);
+                }
+                if (tick % 60 == 0) {
+                    sound(scene, ModSounds.RITUAL_ENERGY, 0.6f + split * 0.5f, 0.8f + split * 0.3f);
+                }
+            });
         }
+        at(running, 200, scene -> SmileDialogueManager.narrate(scene.world(), scene.player(),
+                "It has two heads. Both of them are looking at you.", 1));
+        at(running, 360, scene -> {
+            VesselEntity vessel = scene.entity(running.vessel, VesselEntity.class);
+            if (vessel != null) {
+                vessel.vanish();
+            }
+            sound(scene, ModSounds.RITUAL_SPLIT, 1.0f, 1.0f);
+            SmileDirector.cinematic(scene.player(), "flash", 6, 1.0f);
+            Vec3d c = scene.center();
+            Vec3d side = sideways(scene);
+            SmileEntity black = EncounterDirector.spawnBlack(scene.world(), scene.player(),
+                    BlockPos.ofFloored(c.add(side.multiply(1.3))).down());
+            if (black != null) {
+                black.brain().setMode(BlackBrain.Mode.WATCH);
+                black.brain().setFeintAllowed(false);
+                running.black = black.getUuid();
+            }
+            WhiteSmileEntity white = EncounterDirector.spawnWhite(scene.world(), scene.player(),
+                    BlockPos.ofFloored(c.subtract(side.multiply(1.3))).down(), WhitePhase.SPECTRAL);
+            if (white != null) {
+                white.setMaterialized(0.15f);
+                running.white = white.getUuid();
+            }
+        });
+        at(running, 385, scene -> {
+            SmileEntity black = scene.entity(running.black, SmileEntity.class);
+            if (black != null) {
+                black.faceTowards(scene.player().getEyePos());
+                black.gesture(Gesture.SHAKE_HEAD);
+                SmileDialogueManager.blackSay(scene.world(), scene.player(), "NO", 10);
+            }
+        });
+        at(running, 430, scene -> {
+            SmileEntity black = scene.entity(running.black, SmileEntity.class);
+            if (black != null) {
+                black.vanish();
+            }
+        });
+        at(running, 455, scene -> {
+            WhiteSmileEntity white = scene.entity(running.white, WhiteSmileEntity.class);
+            if (white != null) {
+                white.gesture(Gesture.WAVE);
+            }
+            finish(scene);
+            SmileChapterManager.advance(scene.world(), scene.player(), Chapter.FIRST_SUMMONING);
+        });
+        at(running, 500, scene -> {
+            SmileDirector.story(scene.player()).ritualComplete = true;
+            SmileChapterManager.advance(scene.world(), scene.player(), Chapter.WHITE_HELP);
+        });
+    }
+
+    // ----------------------------------------------------------- the second
+
+    private static void second(Running running) {
+        at(running, 0, scene -> {
+            sound(scene, ModSounds.RITUAL_BUILD, 1.0f, 0.8f);
+            sound(scene, ModSounds.RITUAL_WHISPERS, 1.0f, 0.85f);
+            SmileDirector.cinematic(scene.player(), "pulse", 340, 0.8f);
+            WhiteSmileEntity white = DialogueEngine.nearestWhite(scene.world(), scene.player());
+            Vec3d spot = scene.center().subtract(sideways(scene).multiply(0.0));
+            if (white == null) {
+                white = EncounterDirector.spawnWhite(scene.world(), scene.player(), BlockPos.ofFloored(spot).down(),
+                        WhitePhase.SPECTRAL);
+            } else {
+                white.refreshPositionAndAngles(spot.x, spot.y, spot.z, white.getYaw(), 0.0f);
+            }
+            if (white != null) {
+                white.freeze();
+                running.white = white.getUuid();
+                white.gesture(Gesture.STRAIN);
+            }
+        });
+        for (int t = 20; t <= 300; t += 10) {
+            final float progress = t / 300.0f;
+            at(running, t, scene -> {
+                WhiteSmileEntity white = scene.entity(running.white, WhiteSmileEntity.class);
+                if (white != null) {
+                    white.setMaterialized(Math.max(white.materialized(), 0.4f + 0.6f * progress));
+                    white.refreshPositionAndAngles(scene.center().x, scene.center().y, scene.center().z,
+                            white.getYaw(), 0.0f);
+                    white.faceTowards(scene.player().getPos());
+                }
+                extinguishOne(scene.world(), running.altar);
+            });
+        }
+        at(running, 60, scene -> sound(scene, ModSounds.RITUAL_TRANSFORM, 1.0f, 1.0f));
+        at(running, 100, scene -> {
+            BlockPos spot = BlockPos.ofFloored(scene.center().add(sideways(scene).multiply(4.0))).down();
+            SmileEntity black = EncounterDirector.spawnBlack(scene.world(), scene.player(), spot);
+            if (black != null) {
+                black.brain().setMode(BlackBrain.Mode.WATCH);
+                black.brain().setFeintAllowed(false);
+                black.vanishAfter(400);
+                running.black = black.getUuid();
+                black.gesture(Gesture.PALM_STOP);
+            }
+            SmileDialogueManager.blackSay(scene.world(), scene.player(), "NO", 8);
+        });
+        at(running, 170, scene -> {
+            SmileEntity black = scene.entity(running.black, SmileEntity.class);
+            if (black != null) {
+                black.gesture(Gesture.SHAKE_HEAD);
+            }
+            SmileDialogueManager.blackSay(scene.world(), scene.player(), "STOP", 4);
+        });
+        at(running, 300, scene -> {
+            WhiteSmileEntity white = scene.entity(running.white, WhiteSmileEntity.class);
+            if (white != null) {
+                white.setPhase(WhitePhase.COMPLETE);
+                white.gesture(Gesture.HEAD_TILT);
+                scene.world().spawnParticles(ModParticles.SPECTRAL_WISP, white.getX(), white.getY() + 1.0,
+                        white.getZ(), 60, 0.4, 1.0, 0.4, 0.04);
+            }
+            sound(scene, ModSounds.RITUAL_SURGE, 1.0f, 0.9f);
+            SmileDirector.cinematic(scene.player(), "flash", 8, 1.0f);
+        });
+        at(running, 330, scene -> {
+            SmileEntity black = scene.entity(running.black, SmileEntity.class);
+            if (black != null) {
+                black.faceTowards(scene.player().getEyePos());
+                black.gesture(Gesture.SHAKE_HEAD);
+                black.vanishAfter(60);
+            }
+            SmileDialogueManager.blackSay(scene.world(), scene.player(), "YOU HELPED HIM", 10);
+        });
+        at(running, 400, scene -> {
+            SmileStory story = SmileDirector.story(scene.player());
+            story.secondDone = true;
+            finish(scene);
+            SmileChapterManager.advance(scene.world(), scene.player(), Chapter.SECOND_SUMMONING);
+        });
+    }
+
+    /** Puts out one lit candle or lantern in the room, as part of the scene. Not restored. */
+    private static void extinguishOne(ServerWorld world, BlockPos altar) {
+        for (BlockPos pos : BlockPos.iterate(altar.add(-6, -1, -6), altar.add(6, 3, 6))) {
+            BlockState state = world.getBlockState(pos);
+            if (state.getBlock() instanceof CandleBlock && state.get(CandleBlock.LIT)) {
+                world.setBlockState(pos, state.with(CandleBlock.LIT, false));
+                world.playSound(null, pos, net.minecraft.sound.SoundEvents.BLOCK_CANDLE_EXTINGUISH,
+                        SoundCategory.BLOCKS, 1.0f, 0.8f);
+                return;
+            }
+            if (state.isOf(Blocks.SOUL_LANTERN) && world.getRandom().nextInt(4) == 0) {
+                world.setBlockState(pos, Blocks.CHAIN.getDefaultState()
+                        .with(Properties.AXIS, net.minecraft.util.math.Direction.Axis.Y));
+                return;
+            }
+        }
+    }
+
+    // --------------------------------------------------------------- sealing
+
+    private static void seal(Running running) {
+        at(running, 0, scene -> {
+            sound(scene, ModSounds.RITUAL_WHISPERS, 1.0f, 0.7f);
+            SmileDirector.cinematic(scene.player(), "pulse", 280, 1.0f);
+            SmileEntity black = EncounterDirector.spawnBlack(scene.world(), scene.player(),
+                    BlockPos.ofFloored(scene.center().add(sideways(scene).multiply(1.5))).down());
+            if (black != null) {
+                black.brain().setMode(BlackBrain.Mode.WATCH);
+                black.brain().setFeintAllowed(false);
+                black.vanishAfter(600);
+                running.black = black.getUuid();
+            }
+        });
+        at(running, 50, scene -> {
+            BlockPos spot = dev.thesmile.ai.SmileSenses.findVantage(scene.world(), scene.player(), null, 8.0, 14.0);
+            if (spot != null) {
+                WhiteSmileEntity white = EncounterDirector.spawnWhite(scene.world(), scene.player(), spot,
+                        WhitePhase.HOSTILE);
+                if (white != null) {
+                    white.vanishAfter(600);
+                    running.white = white.getUuid();
+                }
+            }
+            DialogueEngine.speak(scene.world(), scene.player(), "idle", 5);
+        });
+        at(running, 90, scene -> {
+            SmileEntity black = scene.entity(running.black, SmileEntity.class);
+            if (black != null) {
+                black.gesture(Gesture.PALM_STOP);
+            }
+            sound(scene, ModSounds.RITUAL_ENERGY, 1.0f, 0.7f);
+        });
+        at(running, 160, scene -> {
+            WhiteSmileEntity white = scene.entity(running.white, WhiteSmileEntity.class);
+            if (white != null) {
+                white.gesture(Gesture.REACH);
+                white.playAt(scene.world(), ModSounds.WHITE_SHRIEK, 1.0f, 0.8f);
+            }
+        });
+        at(running, 210, scene -> {
+            WhiteSmileEntity white = scene.entity(running.white, WhiteSmileEntity.class);
+            if (white != null) {
+                white.vanish();
+            }
+            sound(scene, ModSounds.RITUAL_SEAL, 1.0f, 1.0f);
+            SmileDirector.cinematic(scene.player(), "flash", 10, 1.0f);
+        });
+        at(running, 250, scene -> {
+            SmileEntity black = scene.entity(running.black, SmileEntity.class);
+            if (black != null) {
+                black.faceTowards(scene.player().getEyePos());
+                black.gesture(Gesture.HEAD_TILT);
+            }
+        });
+        at(running, 300, scene -> {
+            SmileStory story = SmileDirector.story(scene.player());
+            story.pagesFound = 3;
+            finish(scene);
+            SmileChapterManager.ending(scene.world(), scene.player(), SmileChapterManager.sealedEnding(story));
+        });
+    }
+
+    private static void finish(Scene scene) {
+        SmileStory story = SmileDirector.story(scene.player());
+        story.offerings.clear();
+        story.ritualRunning = "";
+    }
+
+    /** A horizontal vector to the right of the line from the player to the altar. */
+    private static Vec3d sideways(Scene scene) {
+        Vec3d toAltar = scene.center().subtract(scene.player().getPos()).multiply(1.0, 0.0, 1.0);
+        if (toAltar.lengthSquared() < 0.01) {
+            toAltar = new Vec3d(0.0, 0.0, 1.0);
+        }
+        toAltar = toAltar.normalize();
+        return new Vec3d(-toAltar.z, 0.0, toAltar.x);
+    }
+
+    public static void clear(ServerWorld world) {
+        RUNNING.remove(world);
     }
 }

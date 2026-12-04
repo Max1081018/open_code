@@ -30,9 +30,8 @@ public class RitualAltarBlock extends Block {
             return ActionResult.SUCCESS;
         }
         if (player instanceof ServerPlayerEntity serverPlayer && world instanceof ServerWorld serverWorld) {
-            return SmileRitualManager.useAltar(serverWorld, serverPlayer, pos)
-                    ? ActionResult.SUCCESS
-                    : ActionResult.CONSUME;
+            SmileRitualManager.useAltar(serverWorld, serverPlayer, pos);
+            return ActionResult.SUCCESS;
         }
         return ActionResult.PASS;
     }

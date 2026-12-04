@@ -106,13 +106,41 @@ public final class SmileIllusions {
 
     /** A short run of footsteps from one place behind the player. */
     public static void footsteps(ServerWorld world, ServerPlayerEntity player, int count) {
+        footsteps(world, player, count, ModSounds.BLACK_STEP);
+    }
+
+    /**
+     * Footsteps that walk up behind the player and stop: each one a little
+     * closer than the last, and the last one much closer than it should be.
+     */
+    public static void footsteps(ServerWorld world, ServerPlayerEntity player, int count, SoundEvent sound) {
+        float volume = SmileConfig.INSTANCE.volume;
+        net.minecraft.util.math.random.Random random = world.getRandom();
+        double start = 9.0 + random.nextDouble() * 4.0;
+        double side = (random.nextDouble() - 0.5) * 4.0;
+        for (int i = 0; i < count; i++) {
+            double distance = start - (start - 2.5) * i / Math.max(1, count - 1);
+            Vec3d pos = SmileSenses.behind(player, distance, side, random);
+            queue(world, 4L + i * 11L + random.nextInt(4), pos, sound,
+                    (0.22f + 0.2f * i / Math.max(1, count - 1)) * volume,
+                    0.85f + random.nextFloat() * 0.1f, SoundCategory.HOSTILE);
+        }
+    }
+
+    /** One sound, queued, at a point. */
+    public static void soundAt(ServerWorld world, Vec3d pos, SoundEvent sound, float volume, float pitch, int delay) {
+        queue(world, delay, pos, sound, volume * SmileConfig.INSTANCE.volume, pitch, SoundCategory.AMBIENT);
+    }
+
+    /** The legacy scattered steps: a few, from one spot, not approaching. */
+    public static void scatteredSteps(ServerWorld world, ServerPlayerEntity player, int count) {
         float volume = SmileConfig.INSTANCE.volume;
         net.minecraft.util.math.random.Random random = world.getRandom();
         Vec3d origin = SmileSenses.behind(player, 5.0 + random.nextDouble() * 7.0,
                 (random.nextDouble() - 0.5) * 8.0, random);
         for (int i = 0; i < count; i++) {
             Vec3d jitter = origin.add((random.nextDouble() - 0.5) * 2.6, 0.0, (random.nextDouble() - 0.5) * 2.6);
-            queue(world, 5L + i * 9L + random.nextInt(5), jitter, ModSounds.STEP,
+            queue(world, 5L + i * 9L + random.nextInt(5), jitter, ModSounds.BLACK_STEP,
                     0.30f * volume, 0.76f + random.nextFloat() * 0.08f, SoundCategory.AMBIENT);
         }
     }
@@ -121,7 +149,7 @@ public final class SmileIllusions {
         net.minecraft.util.math.random.Random random = world.getRandom();
         Vec3d pos = SmileSenses.behind(player, 3.0 + random.nextDouble() * 6.0,
                 (random.nextDouble() - 0.5) * 9.0, random);
-        queue(world, 8L + random.nextInt(20), pos, ModSounds.WHISPER,
+        queue(world, 8L + random.nextInt(20), pos, ModSounds.AMB_WHISPER,
                 0.34f * SmileConfig.INSTANCE.volume, 0.88f + random.nextFloat() * 0.2f, SoundCategory.AMBIENT);
     }
 
@@ -132,7 +160,7 @@ public final class SmileIllusions {
         Vec3d pos = new Vec3d(player.getX() + Math.cos(angle) * radius,
                 player.getY() + (random.nextDouble() - 0.3) * 4.0,
                 player.getZ() + Math.sin(angle) * radius);
-        queue(world, 6L + random.nextInt(24), pos, ModSounds.DISTANT,
+        queue(world, 6L + random.nextInt(24), pos, ModSounds.AMB_DISTANT,
                 0.40f * SmileConfig.INSTANCE.volume, 0.80f + random.nextFloat() * 0.16f, SoundCategory.AMBIENT);
     }
 

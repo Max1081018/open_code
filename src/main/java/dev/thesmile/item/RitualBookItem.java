@@ -51,16 +51,16 @@ public class RitualBookItem extends WrittenBookItem {
                         + "Read all of it first."));
         pages.add(page(
                 "START HERE\n\n"
-                        + "1. Gather six things.\n"
-                        + "2. Dig under ground.\n"
-                        + "3. Place the altar.\n"
-                        + "4. Hold all six.\n"
-                        + "5. Right click it.\n"
-                        + "6. Stand back.\n\n"
-                        + "You need a dark room. "
-                        + "Not the surface."));
+                        + "1. Gather the offerings.\n"
+                        + "2. Place the altar.\n"
+                        + "3. Put four ritual stones "
+                        + "around it, close.\n"
+                        + "4. Hold one offering.\n"
+                        + "5. Right click the altar.\n"
+                        + "6. Again, until it is full.\n\n"
+                        + "Then stand back."));
         pages.add(page(
-                "PICTURE 1: the six\n\n"
+                "PICTURE 1: the offerings\n\n"
                         + " ~~  ~~   sealed ash\n"
                         + " --  --   bone\n"
                         + " **  **   pale piece\n"
@@ -70,7 +70,7 @@ public class RitualBookItem extends WrittenBookItem {
                         + "x2  x2  x2  x1  x1  x1"));
         pages.add(page(
                 "PICTURE 2: where\n\n"
-                        + " ash .... mine stone\n"
+                        + " ash .... deep stone\n"
                         + " bone ... skeletons\n"
                         + " pale ... zombies\n"
                         + " ess. ... zombies\n"
@@ -78,49 +78,35 @@ public class RitualBookItem extends WrittenBookItem {
                         + " relic .. deep caves\n\n"
                         + "None of them are rare."));
         pages.add(page(
-                "PICTURE 3: the altar\n\n"
-                        + "Put it down like any\n"
-                        + "normal block.\n\n"
-                        + " +----------+\n"
-                        + " |   (A)    |\n"
-                        + " +----------+\n\n"
-                        + "A = ritual altar\n\n"
-                        + "It glows a little.\n"
-                        + "You will see it in "
-                        + "the dark."));
-        pages.add(page(
-                "PICTURE 3b: the room\n\n"
-                        + "[ ][ ][ ][ ][ ]\n"
-                        + "[ ] . . . [ ]\n"
-                        + "[ ] . (A) . [ ]\n"
-                        + "[ ] . . . [ ]\n"
-                        + "[ ][ ][ ][ ][ ]\n\n"
+                "PICTURE 3: the circle\n\n"
+                        + "[S] .  [S]  . [S]\n"
+                        + " .   .   .   .  .\n"
+                        + "[S] .  (A)  . [S]\n"
+                        + " .   .   .   .  .\n"
+                        + "[S] .  [S]  . [S]\n\n"
                         + "A = altar\n"
-                        + "[ ] = ritual stone\n\n"
-                        + "The stones are only "
-                        + "for looks. They glow "
-                        + "so you can find the "
-                        + "room again."));
+                        + "S = ritual stone\n\n"
+                        + "Four at least, no more "
+                        + "than three blocks away."));
         pages.add(page(
-                "PICTURE 4: the steps\n\n"
-                        + "1. dig down\n"
-                        + "2. place the altar\n"
-                        + "3. hold all six\n"
-                        + "4. right click\n"
-                        + "5. wait\n\n"
-                        + "The room gets loud "
-                        + "before it goes quiet.\n"
-                        + "Do not run. Watch."));
+                "PICTURE 4: offering\n\n"
+                        + "One thing at a time.\n"
+                        + "The altar keeps what you "
+                        + "give it and says what it "
+                        + "still wants.\n\n"
+                        + "You can stop and come "
+                        + "back. It remembers.\n\n"
+                        + "When it is full, do not "
+                        + "run. Watch."));
         pages.add(page(
                 "IF NOTHING HAPPENS\n\n"
-                        + "- are you under ground?\n"
-                        + "- are all six with you?\n"
-                        + "- is the altar in front?\n"
-                        + "- is the book open?\n\n"
-                        + "The altar tells you "
-                        + "exactly what is still "
-                        + "missing. The line "
-                        + "appears twice."));
+                        + "- are four stones near?\n"
+                        + "- are you holding the "
+                        + "thing it asked for?\n"
+                        + "- is it the right time?\n\n"
+                        + "The altar always tells "
+                        + "you what is missing, "
+                        + "above your hotbar."));
         pages.add(page(
                 "A last note\n\n"
                         + "The book is not lost "
@@ -128,8 +114,7 @@ public class RitualBookItem extends WrittenBookItem {
                         + "It comes back.\n\n"
                         + "It always comes back.\n\n"
                         + "Everything else can be "
-                        + "found again. Look at "
-                        + "page two."));
+                        + "found again."));
 
         Chapter chapter = Chapter.byId((byte) story.chapter);
         if (chapter.atLeast(Chapter.RITUAL)) {
@@ -178,7 +163,11 @@ public class RitualBookItem extends WrittenBookItem {
                             + "second place is.\n\n"
                             + "A hole that was dug a long "
                             + "time ago, and sealed up.\n\n"
-                            + "Follow the map."));
+                            + "Follow the map.\n\n"
+                            + "There: the altar again, "
+                            + "the circle again, and "
+                            + "what the village gave you, "
+                            + "two essence and one ash."));
         }
         if (chapter.atLeast(Chapter.SECOND_SUMMONING)) {
             pages.add(page(
@@ -186,6 +175,17 @@ public class RitualBookItem extends WrittenBookItem {
                             + "Quiet is not calm.\n\n"
                             + "You should have read the "
                             + "whole book."));
+        }
+        if (chapter.atLeast(Chapter.TRUTH)) {
+            pages.add(page(
+                    "(another hand)\n\n"
+                            + "Three pages. The dark one "
+                            + "knows where. Let it lead.\n\n"
+                            + "Bring them to the altar "
+                            + "with a relic and two ash, "
+                            + "and it closes.\n\n"
+                            + "Or give him the book. "
+                            + "He will ask."));
         }
 
         WrittenBookContentComponent content = new WrittenBookContentComponent(

@@ -2,7 +2,6 @@ package dev.thesmile.item;
 
 import dev.thesmile.TheSmile;
 import dev.thesmile.block.ModBlocks;
-import dev.thesmile.story.SmileRitualManager;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.Item;
 import net.minecraft.registry.Registries;
@@ -33,6 +32,8 @@ public final class ModItems {
     public static final Item HOLLOW_RELIC = register("hollow_relic", new Item(new Item.Settings()));
     public static final Item VILLAGER_BLOOD = register("villager_blood", new Item(new Item.Settings()));
     public static final Item VILLAGER_HEART = register("villager_heart", new Item(new Item.Settings()));
+    /** One of the pages torn out of the back of the book. Black Smile knows where they are. */
+    public static final Item TORN_PAGE = register("torn_page", new Item(new Item.Settings().maxCount(3)));
 
     public static final Item RITUAL_STONE = register("ritual_stone",
             new BlockItem(ModBlocks.RITUAL_STONE, new Item.Settings()));
@@ -47,8 +48,6 @@ public final class ModItems {
     }
 
     public static void init() {
-        // Static initialisers do all of the registration. Touching the ritual
-        // manager here also makes sure its scheduled actions are wired in.
-        SmileRitualManager.init();
+        // Static initialisers do all of the registration.
     }
 }

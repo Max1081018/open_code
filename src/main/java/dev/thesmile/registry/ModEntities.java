@@ -2,6 +2,7 @@ package dev.thesmile.registry;
 
 import dev.thesmile.TheSmile;
 import dev.thesmile.entity.SmileEntity;
+import dev.thesmile.entity.VesselEntity;
 import dev.thesmile.entity.WhiteSmileEntity;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.minecraft.entity.EntityType;
@@ -52,11 +53,26 @@ public final class ModEntities {
             TheSmile.id("white_smile_spawn_egg"),
             new SpawnEggItem(WHITE_SMILE, 0xE4E4E0, 0x9A9A96, new Item.Settings()));
 
+    /**
+     * The body that comes out of the first altar: one body, two heads, which
+     * separates into the two of them. It only exists during the ritual.
+     */
+    public static final EntityType<VesselEntity> VESSEL = Registry.register(
+            Registries.ENTITY_TYPE,
+            TheSmile.id("vessel"),
+            EntityType.Builder.create(VesselEntity::new, SpawnGroup.MISC)
+                    .dimensions(0.9f, 2.1f)
+                    .eyeHeight(1.85f)
+                    .maxTrackingRange(16)
+                    .trackingTickInterval(1)
+                    .build("vessel"));
+
     private ModEntities() {
     }
 
     public static void init() {
         FabricDefaultAttributeRegistry.register(SMILE, SmileEntity.createSmileAttributes());
         FabricDefaultAttributeRegistry.register(WHITE_SMILE, WhiteSmileEntity.createAttributes());
+        FabricDefaultAttributeRegistry.register(VESSEL, VesselEntity.createAttributes());
     }
 }

@@ -1,13 +1,13 @@
 package dev.thesmile;
 
 import dev.thesmile.ai.SmileDirector;
-import dev.thesmile.ai.SmileQaHeadless;
-import dev.thesmile.ai.SmileQaServer;
 import dev.thesmile.command.SmileCommand;
 import dev.thesmile.net.SmileNet;
 import dev.thesmile.block.ModBlocks;
 import dev.thesmile.item.ModItems;
 import dev.thesmile.registry.ModEntities;
+import dev.thesmile.registry.ModParticles;
+import dev.thesmile.story.SmileVillage;
 import dev.thesmile.registry.ModSounds;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.util.Identifier;
@@ -38,11 +38,11 @@ public class TheSmile implements ModInitializer {
         ModBlocks.init();
         ModItems.init();
         ModEntities.init();
+        ModParticles.init();
 
         SmileNet.init();
         SmileDirector.init();
-        SmileQaServer.init();
-        SmileQaHeadless.init();
+        SmileVillage.init();
         SmileCommand.init();
 
         LOGGER.info("[THE SMILE] Something in the world has noticed you.");
