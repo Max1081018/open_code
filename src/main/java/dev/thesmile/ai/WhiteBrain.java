@@ -225,12 +225,17 @@ public final class WhiteBrain {
             if (this.ticks % 120 == 0) {
                 this.body.playAt(world, ModSounds.WHITE_BREATH, 0.5f, 0.9f);
             }
-        } else if (stage == HorrorStage.DANGER && this.strikeCooldown == 0) {
+        } else if (stage == HorrorStage.DANGER) {
             this.body.freeze();
             this.body.faceTowards(player.getPos());
-            this.body.gesture(Gesture.REACH);
-            this.body.playAt(world, ModSounds.WHITE_SHRIEK, 0.9f, 1.0f);
-            this.reach = 8;
+            if (this.strikeCooldown == 0) {
+                this.body.gesture(Gesture.REACH);
+                this.body.playAt(world, ModSounds.WHITE_SHRIEK, 0.9f, 1.0f);
+                this.reach = 8;
+            } else if (this.ticks % 50 == 0) {
+                // Not yet. It stands right behind you and breathes.
+                this.body.playAt(world, ModSounds.WHITE_BREATH, 0.7f, 0.8f);
+            }
         } else {
             // Below the last stage it only gets close enough for you to feel it, and leaves.
             this.body.playAt(world, ModSounds.WHITE_CLOSE, 0.8f, 0.9f);

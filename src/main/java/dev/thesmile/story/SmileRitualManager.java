@@ -345,7 +345,7 @@ public final class SmileRitualManager {
             SmileEntity black = EncounterDirector.spawnBlack(scene.world(), scene.player(),
                     BlockPos.ofFloored(c.add(side.multiply(1.3))).down());
             if (black != null) {
-                black.brain().setMode(BlackBrain.Mode.WATCH);
+                black.brain().setMode(BlackBrain.Mode.SCENE);
                 black.brain().setFeintAllowed(false);
                 running.black = black.getUuid();
             }
@@ -423,7 +423,7 @@ public final class SmileRitualManager {
             BlockPos spot = BlockPos.ofFloored(scene.center().add(sideways(scene).multiply(4.0))).down();
             SmileEntity black = EncounterDirector.spawnBlack(scene.world(), scene.player(), spot);
             if (black != null) {
-                black.brain().setMode(BlackBrain.Mode.WATCH);
+                black.brain().setMode(BlackBrain.Mode.SCENE);
                 black.brain().setFeintAllowed(false);
                 black.vanishAfter(400);
                 running.black = black.getUuid();
@@ -493,7 +493,7 @@ public final class SmileRitualManager {
             SmileEntity black = EncounterDirector.spawnBlack(scene.world(), scene.player(),
                     BlockPos.ofFloored(scene.center().add(sideways(scene).multiply(1.5))).down());
             if (black != null) {
-                black.brain().setMode(BlackBrain.Mode.WATCH);
+                black.brain().setMode(BlackBrain.Mode.SCENE);
                 black.brain().setFeintAllowed(false);
                 black.vanishAfter(600);
                 running.black = black.getUuid();

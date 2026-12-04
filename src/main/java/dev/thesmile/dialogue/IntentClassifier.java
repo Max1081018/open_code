@@ -23,7 +23,8 @@ public final class IntentClassifier {
 
     static {
         rule(Intent.WHY_HELP, new String[]{"why should i help", "why help you", "why would i help",
-                "what do i get", "why should i", "why me", "what's in it for me", "whats in it for me"},
+                "what do i get", "why should i", "why me", "what's in it for me", "whats in it for me",
+                "why are you helping", "why help me", "why do you need me", "why do you need my help"},
                 new String[]{"reward", "deserve"});
         rule(Intent.WHERE_GOING, new String[]{"where are we going", "where are you taking", "where to",
                 "where do we go", "where now", "what now", "what next", "where are we"},

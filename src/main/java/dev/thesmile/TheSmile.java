@@ -1,6 +1,7 @@
 package dev.thesmile;
 
 import dev.thesmile.ai.SmileDirector;
+import dev.thesmile.ai.SmileQaHeadless;
 import dev.thesmile.command.SmileCommand;
 import dev.thesmile.net.SmileNet;
 import dev.thesmile.block.ModBlocks;
@@ -43,6 +44,7 @@ public class TheSmile implements ModInitializer {
         SmileNet.init();
         SmileDirector.init();
         SmileVillage.init();
+        SmileQaHeadless.init();
         SmileCommand.init();
 
         LOGGER.info("[THE SMILE] Something in the world has noticed you.");

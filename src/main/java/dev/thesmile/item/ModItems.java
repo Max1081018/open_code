@@ -3,9 +3,14 @@ package dev.thesmile.item;
 import dev.thesmile.TheSmile;
 import dev.thesmile.block.ModBlocks;
 import net.minecraft.item.BlockItem;
+import dev.thesmile.registry.ModEntities;
+import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemGroup;
+import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
+import net.minecraft.text.Text;
 
 /**
  * Every item in the expansion: the book, the map, the eight ritual ingredients
@@ -48,6 +53,28 @@ public final class ModItems {
     }
 
     public static void init() {
-        // Static initialisers do all of the registration.
+        // Static initialisers do the item registration; the tab is made here so
+        // the spawn eggs (registered with the entities) can be listed in it.
+        Registry.register(Registries.ITEM_GROUP, TheSmile.id("main"), FabricItemGroup.builder()
+                .icon(() -> new ItemStack(FORGOTTEN_RITUAL))
+                .displayName(Text.translatable("itemGroup.thesmile"))
+                .entries((context, entries) -> {
+                    entries.add(FORGOTTEN_RITUAL);
+                    entries.add(FORGOTTEN_MAP);
+                    entries.add(TORN_PAGE);
+                    entries.add(SEALED_ASH);
+                    entries.add(FORGOTTEN_BONE);
+                    entries.add(PALE_FRAGMENT);
+                    entries.add(BOUND_ESSENCE);
+                    entries.add(RITUAL_THREAD);
+                    entries.add(HOLLOW_RELIC);
+                    entries.add(VILLAGER_BLOOD);
+                    entries.add(VILLAGER_HEART);
+                    entries.add(RITUAL_STONE);
+                    entries.add(RITUAL_ALTAR);
+                    entries.add(ModEntities.SMILE_SPAWN_EGG);
+                    entries.add(ModEntities.WHITE_SPAWN_EGG);
+                })
+                .build());
     }
 }

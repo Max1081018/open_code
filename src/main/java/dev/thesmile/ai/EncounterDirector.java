@@ -395,8 +395,15 @@ public final class EncounterDirector {
 
     private static boolean door(Situation s) {
         ServerWorld world = s.world();
-        BlockPos center = s.nearHome() && s.home() != null ? s.home() : s.player().getBlockPos();
-        for (BlockPos pos : BlockPos.iterateOutwards(center, 14, 4, 14)) {
+        // Around the player; and around the home they are standing near, whose
+        // remembered height is only known to within a few blocks.
+        BlockPos center = s.player().getBlockPos();
+        int height = 4;
+        if (s.nearHome() && s.home() != null) {
+            center = s.home();
+            height = 8;
+        }
+        for (BlockPos pos : BlockPos.iterateOutwards(center, 14, height, 14)) {
             BlockState state = world.getBlockState(pos);
             if (!(state.getBlock() instanceof DoorBlock door) || door.isOpen(state)
                     || state.get(Properties.DOUBLE_BLOCK_HALF) != net.minecraft.block.enums.DoubleBlockHalf.LOWER) {

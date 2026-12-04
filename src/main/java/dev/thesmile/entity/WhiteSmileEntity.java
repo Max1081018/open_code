@@ -165,7 +165,7 @@ public class WhiteSmileEntity extends SmileBodyEntity {
         super.writeCustomDataToNbt(nbt);
         nbt.putByte("Phase", this.phase().id());
         nbt.putFloat("Materialized", this.materialized());
-        nbt.put("Brain", this.brain.toNbt());
+        nbt.put("SmileBrain", this.brain.toNbt());
     }
 
     @Override
@@ -175,6 +175,6 @@ public class WhiteSmileEntity extends SmileBodyEntity {
         if (nbt.contains("Materialized")) {
             this.setMaterialized(nbt.getFloat("Materialized"));
         }
-        this.brain.fromNbt(nbt.getCompound("Brain"));
+        this.brain.fromNbt(nbt.getCompound("SmileBrain"));
     }
 }

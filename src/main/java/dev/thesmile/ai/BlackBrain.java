@@ -49,7 +49,9 @@ public final class BlackBrain {
         /** Stands between the player and White Smile. */
         INTERCEPT,
         /** Nothing more to do here. */
-        LEAVE
+        LEAVE,
+        /** Held by a ritual scene: stands, watches, and leaves only when the scene says so. */
+        SCENE
     }
 
     private final SmileEntity body;
@@ -172,6 +174,13 @@ public final class BlackBrain {
             case GUIDE -> this.guideTick(world, player, distance, story);
             case INTERCEPT -> this.intercept(world, player, distance, story);
             case LEAVE -> this.body.vanish();
+            case SCENE -> {
+                this.body.freeze();
+                this.body.setStandingStill(true);
+                if (this.modeTicks > 20 * 60) {
+                    this.body.vanish(); // a scene that never ended does not keep it forever
+                }
+            }
         }
     }
 

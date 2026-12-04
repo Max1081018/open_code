@@ -235,10 +235,28 @@ public final class SmileDirector {
 
     /** May anything happen to this player at all right now? */
     private static boolean active(ServerWorld world, ServerPlayerEntity player, Session session, long now) {
-        return SmileConfig.INSTANCE.enabled && player.isAlive() && !player.isSpectator()
-                && world.getDifficulty() != Difficulty.PEACEFUL
-                && now - session.joinedAt >= SmileConfig.INSTANCE.graceSeconds * 20L
-                && SmileRitualManager.running(world) == null;
+        return inactiveReason(world, player).isEmpty();
+    }
+
+    /** Why nothing may happen to this player right now, or "" if something may. */
+    public static String inactiveReason(ServerWorld world, ServerPlayerEntity player) {
+        if (!SmileConfig.INSTANCE.enabled) {
+            return "disabled in the config";
+        }
+        if (!player.isAlive() || player.isSpectator()) {
+            return "the player is dead or spectating";
+        }
+        if (world.getDifficulty() == Difficulty.PEACEFUL) {
+            return "peaceful difficulty";
+        }
+        long left = SmileConfig.INSTANCE.graceSeconds * 20L - (world.getTime() - session(player).joinedAt);
+        if (left > 0) {
+            return "grace period after joining, " + (left / 20) + " s left";
+        }
+        if (SmileRitualManager.running(world) != null) {
+            return "a ritual scene is running";
+        }
+        return "";
     }
 
     private static int flags(ServerWorld world, ServerPlayerEntity player, SmileStory story) {
@@ -412,7 +430,7 @@ public final class SmileDirector {
             return new BlockPos(story.white.homeX, story.white.homeY, story.white.homeZ);
         }
         BlockPos cell = places(player).home();
-        return cell == null ? null : cell.add(8, 0, 8);
+        return cell == null ? null : cell.add(8, 8, 8);
     }
 
     @Nullable
@@ -449,7 +467,8 @@ public final class SmileDirector {
     public static void hurry(ServerPlayerEntity player) {
         SmileStory story = story(player);
         story.tension = 1.0f;
-        story.lastEncounterAt = 0L;
+        // Far enough back that the quiet gap is over even in a world only minutes old.
+        story.lastEncounterAt = player.getServerWorld().getTime() - 1_000_000L;
         Session session = session(player);
         session.joinedAt = 0L;
         session.nextBeat = 0L;
@@ -458,9 +477,16 @@ public final class SmileDirector {
 
     public static String describe(ServerPlayerEntity player) {
         SmileStory story = story(player);
-        return "chapter " + Chapter.byId(story.chapter) + ", stage " + HorrorStage.of(story).level()
+        String text = "chapter " + Chapter.byId(story.chapter) + ", stage " + HorrorStage.of(story).level()
                 + ", tension " + Math.round(story.tension * 100.0f) + "%, encounters " + story.encounterCount
                 + ", presence " + Math.round(session(player).presence * 100.0f) + "%";
+        if (player.getEntityWorld() instanceof ServerWorld world) {
+            String reason = inactiveReason(world, player);
+            if (!reason.isEmpty()) {
+                text += ", paused: " + reason;
+            }
+        }
+        return text;
     }
 
     /**

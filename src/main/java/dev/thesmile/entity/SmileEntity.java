@@ -129,13 +129,13 @@ public class SmileEntity extends SmileBodyEntity {
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
         nbt.putByte("Face", this.face().id());
-        nbt.put("Brain", this.brain.toNbt());
+        nbt.put("SmileBrain", this.brain.toNbt());
     }
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
         this.setFace(FaceState.byId(nbt.getByte("Face")));
-        this.brain.fromNbt(nbt.getCompound("Brain"));
+        this.brain.fromNbt(nbt.getCompound("SmileBrain"));
     }
 }

@@ -116,14 +116,18 @@ public final class SmileSenses {
     }
 
     /**
-     * Genuinely below the surface: low sky light, low block light, below sea level.
-     * A player standing in a lit tunnel is underground; a player on a mountain is not.
+     * Genuinely below the surface: below sea level, with a thick roof of terrain
+     * overhead (or no sky light reaching in), and not brightly lit. A player in a
+     * cave whose only opening is a ladder shaft is underground even though sky
+     * light leaks down the shaft; a player at the bottom of an open ravine is not.
      */
     public static boolean isUnderground(World world, BlockPos pos) {
         if (pos.getY() > 58) {
             return false;
         }
-        if (world.getLightLevel(LightType.SKY, pos.up()) > 4) {
+        int surface = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, pos.getX(), pos.getZ());
+        boolean roofed = surface - pos.getY() > 10;
+        if (!roofed && world.getLightLevel(LightType.SKY, pos.up()) > 4) {
             return false;
         }
         return world.getLightLevel(LightType.BLOCK, pos) < 10;

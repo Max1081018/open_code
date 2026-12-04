@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Builds every asset the two-smile expansion adds.
+"""Builds the item and block assets of THE SMILE.
 
-  * white skins: spectral (ghost body), complete, hostile
   * 16x16 item textures and two block textures
-  * item models, blockstates, block models
+  * item models (spawn eggs included), blockstates, block models
   * the crafting recipes for the ritual objects
-  * seven new synthesised sounds
-  * lang and sounds.json entry merging
+
+The character skins are painted by tools/build_character_skins.py and every
+sound by tools/build_horror_sounds.py; the older skin, sound and lang
+functions below are kept for reference but are no longer run, because they
+would overwrite the current assets. en_us.json and sounds.json are edited by
+hand.
 
 Everything is generated rather than downloaded, exactly like the base mod's
 asset builder.
@@ -148,6 +151,22 @@ def build_item_textures():
         px(paper, x, y, (150, 30, 24))
     save("the_forgotten_map", paper)
 
+    # A torn page: one ragged edge, a few lines of faded writing, a dark stain.
+    page = blank(16, 16, (0, 0, 0, 0))
+    rnd = random.Random(77)
+    for y in range(2, 14):
+        tear = 11 + rnd.randint(0, 2)
+        for x in range(4, tear):
+            n = rnd.randint(-10, 10)
+            px(page, x, y, (214 + n, 204 + n, 172 + n))
+    for y in (4, 6, 8, 10):
+        for x in range(5, 10 + rnd.randint(-1, 1)):
+            if rnd.random() < 0.75:
+                px(page, x, y, (92, 80, 70))
+    for x, y in ((8, 11), (9, 11), (8, 12), (9, 12), (10, 12)):
+        px(page, x, y, (70, 22, 20))
+    save("torn_page", page)
+
     # Every ritual item carries a bright colour of its own, so it still reads
     # when the player is standing in a cave with no light at all.
     ash = item_base((96, 82, 70), 22)
@@ -281,12 +300,15 @@ def write_json(path, value):
 def build_models():
     items = ["the_forgotten_ritual", "the_forgotten_map", "sealed_ash", "forgotten_bone",
              "pale_fragment", "bound_essence", "ritual_thread", "hollow_relic",
-             "villager_blood", "villager_heart"]
+             "villager_blood", "villager_heart", "torn_page"]
     for name in items:
         write_json(os.path.join(MODELS_ITEM, name + ".json"), {
             "parent": "item/generated",
             "textures": {"layer0": "thesmile:item/" + name}
         })
+
+    for egg in ("smile_spawn_egg", "white_smile_spawn_egg"):
+        write_json(os.path.join(MODELS_ITEM, egg + ".json"), {"parent": "item/template_spawn_egg"})
 
     blocks = ["ritual_stone", "ritual_altar"]
     for name in blocks:
@@ -560,13 +582,9 @@ def merge_sounds():
 
 
 def main():
-    build_white_skins()
     build_item_textures()
     build_models()
     build_recipes()
-    build_sounds()
-    merge_lang()
-    merge_sounds()
 
 
 if __name__ == "__main__":
