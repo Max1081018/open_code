@@ -161,7 +161,9 @@ public final class SmileShader {
             RenderSystem.disableBlend();
             RenderSystem.disableDepthTest();
             RenderSystem.resetTextureMatrix();
-            processor.render(tickDelta);
+            // The pass's Time uniform is this running count of ticks, wrapped at 20
+            // (vanilla divides by 20): so it must be fed the frame's length in ticks.
+            processor.render(client.getRenderTickCounter().getLastFrameDuration());
             main.beginWrite(true);
             RenderSystem.enableDepthTest();
             drawn = true;

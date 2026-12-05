@@ -8,7 +8,7 @@ import net.minecraft.util.math.MathHelper;
  * One small, pure function of the world's time of day: how far you can see and
  * what colour the air is. It is deliberately never the same twice in a day.
  * Mornings are bright, warm and open. Noon is nearly clear. Evenings are warm
- * and then suddenly cool. Night is dark, blue and close, but never flat black,
+ * and then suddenly cool. Night is dark, cold and close (forty-eight blocks), but never flat black,
  * so the world still has depth to it instead of becoming a black screen.
  * <p>
  * Kept free of client classes so the headless run can test the numbers.
@@ -38,7 +38,7 @@ public final class SmileGrade {
 
     /** How far the fog lets you see. Night is close, morning is open. */
     public static float fogEnd(float timeOfDay) {
-        float end = MathHelper.lerp(shaderDay(timeOfDay), 52.0f, 240.0f);
+        float end = MathHelper.lerp(shaderDay(timeOfDay), 48.0f, 240.0f);
         if (morning(timeOfDay)) {
             end += golden(timeOfDay) * 70.0f;
         }
@@ -53,9 +53,9 @@ public final class SmileGrade {
     public static float[] fogColor(float timeOfDay) {
         float day = day(timeOfDay);
         float golden = golden(timeOfDay);
-        float r = 0.020f + 0.330f * day;
-        float g = 0.030f + 0.400f * day;
-        float b = 0.085f + 0.360f * day;
+        float r = 0.030f + 0.320f * day;
+        float g = 0.038f + 0.392f * day;
+        float b = 0.058f + 0.387f * day;
         if (morning(timeOfDay)) {
             r += golden * 0.32f;
             g += golden * 0.16f;

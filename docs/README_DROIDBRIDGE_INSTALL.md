@@ -24,18 +24,21 @@ no APK.
    *Open folder → mods*, or import the jar). It is inside the downloaded
    `THE_SMILE_final.zip`: unzip it first. Do not put the ZIP itself, or
    `thesmile-source.zip`, in `mods`.
-4. Launch, create or open a survival world, and play. Nothing happens for the
-   first minutes; then the book turns up near you.
+4. Launch, create or open a survival world, and play. There is nothing to
+   build or summon: they are already in the world, and it gets worse day by day.
+   The white one does not come for the first few in-game days.
 
 Optional check, with cheats on: `/give @s thesmile:smile_spawn_egg`, and
-`/smile info` (permission level 2) shows what the mod currently knows about you.
+`/smile status` (permission level 2) shows the day, the stage and what it is waiting for.
 
 ## On a phone
 
 - The mod's own colour grade (a post shader) is **off by default on phones**,
   because some phone GL drivers crash outright on post shaders instead of
-  reporting an error. Everything else (both entities, the story, the ritual, the
-  sounds, the fog grade, red nights) is unchanged. To try the grade anyway, set
+  reporting an error. Nights still get darker and colder: the mod draws a faint
+  cold tint and soft dark corners on the screen instead, which is safe on any
+  phone. Everything else (both entities, the signs, the sounds, the fog, red
+  nights) is unchanged. To try the full grade anyway, set
   `"shaderOnMobile": true` in `config/thesmile.json`.
 - If the grade ever makes the game close while it starts, the mod notices on the
   next launch (`config/thesmile_shader_guard` is left behind) and keeps it off.

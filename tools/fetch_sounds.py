@@ -74,6 +74,7 @@ SOURCES = {
     184870: "birds chirping",
     129678: "crickets",
     465697: "an owl hoot",
+    364663: "spring birdsong at dawn",
 }
 
 # ------------------------------------------------------------------ events

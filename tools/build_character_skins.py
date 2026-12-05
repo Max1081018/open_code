@@ -92,22 +92,28 @@ def black_body(rng):
     return fn
 
 
-# Black Smile's grin, traced from the reference picture at 32x32 on the face:
-# a corner raised at each side, a stepped curve down, a solid lower band, and
-# two thin fang lines where the side teeth meet the middle ones.
+# Black Smile's grin, sampled from the reference picture onto the 32x32 face:
+# a block raised at each corner, a hard step down (no smooth curve, it is
+# blocky like the picture), the side teeth sitting higher than the middle ones,
+# two dark fang gaps where they meet, and a solid lower band. Like the picture
+# it is not quite symmetrical: the left step is a pixel wider.
 GRIN_32 = {
+    22: [(4, 5), (26, 27)],
     23: [(4, 5), (26, 27)],
     24: [(4, 5), (26, 27)],
-    25: [(5, 7), (24, 26)],
-    26: [(6, 8), (23, 25)],
-    27: [(6, 11), (20, 25)],
+    25: [(6, 9), (23, 25)],
+    26: [(6, 9), (23, 25)],
+    27: [(6, 11), (13, 18), (20, 25)],
     28: [(6, 11), (13, 18), (20, 25)],
     29: [(8, 23)],
     30: [(8, 23)],
-    31: [(9, 22)],
+    31: [(8, 23)],
 }
-# Eyes: 3x4 red at these columns, rows 14-17, with a dark-red halo round them.
+# Eyes: 4x4 red squares at these columns, rows 13-16, with a dark-red halo
+# that bleeds sideways, as in the picture.
 EYES_32 = (8, 20)
+EYE_W = 4
+EYE_ROWS = (13, 16)
 
 
 def black_face_cells(variant):
@@ -129,24 +135,26 @@ def black_face_cells(variant):
     if variant in ("red", "white"):
         core = eye_core if variant == "red" else (238, 234, 230, 255)
         hot = eye_hot if variant == "red" else (255, 255, 255, 255)
+        top, bottom = EYE_ROWS
         for ex in EYES_32:
+            right = ex + EYE_W - 1
             # The glow bleeds sideways more than up and down, as in the picture.
-            for x in range(ex - 2, ex + 5):
-                for y in range(13, 19):
-                    dx = 0 if ex <= x <= ex + 2 else min(abs(x - ex), abs(x - ex - 2))
-                    dy = 0 if 14 <= y <= 17 else 1
+            for x in range(ex - 2, right + 3):
+                for y in range(top - 1, bottom + 2):
+                    dx = 0 if ex <= x <= right else min(abs(x - ex), abs(x - right))
+                    dy = 0 if top <= y <= bottom else 1
                     if dx == 1 and dy == 0 or dx == 0 and dy == 1:
                         put(x, y, halo1)
                     elif dx == 2 and dy == 0 or dx == 1 and dy == 1:
                         put(x, y, halo2)
-            for x in range(ex, ex + 3):
-                for y in range(14, 18):
+            for x in range(ex, right + 1):
+                for y in range(top, bottom + 1):
                     put(x, y, core)
-            put(ex, 14, hot)
+            put(ex, top, hot)
     elif variant == "blink":
         for ex in EYES_32:
-            for x in range(ex - 1, ex + 4):
-                put(x, 16, halo1 if x in (ex - 1, ex + 3) else eye_core)
+            for x in range(ex - 1, ex + EYE_W + 1):
+                put(x, 15, halo1 if x in (ex - 1, ex + EYE_W) else eye_core)
 
     if variant != "blank":
         for y, spans in GRIN_32.items():

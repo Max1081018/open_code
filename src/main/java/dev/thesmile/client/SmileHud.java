@@ -34,6 +34,9 @@ public final class SmileHud {
                 tickCounter.getTickDelta(false));
         float presence = SmileClientState.presence();
         int glitch = SmileClientState.glitchTicks();
+        if (!SmileShader.drawn()) {
+            nightFallback(context, client, tickCounter.getTickDelta(false));
+        }
         if (presence < 0.06f && glitch <= 0) {
             return;
         }
@@ -49,6 +52,41 @@ public final class SmileHud {
         }
         if (glitch > 0) {
             faceFlash(context, width, height, glitch);
+        }
+    }
+
+    /**
+     * Where the colour grade cannot run (most phone GL drivers), nights still get
+     * some of its look from plain rectangles: a faint cold-blue dimming over
+     * everything and soft dark corners. Nothing at all by day.
+     */
+    private static void nightFallback(DrawContext context, MinecraftClient client, float tickDelta) {
+        if (client.world == null || !client.world.getDimension().hasSkyLight()) {
+            return;
+        }
+        float time = (float) (client.world.getTimeOfDay() % 24000L) + tickDelta;
+        float night = 1.0f - dev.thesmile.ai.SmileGrade.shaderDay(time);
+        if (night < 0.02f) {
+            return;
+        }
+        int width = context.getScaledWindowWidth();
+        int height = context.getScaledWindowHeight();
+        int tint = (int) (night * 58.0f);
+        context.fill(0, 0, width, height, (tint << 24) | 0x0A0E18);
+        int bands = 8;
+        int thickness = Math.max(2, Math.min(width, height) / 40);
+        for (int layer = 0; layer < bands; layer++) {
+            float f = 1.0f - layer / (float) bands;
+            int alpha = (int) (night * 30.0f * f * f);
+            if (alpha <= 0) {
+                continue;
+            }
+            int t = layer * thickness;
+            int colour = (alpha << 24) | 0x020306;
+            context.fill(0, t, width, t + thickness, colour);
+            context.fill(0, height - t - thickness, width, height - t, colour);
+            context.fill(t, t + thickness, t + thickness, height - t - thickness, colour);
+            context.fill(width - t - thickness, t + thickness, width - t, height - t - thickness, colour);
         }
     }
 
@@ -97,10 +135,11 @@ public final class SmileHud {
 
         context.getMatrices().push();
         context.getMatrices().translate(x, y, 0.0);
-        float scale = size / 8.0f;
+        float scale = size / 32.0f;
         context.getMatrices().scale(scale, scale, 1.0f);
-        // Only the head's front face: eight by eight pixels of the skin.
-        context.drawTexture(face, 0, 0, 8, 8, 8, 8, 64, 64);
+        // Only the head's front face: the skins are 256 by 256, four times the
+        // vanilla layout, so the face is the 32 by 32 square at (32, 32).
+        context.drawTexture(face, 0, 0, 32, 32, 32, 32, 256, 256);
         context.getMatrices().pop();
 
         RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);

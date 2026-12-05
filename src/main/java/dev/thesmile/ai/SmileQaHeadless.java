@@ -704,7 +704,13 @@ public final class SmileQaHeadless {
             check(assets, "the shader and both skins are in the jar");
             boolean gone = true;
             for (String file : new String[]{"assets/thesmile/textures/block/ritual_altar.png",
-                    "assets/thesmile/textures/entity/vessel.png", "data/thesmile/recipe"}) {
+                    "assets/thesmile/textures/entity/vessel.png", "data/thesmile/recipe",
+                    "assets/thesmile/blockstates/ritual_altar.json",
+                    "assets/thesmile/models/block/ritual_stone.json",
+                    "assets/thesmile/models/item/the_forgotten_ritual.json",
+                    "assets/thesmile/particles/ritual_glyph.json",
+                    "data/thesmile/recipe/ritual_altar.json",
+                    "data/thesmile/recipe/ritual_stone.json"}) {
                 gone &= SmileQaHeadless.class.getClassLoader().getResource(file) == null;
             }
             check(gone, "and nothing of the ritual is left in it");

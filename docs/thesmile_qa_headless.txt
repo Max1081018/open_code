@@ -10,7 +10,7 @@ PASS  did not move while observed (0.00 blocks)
 --- black warns
 --- black warned
 PASS  the warning was counted (1)
-PASS  and spoken: "BLACK: BEHIND YOU"
+PASS  and it was shown, not said: nothing in chat ([])
 --- black struck
 PASS  a sword does nothing to it
 PASS  it flinches
@@ -20,43 +20,81 @@ PASS  and trusts the player less (-0.2)
 PASS  after being struck it leaves
 --- black gone
 PASS  removed when the vanish finished
---- white companion
-PASS  White Smile spawned, spectral
---- white keeps close
-PASS  still beside the player
-PASS  keeps a companion's distance (5.00)
-PASS  and never hurts the player while spectral
-PASS  only 15% materialized at first
---- horror stages
-PASS  BEGINNING is stage UNCERTAINTY
-PASS  VILLAGE is stage ENVIRONMENT
-PASS  BELL is stage WARNINGS
-PASS  SECOND_SUMMONING is stage MANIPULATION
-PASS  BETRAYAL is stage MANIPULATION
-PASS  TRUTH is stage STALKING
-PASS  after the betrayal: BETRAYAL
-PASS  long into the truth: DANGER
-PASS  sealed: back to UNCERTAINTY
---- intent classifier
-PASS  classified 15/15 phrases
---- conversation
-      answered 15, silent 0, distinct lines 14
-PASS  White Smile answered most questions (15/15)
-PASS  with varied lines (14 distinct)
-PASS  and never the same line twice in a row
-PASS  lines are queued with pauses, not dumped at once
-PASS  it remembers how often it was spoken to
---- pending question
-PASS  an answer to its question clears the question (agreed fetch_fragments)
-PASS  and the answer is remembered
---- out of earshot
-PASS  with nobody near, nobody answers (not in earshot)
---- black interrupts
-PASS  Black Smile interrupts what White says about it
+--- days and stages
+PASS  first join: UNCERTAINTY
+PASS  day 3, 50 minutes: WARNINGS (WARNINGS)
+PASS  sleeping through the nights does not skip ahead: day 6 after 20 minutes is DISTANT
+PASS  nor does leaving the game open: 6 hours but day 1 is DISTANT
+PASS  day 10, but the white one has not been seen yet: held at ARRIVAL (ARRIVAL)
+PASS  once it has been seen: STALKING (STALKING)
+PASS  day 12: DANGER
+PASS  day 4 is still too early for the white one
+PASS  day 5 and over an hour in: it may come
+--- first join
+PASS  a fresh world: the white one is not here yet
+PASS  on the first night: no white one, no lights out, no warnings yet
+PASS  but a figure between the trees, or footsteps, are possible
+--- pacing
+PASS  at least 5 minutes between things, at most 13 in the dark
+PASS  full tension, but too soon after the last one: nothing (no spam)
+PASS  no tension at all, but quiet for too long at night: something
+PASS  the gaps shrink as the days go by
+--- white arrives late
+PASS  on day 5, at night, it arrives
+PASS  far away, faint, standing still (30.07 blocks)
+PASS  barely there yet (0.45)
+--- it does not come closer
+--- it watches
+PASS  it never moved while there
+--- walk up to it
+--- it is gone
+PASS  walk up to it and it is gone
+PASS  the arrival is remembered
+PASS  and for now it only watches
+PASS  day 7: it starts coming closer
+PASS  day 9: it hunts
+--- chat is answered on signs
+      answered 83 of 200 with the gap cleared each time
+PASS  only sometimes (83/200)
+PASS  thirty messages in a row get at most one answer (1)
+PASS  but it remembers what was said (16 lines)
+PASS  and never answers at once (in 107 s)
+--- keyword answers
+PASS  hello -> DON'T ANSWER IT (black)
+PASS  hi -> hi steve (white)
+PASS  where -> BEHIND YOU
+PASS  help -> let me in
+PASS  anything else: its own words, back at you
+PASS  every answer fits on one sign
+--- the answer appears
+PASS  a sign, out of sight: "i heard you" at 8, 71, -6
+PASS  the white one writes on pale birch
+PASS  and the sign goes away again by itself later
+PASS  still nothing in chat (0 lines)
+PASS  and no other sign for a while (7 min)
+--- no voices
+PASS  no talking, whispering, humming or laughing sounds exist in the mod
+--- bedside
+PASS  waking up, Black Smile is standing by the bed, just out of sight (other mornings: 0 signs instead)
+--- bedside is gone
+--- bedside result
+PASS  looked at, it is gone
+--- behind you
+PASS  BEHIND_YOU ran
+PASS  right behind them, out of sight (2.00 blocks)
+--- turn round
+--- behind you result
+PASS  turn round and it is already gone
+--- knocking
+PASS  KNOCKING found a wall to knock on
+--- lights out
+PASS  LIGHTS_OUT ran
+--- lights out result
+PASS  the torches went out, one after another (3/3)
+PASS  and every one comes back: nothing of the player's is lost (3/3)
 --- bodies cleared
-PASS  the queued lines were delivered (last: "WHITE: That's how it works.")
 PASS  purge leaves nobody behind
---- scores follow the story
+--- scores follow the days
 PASS  no White Smile at the window in the first stage
 PASS  but footsteps behind are possible
 PASS  nothing happens right after something happened
@@ -65,15 +103,15 @@ PASS  FOOTSTEPS_BEHIND ran and was recorded
 PASS  FOOTSTEPS_BEHIND is now on cooldown
 PASS  DIGGING ran and was recorded
 PASS  DIGGING is now on cooldown
-PASS  WHISPER ran and was recorded
-PASS  WHISPER is now on cooldown
+PASS  BREATH_BEHIND ran and was recorded
+PASS  BREATH_BEHIND is now on cooldown
 PASS  BLACK_WARNING ran and was recorded
 PASS  BLACK_WARNING is now on cooldown
 PASS  VANISHING_FOLLOWER ran and was recorded
 PASS  VANISHING_FOLLOWER is now on cooldown
 PASS  recent history holds them in order
 --- no repeats
-PASS  the director picks something when every cooldown has passed (MIRROR)
+PASS  the director picks something when every cooldown has passed (FOOTSTEPS_BEHIND)
 PASS  and never the one that just happened
 --- underground encounters
 PASS  TUNNEL_END works underground
@@ -103,17 +141,19 @@ PASS  something far off copies them
 --- walk at it 10
 --- walk at it 11
 --- mirror result
-PASS  walk towards it and it walks towards you (34.2 -> 20.9, you walked 9.6)
+PASS  walk towards it and it walks towards you (33.4 -> 18.2, you walked 9.6)
 --- red nights
 PASS  about one night in four is red, never two in a row (80 of 400)
 PASS  on night 3 the moon is wrong
 PASS  and they are told, once
 PASS  the morning after is ordinary
 PASS  the grade: mornings are full day, midnight is full night
-PASS  rituals and red nights turn it red, ordinary nights do not
-PASS  the shader and the blood-red ritual textures are in the jar
+PASS  red nights turn it red, ordinary nights do not
+PASS  the red night is announced on a sign, not in chat
+PASS  the shader and both skins are in the jar
+PASS  and nothing of the ritual is left in it
 --- door ajar
-      door state Block{minecraft:oak_door}[facing=north,half=lower,hinge=left,open=false,powered=false], home BlockPos{x=8, y=72, z=8}, near home true
+      door state Block{minecraft:oak_door}[facing=north,half=lower,hinge=left,open=false,powered=false], home BlockPos{x=1, y=71, z=1}, near home true
 PASS  DOOR_AJAR ran
 PASS  the closed door is open now
 PASS  and the change is traced
@@ -127,132 +167,14 @@ PASS  undoing it gives the real torch back
 PASS  no traces left (0)
 --- signs
 PASS  a sign was placed
-PASS  it reads: I WAS HERE.
+PASS  it reads: I WAS HERE
 PASS  the sign is traced
 PASS  and removed again by the undo
---- the book
---- book in front
-PASS  the book was dropped for a new player
-PASS  and it is right in front of them
---- book picked up
---- ritual chapter
-PASS  picking it up starts the ritual chapter (RITUAL)
-PASS  the altar now waits for the first ritual
-PASS  the book lists the ordinary offerings
-PASS  one page is torn, and only 'be careful-' is left
-PASS  and the next is ripped out to a stub
-PASS  the guide has pictures: the plan from above, the 3D view, both recipes, item icons
-PASS  and the picture font and images are in the jar
-PASS  the altar is crafted from cobblestone and raw iron
-PASS  ritual stones are crafted from cobblestone and coal
---- altar refuses without a circle
-PASS  no ritual stones: the altar refuses
-PASS  and marks the four places the stones go (4)
---- first ritual
-PASS  stones put where the book's picture shows fill every mark
-PASS  the first ritual only asks for ordinary things: [minecraft:coal, minecraft:raw_iron, minecraft:raw_copper, minecraft:cobblestone]
-PASS  one click offers a whole stack, but only what it needs (5 raw iron -> 3 left)
-PASS  charcoal counts as coal
-PASS  cobbled deepslate counts as cobblestone
-PASS  four clicks with the right things start the first ritual
-PASS  the scene is running
---- the vessel
-PASS  one body with two heads stands over the altar
-PASS  and is already pulling apart (split 0.20)
---- the split
-PASS  it splits into Black Smile and White Smile
---- after the first ritual
---- white help chapter
-PASS  the story moves on to WHITE_HELP (WHITE_HELP)
-PASS  the scene finished
---- fragments
-PASS  White Smile is with the player
-PASS  three fragments given (3)
-PASS  its body thickens (0.15 -> 0.81)
-PASS  it asks to be shown home
---- lead home
---- village chapter
-PASS  White Smile now knows where the player lives
-PASS  the story moves to the village (VILLAGE)
-PASS  two ritual threads lie at their feet
---- villagers
---- marked
-PASS  two villagers are marked (2)
-PASS  both of them farmers
---- the thread
-PASS  the thread does nothing to an unmarked villager
-PASS  the first part was taken
-PASS  the villager is not killed
-PASS  only hollowed
-PASS  slow and quiet for a while
-PASS  and the part is on the ground
---- a killing
-PASS  killing one is remembered
-PASS  White Smile noticed
-PASS  the part still counts
---- hollow recovers
-PASS  hollowed villagers come back to themselves
---- to the bell
---- bell chapter
-PASS  both parts in hand: the bell chapter (BELL)
-PASS  a room was dug under the bell
-PASS  under the bell that was there, not somewhere else
-PASS  a chest down there holds the forgotten map
-PASS  and the place it leads to exists (11 27 180)
---- the map
-PASS  unfolding it makes a real filled map
-PASS  marked as the forgotten map
-PASS  with a cross drawn on it
---- cave chapter
-PASS  holding the map: the cave chapter (CAVE)
---- wrong place
-PASS  the second ritual refuses the wrong altar
---- go to the cave
---- second ritual
-PASS  the cave was found
-PASS  deep underground
-PASS  the cave already has its circle
-PASS  the second ritual starts
---- white made whole
-PASS  White Smile is complete
-PASS  fully materialized
---- second summoning
-PASS  the story reaches the second summoning (SECOND_SUMMONING)
---- betrayal
---- betrayal chapter
-PASS  after a while: BETRAYAL
-PASS  White Smile is turning
---- it stops pretending
-PASS  the betrayal happens
-PASS  stage BETRAYAL
---- truth
-PASS  the conflict continues: TRUTH
-PASS  White Smile stalks (STALKING)
-PASS  and the book can still be sealed
---- guidance
-PASS  Black Smile has somewhere to lead the player
---- danger
-PASS  much later: DANGER
---- it reaches you
-      white alive false, leaving true, phase HOSTILE, distance 2.00, observed false
-PASS  in the dark stage White Smile can hurt the player (20.00 -> 15.00)
-PASS  and remembers doing it
---- seal
-PASS  three torn pages, a relic and ash start the seal
---- ending
-PASS  the story ended
-PASS  a villager died on the way, so the ending is Margins (4)
-PASS  chapter FINAL
-PASS  both of them are gone
---- other endings
-PASS  default: Sealed
-PASS  listened to Black and never struck it: Understood
-PASS  struck it once: Sealed
 --- save and reload
 PASS  the state file exists
-PASS  chapter survives a reload
-PASS  the ending survives
-PASS  White Smile's memory survives
+PASS  the days survive a reload (8)
+PASS  the white one is still here after it
+PASS  and so does everything they know about you
 PASS  Black Smile's memory survives
 PASS  pending world changes survive (1)
 PASS  and can still be undone after the reload
@@ -267,32 +189,33 @@ PASS  a zombie behind you, after you: BEHIND YOU (BEHIND YOU)
 PASS  a lit creeper: RUN
 --- black steps out to warn
 --- black warned about the zombie
-PASS  Black comes out of hiding on its own and says it ("BLACK: BEHIND YOU")
+PASS  Black comes out of hiding on its own to warn (BEHIND YOU)
+PASS  with its hands, not in chat
 --- black steps between
 PASS  Black steps in by itself when White closes in (INTERCEPT)
 --- white kept out by light
 --- white waits at the edge of the light
-PASS  with a torch in hand it keeps its distance (10.96 blocks)
+PASS  with a torch in hand it keeps its distance (12.00 blocks)
 --- the torch goes away
 --- white comes in
 PASS  without it, and with the player distracted, it closes in (reached them)
---- white remembers
-PASS  White keeps what the player says
-PASS  and says it back to them: You said "i will never trust you again".|Did you mean it?
---- white at the corner of your eye
---- white placed
-PASS  whole, it stands at the edge of the player's sight (74 degrees off, 1.5 blocks)
+--- white turning
+--- it comes while unwatched
+--- turning result
+PASS  every time you look away, it is closer (3.20 blocks)
 --- director timing
 --- timing result
-      director: 0.015 ms per tick over 401 ticks, 1 encounters ran by themselves
-      paused: "", running null
-      tension 0.48, stage WARNINGS, last failure PEEK: one of them is already here, recent [WHISPER]
+      director: 0.009 ms per tick over 401 ticks, 1 encounters ran by themselves
+      paused: ""
+      tension 0.29, stage ARRIVAL, last failure SILHOUETTE_TREES: no vantage among trees, recent [FOOTSTEPS_BEHIND]
 PASS  the director costs under a millisecond per tick
 PASS  and, left alone, it started something by itself
+PASS  but not a flood of things (1 in 20 s)
 --- launch safety
 PASS  the director never threw during the whole run (fenced failures: 0)
       declared minecraft requirement: [=1.21.1]
 PASS  the jar asks for exactly Minecraft 1.21.1, so a wrong version gets a clear message, not a crash
 PASS  no desktop-only Java (java.awt / ImageIO) in the client code: phone Java runtimes lack it
+PASS  over the whole run, neither of them wrote a single line in chat ([])
 
-SUMMARY: 191/191 checks passed, 0 failed
+SUMMARY: 139/139 checks passed, 0 failed

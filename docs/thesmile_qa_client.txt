@@ -1,6 +1,6 @@
-travelled to 3842, 63, 3834
+travelled to 4802, 63, 4793
 travel ok
-stage at 3842, 63, 3834
+stage at 4802, 63, 4793
 stage ok
 shot 00_stage_dusk
 shot empty ok
@@ -38,9 +38,6 @@ shot spectral ok
 white beckon ok
 shot 11_white_beckon
 shot beckon ok
-white complete ok
-shot 12_white_complete
-shot complete ok
 white turning ok
 shot 13_white_turning
 shot turning ok
@@ -50,12 +47,13 @@ shot hostile ok
 white reach ok
 shot 15_white_reach
 shot reach ok
-vessel ok
-shot 16_vessel_joined
-shot vessel ok
-vessel split ok
-shot 17_vessel_splitting
-shot split ok
+arrival ok
+shot 16_white_arrives_far
+shot arrival ok
+signs ok
+shot 17_signs
+shot signs ok
+unsign ok
 pair ok
 shot 18_black_between
 shot pair ok
@@ -85,14 +83,7 @@ raw night ok
 shot 27_no_grade_night
 shot raw night ok
 grade back on ok
-shot book:1,2,4,5,9,10
-book ok
-marked spots 2
-marks ok
-shot 23_altar_marks
-shot marks ok
-unmark ok
-peek spot (3834.9518727254144, 63.0, 3849.2559580141547)
+peek spot null
 peek ok
 shot 28_peek_behind_tree
 shot peek ok
@@ -101,9 +92,6 @@ red night 3 active true
 red night ok
 shot 29_red_night
 shot red night ok
-ritual began true
-ritual ok
-shot 30_ritual_blood
-shot ritual ok
-shot 31_ritual_blood_late
-shot ritual late ok
+behind ok
+shot 30_right_behind_you
+shot behind ok
