@@ -86,6 +86,11 @@ public final class SmileDirector {
         float presence;
         long nextHunt;
         long nextIntercept;
+        /** The welcome sign has been put up (or given up on) for this visit. */
+        boolean welcomed;
+        /** The welcome sign, while it stands and has not changed yet. */
+        @Nullable
+        SmileWelcome.Watch welcome;
     }
 
     public static void init() {
@@ -199,6 +204,14 @@ public final class SmileDirector {
         if (session.glitchTicks > 0) {
             session.glitchTicks--;
         }
+        if (!session.welcomed) {
+            welcome(world, player, story, session, now);
+        } else if (session.welcome != null && now % 5 == 0) {
+            SmileWelcome.update(world, player, story, session.welcome, 5);
+            if (session.welcome.done) {
+                session.welcome = null;
+            }
+        }
 
         if ((tickCounter + (player.getId() & 15)) % 20 == 0) {
             countDays(world, story);
@@ -234,6 +247,28 @@ public final class SmileDirector {
             session.presence = presence;
             ServerPlayNetworking.send(player, new PresencePayload(presence, session.glitchTicks, presence > 0.42f,
                     HorrorStage.of(story).level(), flags(world, player, story)));
+        }
+    }
+
+    /** A few seconds after joining: a sign in front of them, so they know it is running. */
+    private static void welcome(ServerWorld world, ServerPlayerEntity player, SmileStory story, Session session,
+                                long now) {
+        long since = now - session.joinedAt;
+        if (!SmileConfig.INSTANCE.enabled || !SmileConfig.INSTANCE.welcomeSign
+                || TEST_PLAYERS.containsKey(player.getUuid()) || since > SmileWelcome.GIVE_UP || since < 0) {
+            session.welcomed = true;
+            return;
+        }
+        if (since < SmileWelcome.DELAY || since % 10 != 0 || !player.isAlive() || player.isSpectator()
+                || !player.isOnGround()) {
+            return;
+        }
+        BlockPos at = SmileWelcome.place(world, player, SmileWelcome.message(story, player.getName().getString()));
+        if (at != null) {
+            session.welcomed = true;
+            session.welcome = new SmileWelcome.Watch(at);
+            TheSmile.LOGGER.info("[THE SMILE] Welcome sign for {} at {}.", player.getName().getString(),
+                    at.toShortString());
         }
     }
 

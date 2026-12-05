@@ -61,6 +61,15 @@ public final class SmileSigns {
 
     /** Places a sign facing a point, in one of their hands. It is removed again after a day. */
     public static boolean place(ServerWorld world, BlockPos sign, Vec3d facing, Voice voice, String message) {
+        return place(world, sign, facing, voice, message, SIGN_LIFETIME, false);
+    }
+
+    /**
+     * Places a sign facing a point, removed again after {@code lifetime} ticks.
+     * Glowing text can be read in the dark.
+     */
+    public static boolean place(ServerWorld world, BlockPos sign, Vec3d facing, Voice voice, String message,
+                                long lifetime, boolean glowing) {
         if (!fits(world, sign)) {
             return false;
         }
@@ -68,11 +77,11 @@ public final class SmileSigns {
         BlockState state = (voice == Voice.BLACK ? Blocks.DARK_OAK_SIGN : Blocks.BIRCH_SIGN).getDefaultState()
                 .with(Properties.ROTATION, rotationToward(sign, facing));
         world.setBlockState(sign, state, Block.NOTIFY_ALL);
-        if (!write(world, sign, voice, message)) {
+        if (!write(world, sign, voice, message, glowing)) {
             world.setBlockState(sign, before, Block.NOTIFY_ALL);
             return false;
         }
-        SmileTraces.noteSign(world, sign, before, SIGN_LIFETIME);
+        SmileTraces.noteSign(world, sign, before, lifetime);
         // No sound: you only find it.
         diagnostics = "placed at " + sign.toShortString();
         return true;
@@ -134,7 +143,7 @@ public final class SmileSigns {
         return place(world, pos, Vec3d.ofCenter(pos.south(4)), message);
     }
 
-    private static boolean write(ServerWorld world, BlockPos pos, Voice voice, String message) {
+    private static boolean write(ServerWorld world, BlockPos pos, Voice voice, String message, boolean glowing) {
         if (!(world.getBlockEntity(pos) instanceof SignBlockEntity sign)) {
             return false;
         }
@@ -149,7 +158,8 @@ public final class SmileSigns {
         if (voice == Voice.BLACK) {
             text = text.withColor(DyeColor.RED).withGlowing(true);
         } else {
-            text = text.withColor(DyeColor.GRAY);
+            // Glowing black is drawn with a pale outline: readable by day and at night.
+            text = text.withColor(glowing ? DyeColor.BLACK : DyeColor.GRAY).withGlowing(glowing);
         }
         boolean written = sign.setText(text, true);
         sign.setWaxed(true);
@@ -157,9 +167,32 @@ public final class SmileSigns {
         return written;
     }
 
-    /** Breaks a message into sign lines of at most 15 characters, on spaces. */
+    /**
+     * Writes new words on a sign one of them put up (and only on one of theirs:
+     * a sign that is not in {@link SmileTraces} is never touched).
+     */
+    public static boolean rewrite(ServerWorld world, BlockPos pos, Voice voice, String message, boolean glowing) {
+        if (!SmileTraces.isTraced(world, pos) || !(world.getBlockEntity(pos) instanceof SignBlockEntity sign)) {
+            return false;
+        }
+        sign.setText(new SignText(), true);
+        return write(world, pos, voice, message, glowing);
+    }
+
+    /**
+     * Breaks a message into sign lines of at most 15 characters, on spaces. A
+     * {@code |} forces a new line.
+     */
     public static List<String> wrap(String message) {
         List<String> lines = new java.util.ArrayList<>();
+        if (message.contains("|")) {
+            for (String part : message.split("\\|")) {
+                if (!part.isBlank()) {
+                    lines.addAll(wrap(part));
+                }
+            }
+            return lines.size() > 4 ? lines.subList(0, 4) : lines;
+        }
         StringBuilder line = new StringBuilder();
         for (String word : message.trim().split("\\s+")) {
             if (word.length() > 15) {

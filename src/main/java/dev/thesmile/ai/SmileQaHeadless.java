@@ -606,6 +606,22 @@ public final class SmileQaHeadless {
                 check(spot.z > pillar.getZ() + 0.5 && Math.abs(spot.x - (pillar.getX() + 0.5)) > 0.4,
                         "and stands behind it, leaning out past the edge");
             }
+            // A taller, nearer trunk (a big tree 11 blocks ahead) works too.
+            world.setBlockState(pillar, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+            world.setBlockState(pillar.up(), Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+            BlockPos tall = center.add(0, 0, 11);
+            for (int y = 0; y < 4; y++) {
+                world.setBlockState(tall.up(y), Blocks.DARK_OAK_LOG.getDefaultState(), Block.NOTIFY_ALL);
+            }
+            look(0.0f, 2.0f);
+            Vec3d tallSpot = EncounterDirector.peekSpot(world, player(), world.getRandom());
+            check(tallSpot != null, "and behind a tall trunk 11 blocks ahead (" + tallSpot + ")");
+            for (int y = 0; y < 4; y++) {
+                world.setBlockState(tall.up(y), Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+            }
+            world.setBlockState(pillar, Blocks.OAK_LOG.getDefaultState(), Block.NOTIFY_ALL);
+            world.setBlockState(pillar.up(), Blocks.OAK_LOG.getDefaultState(), Block.NOTIFY_ALL);
+            look(0.0f, 0.0f);
             story().encounterLast.clear();
             boolean ok = EncounterDirector.force(situation(world), EncounterDirector.Encounter.PEEK);
             check(ok, "PEEK ran" + (ok ? "" : " (" + EncounterDirector.lastFailure() + ")"));
@@ -763,6 +779,96 @@ public final class SmileQaHeadless {
             check(SmileTraces.isTraced(world, sign), "the sign is traced");
             SmileTraces.tick(world, true);
             check(world.getBlockState(sign).isAir(), "and removed again by the undo");
+        });
+
+        step("welcome sign", 5, world -> {
+            SmileTraces.tick(world, true);
+            ServerPlayerEntity p = player();
+            float yaw0 = p.getYaw();
+            p.setPitch(0.0f);
+            BlockPos at = null;
+            float used = 0.0f;
+            for (float yaw : new float[]{0.0f, 90.0f, 180.0f, 270.0f}) {
+                p.setYaw(yaw);
+                p.setHeadYaw(yaw);
+                at = SmileWelcome.place(world, p, "welcome|to the smile|:)");
+                if (at != null) {
+                    used = yaw;
+                    break;
+                }
+            }
+            check(at != null, "when they join, a sign goes up in front of them"
+                    + (at == null ? " (" + SmileSigns.diagnostics() + ")" : " at " + at.toShortString()));
+            if (at != null) {
+                double d = Math.sqrt(at.getSquaredDistance(p.getBlockPos()));
+                check(SmileSenses.inViewCone(p, Vec3d.ofCenter(at), 0.5) && d <= 6.5,
+                        "right where they are looking (" + String.format(Locale.ROOT, "%.1f", d)
+                                + " blocks, facing " + (int) used + ")");
+                check(SmileSenses.clearLine(world, p.getEyePos(), Vec3d.ofCenter(at).add(0, 0.25, 0), p),
+                        "and nothing in the way");
+                String text = SmileSigns.read(world, at);
+                check("welcome to the smile :)".equals(text), "it reads: " + text);
+                check(world.getBlockState(at).isOf(Blocks.BIRCH_SIGN), "in the white one's handwriting, on birch");
+                check(world.getBlockEntity(at) instanceof net.minecraft.block.entity.SignBlockEntity sign
+                        && sign.getFrontText().isGlowing(), "and the letters glow, so it can be read at night");
+                check(SmileTraces.isTraced(world, at), "it takes itself away after a few minutes");
+                // Read it, look away, and it says something else.
+                SmileStory fresh = new SmileStory();
+                SmileWelcome.Watch watch = new SmileWelcome.Watch(at);
+                boolean changedEarly = false;
+                for (int i = 0; i < 10; i++) {
+                    changedEarly |= SmileWelcome.update(world, p, fresh, watch, 5);
+                }
+                p.setYaw(used + 180.0f);
+                p.setHeadYaw(used + 180.0f);
+                boolean changed = false;
+                int lookedAway = 0;
+                for (int i = 0; i < 20 && !changed; i++) {
+                    changed = SmileWelcome.update(world, p, fresh, watch, 5);
+                    lookedAway += 5;
+                }
+                String after = SmileSigns.read(world, at);
+                check(!changedEarly, "while they read it, it stays the same");
+                check(changed && "now you can't leave :)".equals(after),
+                        "look away (" + lookedAway / 20.0 + " s), and when they look back it reads: " + after);
+                check(watch.done && !SmileWelcome.update(world, p, fresh, watch, 5), "only once");
+                SmileTraces.tick(world, true);
+                check(world.getBlockState(at).isAir(), "and leaves nothing behind");
+            }
+            p.setYaw(yaw0);
+            SmileStory first = new SmileStory();
+            SmileStory back = new SmileStory();
+            back.daysLived = 4;
+            back.playTicks = 20L * 60L * 70L;
+            SmileStory waited = new SmileStory();
+            waited.daysLived = 8;
+            waited.playTicks = 20L * 60L * 140L;
+            waited.whiteArrived = true;
+            check(SmileWelcome.message(first, "Steve").startsWith("welcome|to the smile"),
+                    "a new world: welcome to the smile");
+            check(SmileWelcome.message(back, "Steve").equals("welcome back|Steve|:)"),
+                    "coming back: welcome back, by name");
+            check(SmileWelcome.message(waited, "Steve").contains("i waited"),
+                    "after the white one has come: welcome back... i waited");
+            check(SmileSigns.wrap("welcome back|Steve|i waited").size() == 3,
+                    "every welcome fits on one sign");
+            int turns = 0;
+            boolean allFit = true;
+            for (int i = 0; i < 300; i++) {
+                String t = SmileWelcome.turned(back, world.getRandom());
+                if (t != null) {
+                    turns++;
+                    for (String line : t.split("\\|")) {
+                        allFit &= line.length() <= 15;
+                    }
+                    allFit &= t.split("\\|").length <= 4;
+                }
+            }
+            check(allFit, "and so does every way it can change");
+            check(turns > 60 && turns < 140, "on later visits it changes about one time in three (" + turns + "/300)");
+            check(!SmileSigns.rewrite(world, center.add(5, 0, 5), SmileSigns.Voice.WHITE, "x", false),
+                    "it never writes on a sign that is not theirs");
+            check(CHAT.isEmpty(), "and still nothing in chat");
         });
 
         // ---------------------------------------------------- persistence

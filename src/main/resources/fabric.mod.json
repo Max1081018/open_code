@@ -3,7 +3,7 @@
   "id": "thesmile",
   "version": "${version}",
   "name": "THE SMILE",
-  "description": "A survival horror mod about an intelligence that watches, remembers, deceives and occasionally lets you see it. Almost black, red eyes, a white grin made of disconnected pixels, and no way to kill it. You are not meant to win fights. You are meant to notice it.",
+  "description": "They are already here. A creepypasta horror mod: two of them live in your world from the first time you join and get worse as the days go by. Black Smile watches and warns you on signs. White Smile comes late, on its own night, and every time you look away it is closer. No summoning, no voices, no jump-scare spam: real recorded sounds, dark nights like an old recording, and a director that knows where you sleep.",
   "authors": [
     "THE SMILE"
   ],
@@ -17,6 +17,9 @@
     ],
     "client": [
       "dev.thesmile.client.TheSmileClient"
+    ],
+    "modmenu": [
+      "dev.thesmile.client.SmileModMenu"
     ]
   },
   "depends": {
@@ -24,5 +27,8 @@
     "minecraft": "1.21.1",
     "java": ">=21",
     "fabric-api": "*"
+  },
+  "suggests": {
+    "modmenu": "*"
   }
 }

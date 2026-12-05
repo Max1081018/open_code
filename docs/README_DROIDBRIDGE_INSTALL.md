@@ -13,6 +13,7 @@ no APK.
 | Java | **21** (Java 17 cannot run 1.21.1) |
 | Fabric API | **0.116.x+1.21.1** (tested with 0.116.19+1.21.1), in the same `mods` folder |
 | THE SMILE | `thesmile-1.0.0.jar` |
+| Mod Menu (optional) | `modmenu-11.0.x` for 1.21.1, for the Mods list and the settings screen |
 
 ## Steps
 
@@ -24,9 +25,15 @@ no APK.
    *Open folder → mods*, or import the jar). It is inside the downloaded
    `THE_SMILE_final.zip`: unzip it first. Do not put the ZIP itself, or
    `thesmile-source.zip`, in `mods`.
-4. Launch, create or open a survival world, and play. There is nothing to
-   build or summon: they are already in the world, and it gets worse day by day.
-   The white one does not come for the first few in-game days.
+4. Launch, create or open a survival world, and play. A few seconds after you
+   join, a sign stands in front of you saying *welcome to the smile :)*: that
+   means the mod is running. There is nothing to build or summon. They are
+   already in the world, and it gets worse day by day. The white one does not
+   come for the first few in-game days.
+5. Optional: to see THE SMILE in a **Mods** list (with its icon) and change its
+   settings in game, also add **Mod Menu for 1.21.1** (`modmenu-11.0.x.jar`,
+   from Modrinth) to the same `mods` folder. Then: **Mods → THE SMILE →
+   Configure**. Without it, the settings are in `config/thesmile.json`.
 
 Optional check, with cheats on: `/give @s thesmile:smile_spawn_egg`, and
 `/smile status` (permission level 2) shows the day, the stage and what it is waiting for.

@@ -44,6 +44,7 @@ public final class SmileQaClient {
     private static int index;
     private static int wait;
     private static BlockPos origin = BlockPos.ORIGIN;
+    private static BlockPos welcomeAt;
     private static final List<Entity> cast = new ArrayList<>();
 
     private record Step(String label, int delay, BiConsumer<ServerWorld, ServerPlayerEntity> action) {
@@ -168,10 +169,13 @@ public final class SmileQaClient {
             clear();
             w.setTimeOfDay(14500);
             p.teleport(w, origin.getX() + 0.5, origin.getY(), origin.getZ() + 0.5, 0.0f, 2.0f);
-            BlockPos trunk = origin.add(0, 0, 7);
+            BlockPos trunk = origin.add(0, 0, 11); // peeking starts 8 blocks out
             for (int y = 0; y < 4; y++) {
                 w.setBlockState(trunk.up(y), Blocks.DARK_OAK_LOG.getDefaultState());
             }
+            // Where a player looks is where their head points; a teleport turns the body
+            // only, and the client would turn the head a tick later. Turn it now.
+            faceHead(p, 0.0f);
             Vec3d stand = EncounterDirector.peekSpot(w, p, w.getRandom());
             report("peek spot " + stand);
             if (stand != null) {
@@ -187,7 +191,7 @@ public final class SmileQaClient {
         step("shot peek", 30, (w, p) -> shot(p, "28_peek_behind_tree"));
         step("unpeek", 5, (w, p) -> {
             clear();
-            BlockPos trunk = origin.add(0, 0, 7);
+            BlockPos trunk = origin.add(0, 0, 11); // peeking starts 8 blocks out
             for (int y = 0; y < 4; y++) {
                 w.setBlockState(trunk.up(y), Blocks.AIR.getDefaultState());
             }
@@ -217,6 +221,28 @@ public final class SmileQaClient {
             }
         });
         step("shot behind", 40, (w, p) -> shot(p, "30_right_behind_you"));
+        // The welcome sign, as it goes up a few seconds after joining.
+        step("welcome", 10, (w, p) -> {
+            clear();
+            w.setTimeOfDay(12400);
+            p.teleport(w, origin.getX() + 0.5, origin.getY(), origin.getZ() + 0.5, 0.0f, 14.0f);
+            faceHead(p, 0.0f);
+            welcomeAt = SmileWelcome.place(w, p, "welcome|to the smile|:)");
+            report(welcomeAt == null ? "welcome sign: nowhere to put it" : "welcome sign at " + welcomeAt.toShortString());
+        });
+        step("shot welcome", 40, (w, p) -> shot(p, "31_welcome_sign"));
+        // Look away, look back: it says something else now.
+        step("welcome turns", 5, (w, p) -> {
+            if (welcomeAt != null) {
+                SmileSigns.rewrite(w, welcomeAt, SmileSigns.Voice.WHITE, "now you|can't leave|:)", true);
+            }
+            w.setTimeOfDay(13600);
+        });
+        step("shot welcome turned", 30, (w, p) -> shot(p, "32_welcome_changed"));
+        step("unwelcome", 5, (w, p) -> SmileTraces.tick(w, true));
+        // The mod in Mod Menu's list, and its settings screen.
+        step("mods screen", 10, (w, p) -> shot(p, "screen:mods"));
+        step("config screen", 60, (w, p) -> shot(p, "screen:config"));
         step("finish", 60, SmileQaClient::finish);
     }
 
@@ -311,6 +337,12 @@ public final class SmileQaClient {
 
     private static void camera(ServerWorld world, ServerPlayerEntity player) {
         player.teleport(world, origin.getX() + 0.5, origin.getY(), origin.getZ() + 0.5, 0.0f, 4.0f);
+        faceHead(player, 0.0f);
+    }
+
+    private static void faceHead(ServerPlayerEntity player, float yaw) {
+        player.setHeadYaw(yaw);
+        player.prevHeadYaw = yaw;
     }
 
     private static void clear() {

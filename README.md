@@ -33,7 +33,11 @@ Output: `build/libs/thesmile-1.0.0.jar` (code, skins, sounds, shader). Use
 
 1. Install Fabric for 1.21.1.
 2. Put `thesmile-1.0.0.jar` and Fabric API in `.minecraft/mods/`.
-3. Start a world and play.
+3. Optional: add **[Mod Menu](https://modrinth.com/mod/modmenu)** for 1.21.1
+   (`modmenu-11.0.x`). It gives the title screen a **Mods** button, where THE
+   SMILE shows with its icon, description and a **Configure** button.
+4. Start a world and play. A few seconds after you join, a sign stands in front
+   of you: that is how you know it is running.
 
 ## Install (DroidBridge Launcher, Android)
 
@@ -51,6 +55,17 @@ If it closes back to the launcher, see
 ## How it plays
 
 Nothing has to be configured or done. Play survival normally.
+
+### The welcome sign
+
+A few seconds after you join a world, a sign stands a few blocks in front of
+you, in White Smile's small handwriting, its letters glowing so you can read it
+at night: *welcome to the smile :)* the first time, *welcome back* and your name
+after that. It is how you know the mod is running. Read it, look away for a few
+seconds, and look back: the first time, it says *now you can't leave :)*. On
+later visits that happens about one time in three, with other words. It goes up
+only on open floor you can see, never replaces anything, and takes itself away
+after three minutes. `"welcomeSign": false` turns it off.
 
 The haunting follows **days lived in the world and minutes actually played,
 both together**, so sleeping through nights does not rush it and leaving the
@@ -150,12 +165,20 @@ real shader anyway. If it ever kills the game while starting, a marker file
 (`config/thesmile_shader_guard`) keeps it off on the next launch; delete it to
 try again.
 
-## Config
+## Settings
 
-`config/thesmile.json`: `enabled`, `invulnerable`, `intensity` (0.1 to 4),
-`graceSeconds`, `quietMinutesAfterEncounter`, `hudEffects`, `shader`,
-`shaderStrength` (0 to 1), `shaderOnMobile`, `redNights`, `volume`, `debug`.
-The defaults are the intended experience.
+With Mod Menu installed: **Mods → THE SMILE → Configure**. There are switches
+and sliders for the haunting itself, intensity (patient, normal, cruel,
+relentless), red nights, screen effects, the welcome sign, the night colour
+grade and its strength, the grade on phones, and sound volume. Each one explains
+itself when you point at it, and **Reset to defaults** puts everything back.
+Changes apply at once.
+
+Without Mod Menu, the same settings are in `config/thesmile.json`: `enabled`,
+`invulnerable`, `intensity` (0.1 to 4), `graceSeconds`,
+`quietMinutesAfterEncounter`, `hudEffects`, `shader`, `shaderStrength` (0 to 1),
+`shaderOnMobile`, `redNights`, `welcomeSign`, `volume`, `debug`. The defaults are
+the intended experience.
 
 ## Commands (operators only, for testing)
 
@@ -194,6 +217,9 @@ for four reasons:
 
 ## Assets
 
+- **Icon**: `tools/build_icon.py`. It shows Black Smile's face close up (the
+  same face as the skin), with its ears, glowing red eyes and a dark crimson
+  glow. It is drawn in plain pixels so it stays sharp at 32x32 in a mod list.
 - **Skins**: `tools/build_character_skins.py` (256x256). Black Smile's face was
   sampled from the reference picture onto the face grid: the raised corner blocks,
   the hard step down, the side teeth higher than the middle ones with two dark
@@ -212,10 +238,12 @@ for four reasons:
 THESMILE_QA_HEADLESS=1 ./gradlew runServer
 ```
 
-The headless run plays the days through on a real 1.21.1 server and checks 139
-things. Last result: **139/139**. It covers:
+The headless run plays the days through on a real 1.21.1 server and checks 159
+things. Last result: **159/159**. It covers:
 
 - the stages by days and minutes, and the first join;
+- the welcome sign: in front of you, in view, readable, worded for a first or a
+  later visit, changing once after you look away, and gone again afterwards;
 - pacing: no more than one thing within 5 minutes, something within 13 in the
   dark, at most 1 encounter in 20 seconds when left alone;
 - White arriving late (not before day 5, far, faint, still), vanishing when you
@@ -236,14 +264,18 @@ The report is in [docs/thesmile_qa_headless.txt](docs/thesmile_qa_headless.txt).
 THESMILE_QA=1 ./gradlew runClient --args="--quickPlaySingleplayer qa"
 ```
 
-This renders 29 screenshots under Xvfb with Mesa software OpenGL into
-`run/screenshots/thesmile/` (copies, as JPEG, in `docs/screenshots/`), including Black's face up close, the graded and ungraded
-nights, White arriving far away, the signs, the red night and something right
-behind you.
+This renders 33 screenshots under Xvfb with Mesa software OpenGL into
+`run/screenshots/thesmile/`, with JPEG copies in `docs/screenshots/`. They
+include Black's face up close, the graded and ungraded nights, White arriving
+far away, the signs, something peeking from behind a tree, the red night,
+something right behind you, the welcome sign before and after it changes, THE
+SMILE in Mod Menu's list (`40_mod_menu`), and its settings screen
+(`41_settings`).
 
 The jar itself was also launched in a real Fabric 1.21.1 client as a player
-would, both normally and with a simulated phone renderer, and joined a world
-both times without errors.
+would, normally, with Mod Menu installed, and with a simulated phone renderer.
+It joined a world each time without errors, and the welcome sign went up in
+front of the player by itself (`docs/screenshots/50_real_launch_welcome.jpg`).
 
 ## Known limitations
 

@@ -49,6 +49,11 @@ public final class SmileConfig {
     public boolean shaderOnMobile = false;
     /** Red nights (later in the story): some nights the moon is wrong. */
     public boolean redNights = true;
+    /**
+     * A sign in front of you a few seconds after you join a world, so you know
+     * the mod is running. It takes itself away again after three minutes.
+     */
+    public boolean welcomeSign = true;
     /** Master audio volume multiplier for mod sounds. */
     public float volume = 1.0f;
     /** Show the current state and attention in the action bar (for testing). */
@@ -76,6 +81,12 @@ public final class SmileConfig {
         INSTANCE.save();
     }
 
+    /** Puts every setting back to how the mod ships, and saves that. */
+    public static void resetToDefaults() {
+        INSTANCE = new SmileConfig();
+        INSTANCE.save();
+    }
+
     public void save() {
         try {
             Files.createDirectories(FILE.getParent());
@@ -85,7 +96,8 @@ public final class SmileConfig {
         }
     }
 
-    private void clamp() {
+    /** Keeps every number in the range the mod is built for. */
+    public void clamp() {
         quietMinutesAfterEncounter = Math.max(1, Math.min(60, quietMinutesAfterEncounter));
         graceSeconds = Math.max(0, Math.min(1800, graceSeconds));
         intensity = Math.max(0.1f, Math.min(4.0f, intensity));

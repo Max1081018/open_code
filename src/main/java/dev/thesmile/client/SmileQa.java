@@ -1,13 +1,16 @@
 package dev.thesmile.client;
 
+import dev.thesmile.SmileConfig;
 import dev.thesmile.TheSmile;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ingame.BookScreen;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.widget.TextFieldWidget;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 
 import net.minecraft.client.texture.NativeImage;
 import java.io.File;
+import java.lang.reflect.Field;
 import java.nio.ByteBuffer;
 
 /**
@@ -19,9 +22,10 @@ import java.nio.ByteBuffer;
  */
 public final class SmileQa {
     private static int stopIn = -1;
-    /** The book being leafed through for screenshots: pages to show, and ticks into the sequence. */
-    private static int[] bookPages;
-    private static int bookTicks = -1;
+    /** The menu screen being photographed, and ticks into that. */
+    private static String screenName = "";
+    private static int screenTicks = -1;
+    private static boolean hauntingWas;
 
     private SmileQa() {
     }
@@ -41,14 +45,10 @@ public final class SmileQa {
             stopIn = 40;
             return;
         }
-        if (name.startsWith("book:")) {
-            // "book:8,9,1": open the held book and photograph those pages.
-            String[] parts = name.substring(5).split(",");
-            bookPages = new int[parts.length];
-            for (int i = 0; i < parts.length; i++) {
-                bookPages[i] = Integer.parseInt(parts[i].trim());
-            }
-            bookTicks = 0;
+        if (name.startsWith("screen:")) {
+            // "screen:mods" or "screen:config": open that menu and photograph it.
+            screenName = name.substring(7);
+            screenTicks = 0;
             return;
         }
 
@@ -95,45 +95,58 @@ public final class SmileQa {
     }
 
     /**
-     * Opens the held book, then shows each requested page for half a second
-     * and photographs it. The game pauses while the book is open, as it would
-     * for a player; this runs on client ticks, so that does not matter.
+     * Opens a menu screen, gives it a moment to lay itself out, photographs it
+     * and closes it again. "mods" is Mod Menu's list (only if Mod Menu is
+     * installed), searched for this mod and with it selected; "config" is the
+     * mod's own settings screen.
      */
-    private static void leaf(MinecraftClient client) {
-        int each = 12;
-        // Give the held book a few ticks to arrive: the inventory update can
-        // come after the message asking for the screenshot.
-        int wait = 6;
-        bookTicks++;
-        if (bookTicks <= wait) {
+    private static void showScreen(MinecraftClient client) {
+        int t = ++screenTicks;
+        if (t == 1) {
+            try {
+                if (screenName.equals("mods")) {
+                    Class<?> mods = Class.forName("com.terraformersmc.modmenu.gui.ModsScreen");
+                    client.setScreen((Screen) mods.getConstructor(Screen.class).newInstance((Screen) null));
+                } else {
+                    // The scripted run switches the haunting off so nothing unscripted walks into
+                    // frame; show the settings as a player would see them.
+                    hauntingWas = SmileConfig.INSTANCE.enabled;
+                    SmileConfig.INSTANCE.enabled = true;
+                    client.setScreen(new SmileConfigScreen(null));
+                }
+            } catch (Throwable exception) {
+                TheSmile.LOGGER.info("[THE SMILE QA] screen {} not available: {}", screenName, exception.toString());
+                screenTicks = -1;
+            }
             return;
         }
-        int t = bookTicks - wait - 1;
-        int index = t / each;
-        int within = t % each;
-        if (index >= bookPages.length) {
+        Screen screen = client.currentScreen;
+        if (t == 6 && screen != null && screenName.equals("mods")) {
+            for (Field field : screen.getClass().getDeclaredFields()) {
+                if (TextFieldWidget.class.isAssignableFrom(field.getType())) {
+                    try {
+                        field.setAccessible(true);
+                        ((TextFieldWidget) field.get(screen)).setText("smile");
+                    } catch (Exception exception) {
+                        TheSmile.LOGGER.info("[THE SMILE QA] could not search Mod Menu: {}", exception.toString());
+                    }
+                }
+            }
+        }
+        if (t == 12 && screen != null && screenName.equals("mods")) {
+            // The first entry of the filtered list: click it to show its page.
+            int entryY = 48 + 36;  // below the search box and the "Showing" line: the first entry
+            screen.mouseClicked(60.0, entryY, 0);
+        }
+        if (t == 30) {
+            capture(client, screenName.equals("mods") ? "40_mod_menu" : "41_settings");
+        }
+        if (t >= 32) {
             client.setScreen(null);
-            bookTicks = -1;
-            return;
-        }
-        if (index == 0 && within == 0) {
-            if (client.player == null) {
-                bookTicks = -1;
-                return;
+            screenTicks = -1;
+            if (screenName.equals("config")) {
+                SmileConfig.INSTANCE.enabled = hauntingWas;
             }
-            BookScreen.Contents contents = BookScreen.Contents.create(client.player.getMainHandStack());
-            if (contents == null) {
-                TheSmile.LOGGER.warn("[THE SMILE QA] the held item is not a book");
-                bookTicks = -1;
-                return;
-            }
-            client.setScreen(new BookScreen(contents));
-        }
-        if (within == 1 && client.currentScreen instanceof BookScreen screen) {
-            screen.setPage(bookPages[index]);
-        }
-        if (within == each - 1) {
-            capture(client, "book_page_" + bookPages[index]);
         }
     }
 
@@ -143,8 +156,8 @@ public final class SmileQa {
             client.options.hudHidden = true;
             // A scripted run cannot answer a menu: anything that opens (and
             // would pause the integrated server) is logged and closed.
-            if (bookTicks >= 0) {
-                leaf(client);
+            if (screenTicks >= 0) {
+                showScreen(client);
             } else if (client.currentScreen != null) {
                 TheSmile.LOGGER.info("[THE SMILE QA] closing screen {}", client.currentScreen.getClass().getName());
                 client.setScreen(null);
