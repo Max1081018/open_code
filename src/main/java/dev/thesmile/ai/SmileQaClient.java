@@ -1,23 +1,14 @@
 package dev.thesmile.ai;
 
-import dev.thesmile.item.ModItems;
-import dev.thesmile.block.ModBlocks;
-import dev.thesmile.story.SmileRitualManager;
-import dev.thesmile.story.SmileChapterManager;
-import dev.thesmile.item.RitualBookItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.Hand;
 import dev.thesmile.TheSmile;
 import dev.thesmile.SmileConfig;
 import dev.thesmile.entity.FaceState;
 import dev.thesmile.entity.Gesture;
 import dev.thesmile.entity.SmileBodyEntity;
 import dev.thesmile.entity.SmileEntity;
-import dev.thesmile.entity.VesselEntity;
 import dev.thesmile.entity.WhitePhase;
 import dev.thesmile.entity.WhiteSmileEntity;
 import dev.thesmile.net.QaShotPayload;
-import dev.thesmile.registry.ModEntities;
 import dev.thesmile.registry.ModParticles;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -96,8 +87,6 @@ public final class SmileQaClient {
         step("shot spectral", 40, (w, p) -> shot(p, "10_white_spectral"));
         step("white beckon", 5, (w, p) -> gesture(Gesture.BECKON));
         step("shot beckon", 30, (w, p) -> shot(p, "11_white_beckon"));
-        step("white complete", 40, (w, p) -> white(w, p, WhitePhase.COMPLETE, 1.0f));
-        step("shot complete", 40, (w, p) -> shot(p, "12_white_complete"));
         step("white turning", 5, (w, p) -> white(w, p, WhitePhase.TURNING, 1.0f));
         step("shot turning", 40, (w, p) -> shot(p, "13_white_turning"));
         step("white hostile", 5, (w, p) -> white(w, p, WhitePhase.HOSTILE, 1.0f));
@@ -105,11 +94,34 @@ public final class SmileQaClient {
         step("white reach", 5, (w, p) -> gesture(Gesture.REACH));
         step("shot reach", 10, (w, p) -> shot(p, "15_white_reach"));
 
-        // The vessel: two heads on one body.
-        step("vessel", 30, (w, p) -> vessel(w, p, 0.0f));
-        step("shot vessel", 40, (w, p) -> shot(p, "16_vessel_joined"));
-        step("vessel split", 5, (w, p) -> split(0.65f));
-        step("shot split", 30, (w, p) -> shot(p, "17_vessel_splitting"));
+        // The first time the white one is seen: far off, at night, faint.
+        step("arrival", 10, (w, p) -> {
+            clear();
+            w.setTimeOfDay(17500);
+            camera(w, p);
+            WhiteSmileEntity white = EncounterDirector.spawnWhite(w, p, origin.add(-2, 0, 24), WhitePhase.SPECTRAL);
+            if (white != null) {
+                pose(white, p);
+                white.setMaterialized(0.5f);
+                cast.add(white);
+            }
+        });
+        step("shot arrival", 60, (w, p) -> shot(p, "16_white_arrives_far"));
+        // Their signs: Black's red on dark oak, the white one's pale on birch.
+        step("signs", 10, (w, p) -> {
+            clear();
+            w.setTimeOfDay(15000);
+            p.teleport(w, origin.getX() + 0.5, origin.getY(), origin.getZ() + 0.5, 0.0f, 12.0f);
+            Vec3d eye = p.getPos();
+            SmileSigns.place(w, origin.add(-1, 0, 3), eye, SmileSigns.Voice.BLACK, "IT IS COMING");
+            SmileSigns.place(w, origin.add(1, 0, 3), eye, SmileSigns.Voice.WHITE, "can i come in");
+        });
+        step("shot signs", 40, (w, p) -> shot(p, "17_signs"));
+        step("unsign", 5, (w, p) -> {
+            w.setBlockState(origin.add(-1, 0, 3), Blocks.AIR.getDefaultState());
+            w.setBlockState(origin.add(1, 0, 3), Blocks.AIR.getDefaultState());
+            w.setTimeOfDay(12600);
+        });
 
         // Both of them, and Black stepping between.
         step("pair", 30, SmileQaClient::pair);
@@ -151,32 +163,6 @@ public final class SmileQaClient {
         step("shot raw night", 6, (w, p) -> shot(p, "27_no_grade_night"));
         step("grade back on", 5, (w, p) -> SmileConfig.INSTANCE.shader = true);
 
-        // The book in hand: the guide, the torn page, the ripped stub.
-        step("book", 60, (w, p) -> {
-            clear();
-            ItemStack book = ((RitualBookItem) ModItems.FORGOTTEN_RITUAL).stackFor(SmileDirector.story(p));
-            p.setStackInHand(Hand.MAIN_HAND, book);
-            shot(p, "book:1,2,4,5,9,10");
-        });
-        // The altar put down with two of its stones: the other two places glow.
-        step("marks", 40, (w, p) -> {
-            clear();
-            p.setStackInHand(Hand.MAIN_HAND, ItemStack.EMPTY);
-            p.teleport(w, origin.getX() + 0.5, origin.getY(), origin.getZ() + 0.5, 0.0f, 38.0f);
-            BlockPos altar = origin.add(0, 0, 5);
-            w.setBlockState(altar, ModBlocks.RITUAL_ALTAR.getDefaultState());
-            w.setBlockState(altar.west(2), ModBlocks.RITUAL_STONE.getDefaultState());
-            w.setBlockState(altar.south(2), ModBlocks.RITUAL_STONE.getDefaultState());
-            SmileRitualManager.showSpots(w, altar);
-            report("marked spots " + SmileRitualManager.markedSpots(w, altar));
-        });
-        step("shot marks", 10, (w, p) -> shot(p, "23_altar_marks"));
-        step("unmark", 5, (w, p) -> {
-            BlockPos altar = origin.add(0, 0, 5);
-            for (BlockPos pos : new BlockPos[]{altar, altar.west(2), altar.south(2)}) {
-                w.setBlockState(pos, net.minecraft.block.Blocks.AIR.getDefaultState());
-            }
-        });
         // Something leaning out from behind a tree trunk.
         step("peek", 10, (w, p) -> {
             clear();
@@ -208,7 +194,7 @@ public final class SmileQaClient {
         });
         // A red night, from a little way up.
         step("red night", 10, (w, p) -> {
-            SmileChapterManager.jump(w, p, Chapter.BELL);
+            SmileDirector.setDay(p, 4);
             long day = 2;
             while (!RedNight.redDay(w.getSeed(), day)) {
                 day++;
@@ -218,20 +204,19 @@ public final class SmileQaClient {
             report("red night " + day + " active " + RedNight.active(w, p, SmileDirector.story(p)));
         });
         step("shot red night", 160, (w, p) -> shot(p, "29_red_night"));
-        // The first ritual, burning.
-        step("ritual", 10, (w, p) -> {
+        // Behind you: what is there when you turn round.
+        step("behind", 10, (w, p) -> {
             clear();
-            w.setTimeOfDay(16000);
-            BlockPos altar = origin.add(0, 0, 6);
-            w.setBlockState(altar, ModBlocks.RITUAL_ALTAR.getDefaultState());
-            for (BlockPos spot : SmileRitualManager.spots(altar)) {
-                w.setBlockState(spot, ModBlocks.RITUAL_STONE.getDefaultState());
+            w.setTimeOfDay(18000);
+            camera(w, p);
+            SmileEntity black = EncounterDirector.spawnBlack(w, p, origin.add(0, 0, 2));
+            if (black != null) {
+                pose(black, p);
+                black.setFace(FaceState.RED);
+                cast.add(black);
             }
-            p.teleport(w, origin.getX() + 0.5, origin.getY() + 1, origin.getZ() - 0.5, 0.0f, 22.0f);
-            report("ritual began " + SmileRitualManager.begin(w, p, altar, "first"));
         });
-        step("shot ritual", 140, (w, p) -> shot(p, "30_ritual_blood"));
-        step("shot ritual late", 120, (w, p) -> shot(p, "31_ritual_blood_late"));
+        step("shot behind", 40, (w, p) -> shot(p, "30_right_behind_you"));
         step("finish", 60, SmileQaClient::finish);
     }
 
@@ -358,35 +343,10 @@ public final class SmileQaClient {
         }
     }
 
-    private static void vessel(ServerWorld world, ServerPlayerEntity player, float split) {
-        clear();
-        camera(world, player);
-        VesselEntity vessel = ModEntities.VESSEL.create(world);
-        if (vessel == null) {
-            report("vessel could not be created");
-            return;
-        }
-        vessel.refreshPositionAndAngles(origin.getX() + 0.5, origin.getY(), origin.getZ() + 5.5, 180.0f, 0.0f);
-        vessel.setHeadYaw(180.0f);
-        vessel.setBodyYaw(180.0f);
-        vessel.setAiDisabled(true);
-        vessel.setSplit(split);
-        world.spawnEntity(vessel);
-        cast.add(vessel);
-    }
-
-    private static void split(float value) {
-        for (Entity entity : cast) {
-            if (entity instanceof VesselEntity vessel) {
-                vessel.setSplit(value);
-            }
-        }
-    }
-
     private static void pair(ServerWorld world, ServerPlayerEntity player) {
         clear();
         camera(world, player);
-        WhiteSmileEntity white = EncounterDirector.spawnWhite(world, player, origin.add(1, 0, 9), WhitePhase.COMPLETE);
+        WhiteSmileEntity white = EncounterDirector.spawnWhite(world, player, origin.add(1, 0, 9), WhitePhase.TURNING);
         SmileEntity black = EncounterDirector.spawnBlack(world, player, origin.add(-1, 0, 4));
         if (white != null) {
             pose(white, player);
@@ -410,7 +370,6 @@ public final class SmileQaClient {
         Vec3d at = Vec3d.ofBottomCenter(origin.add(0, 1, 5));
         world.spawnParticles(player, ModParticles.SPECTRAL_WISP, true, at.x - 1.5, at.y, at.z, 40, 0.5, 0.8, 0.5, 0.01);
         world.spawnParticles(player, ModParticles.VOID_ASH, true, at.x + 1.5, at.y, at.z, 60, 0.5, 0.8, 0.5, 0.01);
-        world.spawnParticles(player, ModParticles.RITUAL_GLYPH, true, at.x, at.y + 0.5, at.z + 1, 30, 1.2, 0.4, 0.3, 0.0);
     }
 
     private static void liveWarning(ServerWorld world, ServerPlayerEntity player) {
@@ -419,7 +378,7 @@ public final class SmileQaClient {
         SmileEntity black = EncounterDirector.spawnBlack(world, player, origin.add(2, 0, 6));
         if (black != null) {
             black.brain().setFocus(player);
-            black.brain().warn("NOT HIM");
+            black.brain().warn("NOT SAFE");
             cast.add(black);
             report("live black mode " + black.brain().mode());
         }

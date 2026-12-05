@@ -10,7 +10,7 @@ import net.minecraft.network.packet.CustomPayload;
  * Server -> client, four times a second: how much of a presence there is, the
  * horror stage, and a few bits of context the client ambience needs
  * ({@link #UNDERGROUND}, {@link #DARK}, {@link #WHITE_NEAR}, {@link #BLACK_NEAR},
- * {@link #RITUAL}). The client is never told where either of them is.
+ * {@link #RED_NIGHT}). The client is never told where either of them is.
  */
 public record PresencePayload(float presence, int glitchTicks, boolean near, int stage, int flags)
         implements CustomPayload {
@@ -18,7 +18,6 @@ public record PresencePayload(float presence, int glitchTicks, boolean near, int
     public static final int DARK = 2;
     public static final int WHITE_NEAR = 4;
     public static final int BLACK_NEAR = 8;
-    public static final int RITUAL = 16;
     /** A red night: the moon is wrong and everything is closer. */
     public static final int RED_NIGHT = 32;
 

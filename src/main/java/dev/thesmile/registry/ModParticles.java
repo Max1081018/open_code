@@ -15,8 +15,6 @@ public final class ModParticles {
     public static final SimpleParticleType SPECTRAL_WISP = register("spectral_wisp");
     /** Black flakes that drift down from Black Smile as it arrives and leaves. */
     public static final SimpleParticleType VOID_ASH = register("void_ash");
-    /** Faint glowing marks that rise from an active ritual circle. */
-    public static final SimpleParticleType RITUAL_GLYPH = register("ritual_glyph");
 
     private ModParticles() {
     }

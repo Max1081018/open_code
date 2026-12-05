@@ -41,10 +41,9 @@ public final class SmileAtmosphere {
         RenderSystem.setShaderFogStart(SmileGrade.fogStart(timeOfDay));
         RenderSystem.setShaderFogEnd(SmileGrade.fogEnd(timeOfDay));
         float[] colour = SmileGrade.fogColor(timeOfDay);
-        // Rituals and red nights stain the air.
+        // Red nights stain the air.
         int flags = SmileClientState.flags();
-        float stain = (flags & PresencePayload.RITUAL) != 0 ? 0.55f
-                : (flags & PresencePayload.RED_NIGHT) != 0 ? 0.35f * (1.0f - SmileGrade.shaderDay(timeOfDay)) : 0.0f;
+        float stain = (flags & PresencePayload.RED_NIGHT) != 0 ? 0.35f * (1.0f - SmileGrade.shaderDay(timeOfDay)) : 0.0f;
         red += (stain - red) * 0.02f;
         if (red > 0.001f) {
             colour = new float[]{

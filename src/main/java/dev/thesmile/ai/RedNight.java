@@ -1,12 +1,9 @@
 package dev.thesmile.ai;
 
 import dev.thesmile.SmileConfig;
-import dev.thesmile.story.SmileDialogueManager;
 import dev.thesmile.story.SmileStory;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
 import net.minecraft.world.World;
 
 /**
@@ -14,7 +11,7 @@ import net.minecraft.world.World;
  * <p>
  * Once Black Smile has started warning, some nights the moon is wrong. The
  * picture and the fog go red as the light goes, encounters come about twice as
- * quickly, and Black says so when the night begins. Which nights is fixed by
+ * quickly, and the first time it happens Black Smile leaves a sign about it. Which nights is fixed by
  * the world seed and the day number, so every player in a world shares them;
  * never two in a row, about one night in four. Mornings are always ordinary.
  * Nothing in the world is changed and no mob is made stronger: it is the same
@@ -63,14 +60,19 @@ public final class RedNight {
         return night(time) && redDay(world.getSeed(), day);
     }
 
-    /** Once per red night: Black's one word, and a line in the chat. */
+    /**
+     * Once per red night. Nothing is said in chat: the sky says it. The very
+     * first red night, Black Smile leaves a sign nearby.
+     */
     public static void announce(ServerWorld world, ServerPlayerEntity player, SmileStory story) {
         long day = Math.floorDiv(world.getTimeOfDay() - 12800L, 24000L);
         if (story.redNightAnnounced == day) {
             return;
         }
+        boolean first = story.redNightAnnounced < 0;
         story.redNightAnnounced = day;
-        player.sendMessage(Text.literal("The moon is wrong tonight.").formatted(Formatting.DARK_RED, Formatting.ITALIC), false);
-        SmileDialogueManager.blackSay(world, player, "NOT SAFE", 40);
+        if (first && SmileWriting.signAllowed(story, world.getTime())) {
+            SmileWriting.leave(world, player, story, SmileSigns.Voice.BLACK, "NOT TONIGHT. STAY INSIDE", 12);
+        }
     }
 }

@@ -5,15 +5,11 @@ import dev.thesmile.entity.Gesture;
 import dev.thesmile.entity.SmileEntity;
 import dev.thesmile.entity.WhitePhase;
 import dev.thesmile.entity.WhiteSmileEntity;
-import dev.thesmile.item.ModItems;
 import dev.thesmile.registry.ModSounds;
-import dev.thesmile.story.SmileDialogueManager;
 import dev.thesmile.story.SmileStory;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.mob.CreeperEntity;
 import net.minecraft.entity.mob.MobEntity;
-import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -29,14 +25,16 @@ import java.util.UUID;
  * Black Smile's mind.
  * <p>
  * It looks like the villain and behaves like a guardian that cannot explain
- * itself. It never attacks. What it does instead, depending on its
- * {@link Mode}: stands somewhere and watches; shadows the player out of sight;
- * steps into view to warn with a gesture and one or two words; walks ahead and
- * points; and puts itself between the player and White Smile.
+ * itself. It never attacks and it never speaks. What it does instead,
+ * depending on its {@link Mode}: stands somewhere and watches; shadows the
+ * player out of sight; steps into view to warn with a gesture; stands over the
+ * bed in the morning; waits right behind the player until they turn round; and
+ * puts itself between the player and White Smile. What it wants to say, it
+ * writes on a sign, and not often.
  * <p>
  * It moves like something imitating a person: it stops dead mid-step when it
  * is looked at, it turns its head before its body, and when the player rushes
- * it in the early chapters it lunges, harmlessly, and is gone.
+ * it early on it lunges, harmlessly, and is gone.
  */
 public final class BlackBrain {
     public enum Mode {
@@ -44,16 +42,16 @@ public final class BlackBrain {
         WATCH,
         /** Follows out of sight, freezes when seen. */
         SHADOW,
-        /** Steps into view, gestures, says one word, leaves. */
+        /** Steps into view, gestures, leaves. */
         WARN,
-        /** Walks ahead, points, leaves a torn page behind. */
-        GUIDE,
         /** Stands between the player and White Smile. */
         INTERCEPT,
         /** Nothing more to do here. */
         LEAVE,
-        /** Held by a ritual scene: stands, watches, and leaves only when the scene says so. */
-        SCENE,
+        /** Standing over the bed when the player wakes up. */
+        BEDSIDE,
+        /** Right behind the player, keeping behind them, until they turn round. */
+        BEHIND,
         /**
          * Far away, it moves as the player moves, reflected: step towards it and
          * it steps towards you; stop and it stops. While not looked at, it creeps.
@@ -70,9 +68,6 @@ public final class BlackBrain {
     private int warnStep;
     private String word = "";
     private boolean feintAllowed = true;
-    private boolean dropPage;
-    @Nullable
-    private Vec3d guideTarget;
     @Nullable
     private ServerPlayerEntity focusCache;
     /** Ticks left of a feint lunge; it is gone when this runs out. */
@@ -103,29 +98,19 @@ public final class BlackBrain {
         this.body.setFocusId(player.getUuid());
     }
 
-    /** A warning with a chosen word, used by the director. */
+    /** A warning about a chosen thing, used by the director. */
     public void warn(String word) {
         this.word = word;
         this.setMode(Mode.WARN);
     }
 
-    /** Lead the player somewhere and leave a torn page there. */
-    public void guide(Vec3d target, boolean dropPage) {
-        this.guideTarget = target;
-        this.dropPage = dropPage;
-        this.setMode(Mode.GUIDE);
+    /** The word it is showing, or "" before it has chosen one. */
+    public String word() {
+        return this.word;
     }
 
     public void setFeintAllowed(boolean allowed) {
         this.feintAllowed = allowed;
-    }
-
-    /** It answers when White Smile says something it disagrees with. */
-    public void interrupt(ServerWorld world, ServerPlayerEntity player, String word, int delay) {
-        this.body.faceTowards(player.getEyePos());
-        this.body.gesture(Gesture.SHAKE_HEAD);
-        SmileDialogueManager.blackSay(world, player, word, delay);
-        SmileDirector.story(player).black.interceptions++;
     }
 
     @Nullable
@@ -191,18 +176,12 @@ public final class BlackBrain {
             case WATCH -> this.watch(world, player, observed, distance, story);
             case SHADOW -> this.shadow(world, player, observed, distance);
             case WARN -> this.warnTick(world, player, distance, story);
-            case GUIDE -> this.guideTick(world, player, distance, story);
             case INTERCEPT -> this.intercept(world, player, distance, story);
             case LEAVE -> this.body.vanish();
             case MIRROR -> this.mirror(player, observed, distance);
             case PEEK -> this.peek(player, observed, distance);
-            case SCENE -> {
-                this.body.freeze();
-                this.body.setStandingStill(true);
-                if (this.modeTicks > 20 * 60) {
-                    this.body.vanish(); // a scene that never ended does not keep it forever
-                }
-            }
+            case BEDSIDE -> this.bedside(world, player, observed, distance);
+            case BEHIND -> this.behind(world, player, observed, distance);
         }
     }
 
@@ -311,6 +290,63 @@ public final class BlackBrain {
         }
     }
 
+    /** Over the bed in the morning. Still; looking at the bed, not at you. Gone once you have seen it. */
+    private void bedside(ServerWorld world, ServerPlayerEntity player, boolean observed, double distance) {
+        this.body.freeze();
+        this.body.setStandingStill(true);
+        if (observed && this.observedTicks == 1) {
+            this.body.playAt(world, ModSounds.HEARTBEAT, 0.7f, 1.0f);
+        }
+        if (observed && this.observedTicks == 14) {
+            this.body.gesture(Gesture.HEAD_TILT);
+            this.body.faceTowards(player.getEyePos());
+        }
+        if ((observed && this.observedTicks > 34) || distance < 1.6 || this.modeTicks > 20 * 20) {
+            this.body.vanish();
+        }
+    }
+
+    /**
+     * Right behind the player, keeping to their back as they move. Nothing
+     * happens until they turn round: then it is there, very close, for a
+     * moment, and gone. Not looked at for half a minute, it leaves without
+     * ever being seen.
+     */
+    private void behind(ServerWorld world, ServerPlayerEntity player, boolean observed, double distance) {
+        if (observed || SmileSenses.inViewCone(player, this.body.getEyePos(), 0.55)) {
+            this.body.freeze();
+            this.body.setStandingStill(true);
+            this.body.faceTowards(player.getEyePos());
+            if (this.warnStep == 0) {
+                this.warnStep = 1;
+                this.modeTicks = 0;
+                this.body.setFace(FaceState.RED);
+                this.body.playAt(world, ModSounds.STING, 1.0f, 0.9f);
+                SmileDirector.cinematic(player, "flash", 7, 0.85f);
+                SmileDirector.glitch(player, 6);
+            }
+            if (this.modeTicks > 5) {
+                this.body.vanish();
+            }
+            return;
+        }
+        if (this.warnStep == 1) {
+            this.body.vanish();
+            return;
+        }
+        this.body.setStandingStill(false);
+        Vec3d back = PlayerModel.behind(player, 2.2);
+        if (this.body.getPos().squaredDistanceTo(back) > 0.5 && this.modeTicks % 3 == 0) {
+            this.body.walkTo(back, distance > 5.0 ? 1.5 : 1.0);
+        }
+        if (this.modeTicks % 80 == 40) {
+            this.body.playAt(world, ModSounds.BLACK_BREATH, 0.35f, 0.85f);
+        }
+        if (this.modeTicks > 20 * 30 || distance > 14.0) {
+            this.body.vanish();
+        }
+    }
+
     /** A harmless lunge: arms out, two fast steps, gone before it arrives. */
     private void feint(ServerWorld world, ServerPlayerEntity player) {
         this.feintAllowed = false;
@@ -387,8 +423,8 @@ public final class BlackBrain {
             } else {
                 this.body.gesture(gestureFor(word));
             }
-            SmileDialogueManager.blackSay(world, player, word, 12);
             story.black.warnings++;
+            story.black.lastSpokeAt = world.getTime();
             this.warnStep = 2;
         }
         if (this.warnStep == 2 && this.modeTicks == 50 && !this.heedChecked) {
@@ -396,6 +432,12 @@ public final class BlackBrain {
             this.judgeHeed(world, player, story);
         }
         if (this.warnStep == 2 && this.modeTicks > 75) {
+            // Sometimes it leaves the word behind, where it stood.
+            if (this.danger == null && world.getRandom().nextInt(3) == 0
+                    && SmileWriting.signAllowed(story, world.getTime())) {
+                SmileWriting.leaveAt(world, this.body.getBlockPos(), player.getPos(), story,
+                        SmileSigns.Voice.BLACK, this.word);
+            }
             this.body.vanish();
         }
     }
@@ -428,9 +470,9 @@ public final class BlackBrain {
         }
     }
 
-    /** What it most needs the player to understand right now. */
+    /** What it most needs the player to understand right now. Shown with its hands, never said. */
     public static String chooseWord(ServerWorld world, ServerPlayerEntity player, SmileStory story) {
-        // Something real and close comes before anything about the story.
+        // Something real and close comes first.
         MobEntity threat = PlayerModel.threat(world, player);
         if (threat instanceof CreeperEntity) {
             return "RUN";
@@ -438,86 +480,32 @@ public final class BlackBrain {
         if (threat != null) {
             return "BEHIND YOU";
         }
+        HorrorStage stage = HorrorStage.of(story);
         WhiteSmileEntity white = nearestWhite(world, player, 24.0);
-        Chapter chapter = Chapter.byId(story.chapter);
         if (white != null) {
             Vec3d look = player.getRotationVec(1.0f);
             Vec3d toWhite = white.getPos().subtract(player.getPos()).normalize();
-            if (white.phase() == WhitePhase.HOSTILE && look.dotProduct(toWhite) < -0.2) {
+            if (look.dotProduct(toWhite) < -0.2) {
                 return "BEHIND YOU";
             }
-            if (white.phase() == WhitePhase.HOSTILE) {
-                return "RUN";
-            }
-            return chapter.atLeast(Chapter.SECOND_SUMMONING) ? "HE LIES" : "NOT HIM";
+            return white.phase() == WhitePhase.HOSTILE ? "RUN" : "DON'T LOOK AT IT";
         }
-        if (player.getHealth() < 8.0f && chapter.atLeast(Chapter.TRUTH)) {
+        if (player.getHealth() < 8.0f && stage.atLeast(HorrorStage.STALKING)) {
             return "NOT SAFE";
         }
-        return switch (chapter) {
-            case RITUAL -> "NO";
-            case FIRST_SUMMONING, WHITE_HELP -> "NOT HIM";
-            case VILLAGE -> "STOP";
-            case BELL, CAVE -> "NO";
-            case SECOND_SUMMONING -> "YOU HELPED HIM";
-            case BETRAYAL -> "HE LIES";
-            case TRUTH -> story.pagesFound < 3 ? "NOT SAFE" : "NOW";
-            default -> "NO";
-        };
+        if (!story.whiteArrived) {
+            return stage.atLeast(HorrorStage.WARNINGS) ? "IT IS COMING" : "NO";
+        }
+        return stage.atLeast(HorrorStage.STALKING) ? "STAY IN THE LIGHT" : "NOT SAFE";
     }
 
     private static Gesture gestureFor(String word) {
         return switch (word) {
-            case "STOP", "NOT SAFE" -> Gesture.PALM_STOP;
+            case "STOP", "NOT SAFE", "STAY IN THE LIGHT" -> Gesture.PALM_STOP;
             case "BEHIND YOU" -> Gesture.LOOK_BEHIND;
-            case "RUN", "NOW" -> Gesture.POINT;
+            case "RUN", "IT IS COMING" -> Gesture.POINT;
             default -> Gesture.SHAKE_HEAD;
         };
-    }
-
-    /** Walks somewhere, waits for the player to follow, points, leaves something. */
-    private void guideTick(ServerWorld world, ServerPlayerEntity player, double distance, SmileStory story) {
-        Vec3d target = this.guideTarget;
-        if (target == null) {
-            this.body.vanish();
-            return;
-        }
-        this.body.setStandingStill(false);
-        double toTarget = this.body.getPos().distanceTo(target);
-        if (toTarget > 1.6) {
-            // It waits for the player if they fall behind, and never lets them catch up.
-            if (distance > 20.0) {
-                this.body.freeze();
-                this.body.faceTowards(player.getPos());
-                if (this.modeTicks % 80 == 0) {
-                    this.body.gesture(Gesture.POINT);
-                }
-            } else if (distance < 5.0) {
-                this.body.vanish();
-            } else if (this.modeTicks % 10 == 0) {
-                this.body.walkTo(target, 1.0);
-            }
-        } else {
-            this.body.freeze();
-            this.body.faceTowards(player.getPos());
-            if (this.warnStep == 0) {
-                this.warnStep = 1;
-                this.body.gesture(Gesture.POINT);
-                if (this.dropPage) {
-                    ItemEntity page = new ItemEntity(world, target.x, target.y + 0.3, target.z,
-                            new ItemStack(ModItems.TORN_PAGE));
-                    page.setPickupDelay(10);
-                    page.setNeverDespawn();
-                    world.spawnEntity(page);
-                    story.black.pagesGiven++;
-                }
-                story.black.guided++;
-                this.body.vanishAfter(60);
-            }
-        }
-        if (this.modeTicks > 20 * 120) {
-            this.body.vanish();
-        }
     }
 
     /** Gets between them, palm out, and holds still until White Smile backs off. */
@@ -538,7 +526,6 @@ public final class BlackBrain {
         if (this.modeTicks == 30) {
             this.body.gesture(Gesture.PALM_STOP);
             this.body.playAt(world, ModSounds.BLACK_WARN, 0.9f, 0.8f);
-            SmileDialogueManager.blackSay(world, player, white.phase() == WhitePhase.HOSTILE ? "RUN" : "NOT HIM", 4);
             white.brain().repelledBy(world, this.body);
             story.black.interceptions++;
         }
@@ -552,8 +539,8 @@ public final class BlackBrain {
         this.body.faceTowards(player.getEyePos());
         this.body.playAt(world, ModSounds.BLACK_BREATH, 0.7f, 0.7f);
         SmileStory story = SmileDirector.story(player);
-        if (story.black.struck == 3) {
-            SmileDialogueManager.blackSay(world, player, "NOT ME", 10);
+        if (story.black.struck == 3 && SmileWriting.signAllowed(story, world.getTime())) {
+            SmileWriting.leave(world, player, story, SmileSigns.Voice.BLACK, "NOT ME", 10);
         }
         this.body.vanishAfter(25);
     }
@@ -581,12 +568,6 @@ public final class BlackBrain {
         nbt.putString("Mode", this.mode.name());
         nbt.putString("Word", this.word);
         nbt.putBoolean("Feint", this.feintAllowed);
-        nbt.putBoolean("Page", this.dropPage);
-        if (this.guideTarget != null) {
-            nbt.putDouble("TX", this.guideTarget.x);
-            nbt.putDouble("TY", this.guideTarget.y);
-            nbt.putDouble("TZ", this.guideTarget.z);
-        }
         return nbt;
     }
 
@@ -598,16 +579,5 @@ public final class BlackBrain {
         }
         this.word = nbt.getString("Word");
         this.feintAllowed = !nbt.contains("Feint") || nbt.getBoolean("Feint");
-        this.dropPage = nbt.getBoolean("Page");
-        if (nbt.contains("TX")) {
-            this.guideTarget = new Vec3d(nbt.getDouble("TX"), nbt.getDouble("TY"), nbt.getDouble("TZ"));
-        }
-    }
-
-    /** A place a few steps ahead of the player, for GUIDE. */
-    @Nullable
-    public static Vec3d guideSpot(ServerWorld world, ServerPlayerEntity player) {
-        BlockPos spot = SmileSenses.findVisibleSpot(world, player, 12.0, 20.0);
-        return spot == null ? null : Vec3d.ofBottomCenter(spot);
     }
 }

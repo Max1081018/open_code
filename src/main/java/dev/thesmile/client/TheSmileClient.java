@@ -10,8 +10,6 @@ import dev.thesmile.Safe;
 import dev.thesmile.client.render.BlackSmileRenderer;
 import dev.thesmile.client.render.SmileBodyModel;
 import dev.thesmile.client.render.SmileParticle;
-import dev.thesmile.client.render.VesselModel;
-import dev.thesmile.client.render.VesselRenderer;
 import dev.thesmile.client.render.WhiteSmileRenderer;
 import dev.thesmile.net.CinematicPayload;
 import dev.thesmile.net.PresencePayload;
@@ -35,15 +33,12 @@ public class TheSmileClient implements ClientModInitializer {
 
         EntityModelLayerRegistry.registerModelLayer(SmileBodyModel.BLACK, () -> SmileBodyModel.texturedModelData(true));
         EntityModelLayerRegistry.registerModelLayer(SmileBodyModel.WHITE, () -> SmileBodyModel.texturedModelData(false));
-        EntityModelLayerRegistry.registerModelLayer(VesselModel.LAYER, VesselModel::texturedModelData);
         EntityRendererRegistry.register(ModEntities.SMILE, BlackSmileRenderer::new);
         EntityRendererRegistry.register(ModEntities.WHITE_SMILE, WhiteSmileRenderer::new);
-        EntityRendererRegistry.register(ModEntities.VESSEL, VesselRenderer::new);
 
         ParticleFactoryRegistry particles = ParticleFactoryRegistry.getInstance();
         particles.register(ModParticles.SPECTRAL_WISP, sprites -> new SmileParticle.Factory(sprites, SmileParticle.Kind.WISP));
         particles.register(ModParticles.VOID_ASH, sprites -> new SmileParticle.Factory(sprites, SmileParticle.Kind.ASH));
-        particles.register(ModParticles.RITUAL_GLYPH, sprites -> new SmileParticle.Factory(sprites, SmileParticle.Kind.GLYPH));
 
         ClientPlayNetworking.registerGlobalReceiver(PresencePayload.ID, (payload, context) ->
                 SmileClientState.update(payload.presence(), payload.glitchTicks(), payload.near(),

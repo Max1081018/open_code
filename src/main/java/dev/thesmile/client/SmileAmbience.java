@@ -39,7 +39,7 @@ public final class SmileAmbience {
         boolean dark = (flags & PresencePayload.DARK) != 0;
         // Between ~50 and ~20 seconds, sooner as the stage rises.
         cooldown = 1000 - stage * 80 + RANDOM.nextInt(400);
-        if (stage < 1 || (flags & PresencePayload.RITUAL) != 0) {
+        if (stage < 1) {
             return;
         }
         SoundEvent sound;

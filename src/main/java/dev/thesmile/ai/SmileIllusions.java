@@ -1,5 +1,6 @@
 package dev.thesmile.ai;
 
+import dev.thesmile.Safe;
 import dev.thesmile.SmileConfig;
 import dev.thesmile.registry.ModSounds;
 import net.minecraft.block.Block;
@@ -47,6 +48,11 @@ public final class SmileIllusions {
     private record Toggle(long due, BlockPos pos) {
     }
 
+    private record Later(long due, Runnable action) {
+    }
+
+    private static final Map<World, List<Later>> LATER = new HashMap<>();
+
     private SmileIllusions() {
     }
 
@@ -64,6 +70,23 @@ public final class SmileIllusions {
                             queued.event(), queued.category(), queued.volume(), queued.pitch());
                     iterator.remove();
                 }
+            }
+        }
+
+        List<Later> later = LATER.get(world);
+        if (later != null && !later.isEmpty()) {
+            // Copy first: an action may schedule another.
+            List<Later> due = new ArrayList<>();
+            Iterator<Later> iterator = later.iterator();
+            while (iterator.hasNext()) {
+                Later entry = iterator.next();
+                if (entry.due() <= now) {
+                    due.add(entry);
+                    iterator.remove();
+                }
+            }
+            for (Later entry : due) {
+                Safe.run("delayed action", entry.action());
             }
         }
 
@@ -145,12 +168,21 @@ public final class SmileIllusions {
         }
     }
 
-    public static void whisper(ServerWorld world, ServerPlayerEntity player) {
+    /** Something breathing, a few blocks behind. Never a voice. */
+    public static void breath(ServerWorld world, ServerPlayerEntity player) {
         net.minecraft.util.math.random.Random random = world.getRandom();
-        Vec3d pos = SmileSenses.behind(player, 3.0 + random.nextDouble() * 6.0,
-                (random.nextDouble() - 0.5) * 9.0, random);
-        queue(world, 8L + random.nextInt(20), pos, ModSounds.AMB_WHISPER,
-                0.34f * SmileConfig.INSTANCE.volume, 0.88f + random.nextFloat() * 0.2f, SoundCategory.AMBIENT);
+        Vec3d pos = SmileSenses.behind(player, 2.5 + random.nextDouble() * 4.0,
+                (random.nextDouble() - 0.5) * 6.0, random);
+        queue(world, 8L + random.nextInt(20), pos, ModSounds.BLACK_BREATH,
+                0.34f * SmileConfig.INSTANCE.volume, 0.9f + random.nextFloat() * 0.1f, SoundCategory.AMBIENT);
+    }
+
+    /** Runs something in this world after a delay (in ticks). Lost if the server stops first. */
+    public static void later(ServerWorld world, long delay, Runnable action) {
+        List<Later> list = LATER.computeIfAbsent(world, key -> new ArrayList<>());
+        if (list.size() < MAX_QUEUED) {
+            list.add(new Later(world.getTime() + Math.max(1L, delay), action));
+        }
     }
 
     public static void distant(ServerWorld world, ServerPlayerEntity player) {

@@ -14,12 +14,11 @@ import net.minecraft.util.math.MathHelper;
  * <ul>
  *   <li>WISP: pale threads that rise from White Smile and fade, never quite still.</li>
  *   <li>ASH: black flakes that drift down off Black Smile when it moves.</li>
- *   <li>GLYPH: marks that turn slowly above an altar while a ritual runs.</li>
  * </ul>
  */
 public class SmileParticle extends SpriteBillboardParticle {
     public enum Kind {
-        WISP, ASH, GLYPH
+        WISP, ASH
     }
 
     private final Kind kind;
@@ -63,7 +62,7 @@ public class SmileParticle extends SpriteBillboardParticle {
                 this.gravityStrength = -0.001f;
             }
         }
-        this.spin = (this.random.nextFloat() - 0.5f) * (kind == Kind.GLYPH ? 0.12f : 0.05f);
+        this.spin = (this.random.nextFloat() - 0.5f) * 0.05f;
         this.angle = this.random.nextFloat() * MathHelper.TAU;
         this.prevAngle = this.angle;
         this.alpha = 0.0f;

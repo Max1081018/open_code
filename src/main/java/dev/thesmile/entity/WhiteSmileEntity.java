@@ -133,13 +133,10 @@ public class WhiteSmileEntity extends SmileBodyEntity {
 
     @Override
     protected void onStruck(ServerWorld world, ServerPlayerEntity player) {
-        SmileStory.WhiteMemory memory = SmileDirector.story(player).white;
-        memory.struck++;
-        memory.rapport = MathHelper.clamp(memory.rapport - 0.2f, -1.0f, 1.0f);
-        this.brain.onStruck(world, player);
+        this.brain.onStruck(world, player); // it counts the blow itself
     }
 
-    /** Right-clicking it hands it whatever it asked for, or just gets its attention. */
+    /** Right-clicking it only makes it look at you. */
     @Override
     protected ActionResult interactMob(PlayerEntity player, Hand hand) {
         if (this.getWorld() instanceof ServerWorld world && player instanceof ServerPlayerEntity serverPlayer) {

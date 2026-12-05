@@ -1,17 +1,12 @@
 package dev.thesmile.ai;
 
-import dev.thesmile.dialogue.DialogueEngine;
 import dev.thesmile.entity.Gesture;
 import dev.thesmile.entity.SmileEntity;
 import dev.thesmile.entity.WhitePhase;
 import dev.thesmile.entity.WhiteSmileEntity;
-import dev.thesmile.item.ModItems;
 import dev.thesmile.registry.ModSounds;
-import dev.thesmile.story.SmileChapterManager;
-import dev.thesmile.story.SmileDialogueManager;
 import dev.thesmile.story.SmileStory;
 import net.minecraft.entity.Entity;
-import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -24,17 +19,18 @@ import org.jetbrains.annotations.Nullable;
 import java.util.UUID;
 
 /**
- * White Smile's mind. What it does depends on what it has become.
+ * White Smile's mind. It comes late, and it never says anything.
  * <ul>
- * <li>{@link WhitePhase#SPECTRAL}: a helpless companion. It keeps close, waves
- * when it is looked at, beckons toward what it wants, and asks.</li>
- * <li>{@link WhitePhase#COMPLETE}: grateful, warm, and always a little too
- * close.</li>
+ * <li>{@link WhitePhase#SPECTRAL}: the first nights it is here. Far away, pale,
+ * standing still in the open; gone if you walk towards it or stare too long.</li>
  * <li>{@link WhitePhase#TURNING}: it no longer moves while watched, and it is
- * always nearer than it was the last time the player turned round.</li>
+ * always nearer than it was the last time the player turned round. Close
+ * enough to touch, it is gone.</li>
  * <li>{@link WhitePhase#HOSTILE}: a stalker. It only approaches when unseen,
  * and at the highest {@link HorrorStage} it can and will hurt the player.</li>
  * </ul>
+ * A visit (a window, the bed in the morning) is always short: it stands, it
+ * is seen, it goes.
  */
 public final class WhiteBrain {
     private final WhiteSmileEntity body;
@@ -42,13 +38,14 @@ public final class WhiteBrain {
     private ServerPlayerEntity focusCache;
     private int ticks;
     private int observedTicks;
-    private int nextIdleLine = 1200;
     private int waveCooldown;
     private int strikeCooldown = 200;
     private int reach;
     private int repelled;
-    /** A short appearance (a visit, a window) rather than the companion. */
+    /** A short appearance (a visit, a window, the first sighting) rather than a hunt. */
     private boolean visitor;
+    /** Standing over the bed when the player wakes. */
+    private boolean bedside;
     /** It was stared at for a while; once the player looks away it moves somewhere else. */
     private boolean seenLong;
     @Nullable
@@ -73,6 +70,10 @@ public final class WhiteBrain {
 
     public boolean isVisitor() {
         return this.visitor;
+    }
+
+    public void setBedside(boolean bedside) {
+        this.bedside = bedside;
     }
 
     @Nullable
@@ -144,60 +145,40 @@ public final class WhiteBrain {
             }
         }
 
+        if (observed) {
+            story.white.sightings += this.observedTicks == 1 ? 1 : 0;
+        }
+        if (this.visitor || this.bedside) {
+            this.visit(world, player, observed, distance);
+            return;
+        }
         switch (this.body.phase()) {
-            case SPECTRAL -> this.companion(world, player, observed, distance, story, 3.5, 7.0);
-            case COMPLETE -> this.companion(world, player, observed, distance, story, 2.2, 4.5);
+            case SPECTRAL, COMPLETE -> this.watchFar(world, player, observed, distance);
             case TURNING -> this.turning(world, player, observed, distance, story);
             case HOSTILE -> this.stalk(world, player, observed, distance, story);
         }
     }
 
-    /** Stays close, like a pet that wants something. */
-    private void companion(ServerWorld world, ServerPlayerEntity player, boolean observed, double distance,
-                           SmileStory story, double near, double far) {
-        if (this.visitor) {
-            this.visit(world, player, observed, distance);
-            return;
+    /** The early nights: still, far off, and gone when you come for it. */
+    private void watchFar(ServerWorld world, ServerPlayerEntity player, boolean observed, double distance) {
+        this.body.freeze();
+        this.body.setStandingStill(true);
+        if (observed && this.observedTicks == 50) {
+            this.body.gesture(Gesture.HEAD_TILT);
         }
-        this.body.setStandingStill(false);
-        if (distance > 48.0) {
-            this.body.vanish(); // the director brings it back somewhere sensible
-            return;
+        if (distance < 14.0 || this.observedTicks > 110 || this.ticks > 20 * 60) {
+            this.body.vanish();
         }
-        if (this.body.phase() == WhitePhase.COMPLETE && distance < 16.0) {
-            // Always just at the edge of sight, never quite in front: turn your
-            // head and it is there.
-            Vec3d corner = PlayerModel.corner(player, near + 0.6, 72.0 * this.side);
-            if (this.body.getPos().squaredDistanceTo(corner) > 2.0 && this.ticks % 8 == 0) {
-                this.body.walkTo(corner, distance > 8.0 ? 1.2 : 0.9);
-            } else if (this.body.getPos().squaredDistanceTo(corner) <= 2.0) {
-                this.body.freeze();
-            }
-        } else if (distance > far) {
-            if (this.ticks % 8 == 0) {
-                this.body.walkTo(SmileSenses.between(this.body, player, near + 0.5), distance > 14.0 ? 1.25 : 0.95);
-            }
-        } else if (distance < near - 1.2) {
-            this.body.freeze();
-        } else if (this.ticks % 40 == 0) {
-            this.body.freeze();
-        }
-        if (observed && this.observedTicks == 40 && this.waveCooldown == 0) {
-            this.body.gesture(story.white.pending.isEmpty() ? Gesture.WAVE : Gesture.PLEAD);
-            this.waveCooldown = 900;
-        }
-        // Points the way to what it wants, without words.
-        if (this.ticks % 600 == 300 && !this.body.isGesturing()) {
-            this.body.gesture(this.body.phase() == WhitePhase.SPECTRAL ? Gesture.BECKON : Gesture.HEAD_TILT);
-        }
-        this.idleTalk(world, player, story);
     }
 
-    /** Still friendly. Never moves while it is looked at. */
+    /** Never moves while it is looked at. Always nearer when you look again. */
     private void turning(ServerWorld world, ServerPlayerEntity player, boolean observed, double distance,
                          SmileStory story) {
-        if (this.visitor) {
-            this.visit(world, player, observed, distance);
+        if (distance < 3.0) {
+            // Close enough to feel. It is gone before you can.
+            this.body.playAt(world, ModSounds.WHITE_CLOSE, 0.8f, 0.9f);
+            SmileDirector.cinematic(player, "flash", 5, 0.6f);
+            this.body.vanish();
             return;
         }
         if (observed) {
@@ -205,7 +186,9 @@ public final class WhiteBrain {
             this.body.setStandingStill(true);
             if (this.observedTicks == 60 && world.getRandom().nextInt(3) == 0) {
                 this.body.gesture(Gesture.HEAD_SNAP);
-                this.body.playAt(world, ModSounds.WHITE_LAUGH, 0.35f, 1.1f);
+            }
+            if (this.observedTicks > 160) {
+                this.body.vanish();
             }
         } else {
             this.body.setStandingStill(false);
@@ -219,11 +202,10 @@ public final class WhiteBrain {
                     this.body.freeze();
                 }
             }
-            if (distance > 40.0) {
+            if (distance > 40.0 || this.ticks > 20 * 120) {
                 this.body.vanish();
             }
         }
-        this.idleTalk(world, player, story);
     }
 
     /**
@@ -295,7 +277,6 @@ public final class WhiteBrain {
             if (this.ticks % 90 == 0) {
                 this.body.playAt(world, ModSounds.WHITE_BREATH, 0.4f, 0.8f);
             }
-            this.idleTalk(world, player, story);
             if (this.ticks > 20 * 180) {
                 this.body.vanish();
             }
@@ -343,7 +324,6 @@ public final class WhiteBrain {
         if (this.ticks > 20 * 120) {
             this.body.vanish();
         }
-        this.idleTalk(world, player, story);
     }
 
     /** The lunge at the last stage. It lands only if you are still there. */
@@ -363,55 +343,30 @@ public final class WhiteBrain {
         }
     }
 
-    /** A short visit: it stands outside, looks in, and goes. */
+    /** A short visit: it stands outside, looks in, and goes. At the bed, it is gone almost at once. */
     private void visit(ServerWorld world, ServerPlayerEntity player, boolean observed, double distance) {
         this.body.freeze();
         this.body.setStandingStill(true);
+        if (this.bedside) {
+            if (observed && this.observedTicks == 1) {
+                this.body.playAt(world, ModSounds.HEARTBEAT, 0.8f, 1.0f);
+            }
+            if (observed && this.observedTicks == 10) {
+                this.body.gesture(Gesture.HEAD_SNAP);
+                this.body.faceTowards(player.getEyePos());
+            }
+            if (observed && this.observedTicks > 22 || distance < 1.6 || this.ticks > 20 * 20) {
+                this.body.playAt(world, ModSounds.WHITE_CLOSE, 0.7f, 0.9f);
+                this.body.vanish();
+            }
+            return;
+        }
         if (observed && this.observedTicks == 20) {
             this.body.gesture(this.body.phase() == WhitePhase.SPECTRAL ? Gesture.WAVE : Gesture.HEAD_TILT);
         }
-        if (this.observedTicks > 80 || distance < 5.0) {
+        if (this.observedTicks > 80 || distance < (this.body.phase() == WhitePhase.SPECTRAL ? 14.0 : 5.0)) {
             this.body.vanish();
         }
-    }
-
-    private void idleTalk(ServerWorld world, ServerPlayerEntity player, SmileStory story) {
-        if (--this.nextIdleLine > 0) {
-            return;
-        }
-        this.nextIdleLine = 1600 + world.getRandom().nextInt(2400);
-        if (world.getTime() - story.white.lastSpokeAt < 1200 || this.body.distanceTo(player) > 16.0) {
-            return;
-        }
-        // It has been listening. Sometimes what it says is something you said.
-        if (!story.white.quotes.isEmpty() && world.getRandom().nextInt(100) < 40
-                && this.quoteBack(world, player) != null) {
-            return;
-        }
-        DialogueEngine.speak(world, player, "idle", 10);
-    }
-
-    /**
-     * Says one of the player's own sentences back to them, in a way that fits
-     * what it has become. Returns the line, or null if it has nothing to quote.
-     */
-    @Nullable
-    public String quoteBack(ServerWorld world, ServerPlayerEntity player) {
-        SmileStory story = SmileDirector.story(player);
-        if (story.white.quotes.isEmpty()) {
-            return null;
-        }
-        String quote = story.white.quotes.get(world.getRandom().nextInt(story.white.quotes.size()));
-        String line = switch (this.body.phase()) {
-            case SPECTRAL -> "\"" + quote + "\"|I'm learning how you talk.";
-            case COMPLETE -> "\"" + quote + "\"|You said that. I keep everything you say.";
-            case TURNING -> "You said \"" + quote + "\".|Did you mean it?";
-            case HOSTILE -> "\"" + quote + "\"";
-        };
-        story.white.quoted++;
-        story.white.lastSpokeAt = world.getTime();
-        SmileDialogueManager.whiteParts(world, player, line.split("\\|"), 10);
-        return line;
     }
 
     // ------------------------------------------------------------ reactions
@@ -427,62 +382,20 @@ public final class WhiteBrain {
         this.repelled = 24;
     }
 
+    /** It does not mind being hit. It remembers, and it goes. */
     public void onStruck(ServerWorld world, ServerPlayerEntity player) {
         SmileStory story = SmileDirector.story(player);
-        if (this.body.phase() == WhitePhase.SPECTRAL) {
-            story.white.cruelty++;
-        }
-        DialogueEngine.speak(world, player, "struck", 8);
-        if (this.body.phase() == WhitePhase.HOSTILE) {
-            this.body.vanishAfter(6);
-        }
+        story.white.struck++;
+        this.body.gesture(Gesture.HEAD_SNAP);
+        this.body.vanishAfter(6);
     }
 
-    /** Right click. Hand it what it asked for, or the book. */
+    /** Right click. It only looks at you. */
     public boolean onInteract(ServerWorld world, ServerPlayerEntity player, Hand hand) {
-        ItemStack stack = player.getStackInHand(hand);
-        SmileStory story = SmileDirector.story(player);
-        Chapter chapter = Chapter.byId(story.chapter);
         this.body.faceTowards(player.getEyePos());
-
-        if (stack.isOf(ModItems.PALE_FRAGMENT) && chapter == Chapter.WHITE_HELP && story.whiteRequest == 0) {
-            stack.decrementUnlessCreative(1, player);
-            story.whiteHelps++;
-            story.white.helps++;
-            story.white.rapport = MathHelper.clamp(story.white.rapport + 0.1f, -1.0f, 1.0f);
-            this.body.setMaterialized(this.body.materialized() + 0.22f);
-            this.body.gesture(Gesture.PLEAD);
-            this.body.playAt(world, ModSounds.RITUAL_OFFER, 0.7f, 1.3f);
-            world.spawnParticles(dev.thesmile.registry.ModParticles.SPECTRAL_WISP, this.body.getX(),
-                    this.body.getY() + 1.0, this.body.getZ(), 18, 0.3, 0.6, 0.3, 0.02);
-            if (story.whiteHelps >= 3) {
-                story.whiteRequest = 1;
-                DialogueEngine.speak(world, player, "request_home", 50);
-            } else {
-                DialogueEngine.speak(world, player, "fragment_given", 20);
-            }
-            return true;
-        }
-
-        if (stack.isOf(ModItems.FORGOTTEN_RITUAL) && chapter.atLeast(Chapter.SECOND_SUMMONING)
-                && chapter.before(Chapter.FINAL)) {
-            // Giving it the book is a choice, and it is the last one.
-            stack.decrementUnlessCreative(1, player);
-            DialogueEngine.speak(world, player, "join", 5);
-            SmileChapterManager.ending(world, player, SmileChapterManager.ENDING_JOINED);
-            return true;
-        }
-
         if (this.waveCooldown == 0) {
-            this.body.gesture(this.body.phase().stage() >= WhitePhase.TURNING.stage() ? Gesture.HEAD_TILT : Gesture.WAVE);
+            this.body.gesture(Gesture.HEAD_TILT);
             this.waveCooldown = 200;
-        }
-        if (world.getTime() - story.white.lastSpokeAt > 200) {
-            story.white.lastSpokeAt = world.getTime();
-            String topic = chapter == Chapter.WHITE_HELP && story.whiteRequest == 0 ? "fragments" : "idle";
-            if (!DialogueEngine.speak(world, player, topic, 10)) {
-                SmileDialogueManager.say(world, player, "...", 10);
-            }
         }
         return true;
     }
@@ -492,12 +405,14 @@ public final class WhiteBrain {
     public NbtCompound toNbt() {
         NbtCompound nbt = new NbtCompound();
         nbt.putBoolean("Visitor", this.visitor);
+        nbt.putBoolean("Bedside", this.bedside);
         nbt.putInt("StrikeCooldown", this.strikeCooldown);
         return nbt;
     }
 
     public void fromNbt(NbtCompound nbt) {
         this.visitor = nbt.getBoolean("Visitor");
+        this.bedside = nbt.getBoolean("Bedside");
         this.strikeCooldown = nbt.contains("StrikeCooldown") ? nbt.getInt("StrikeCooldown") : 200;
     }
 }

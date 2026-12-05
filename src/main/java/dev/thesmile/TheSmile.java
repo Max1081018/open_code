@@ -5,11 +5,9 @@ import dev.thesmile.ai.SmileQaHeadless;
 import dev.thesmile.ai.SmileQaClient;
 import dev.thesmile.command.SmileCommand;
 import dev.thesmile.net.SmileNet;
-import dev.thesmile.block.ModBlocks;
 import dev.thesmile.item.ModItems;
 import dev.thesmile.registry.ModEntities;
 import dev.thesmile.registry.ModParticles;
-import dev.thesmile.story.SmileVillage;
 import dev.thesmile.registry.ModSounds;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.util.Identifier;
@@ -37,14 +35,12 @@ public class TheSmile implements ModInitializer {
         SmileConfig.load();
 
         ModSounds.init();
-        ModBlocks.init();
-        ModItems.init();
         ModEntities.init();
+        ModItems.init();
         ModParticles.init();
 
         SmileNet.init();
         SmileDirector.init();
-        SmileVillage.init();
         SmileQaHeadless.init();
         SmileQaClient.init();
         SmileCommand.init();

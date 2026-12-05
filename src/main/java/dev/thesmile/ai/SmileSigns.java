@@ -1,7 +1,5 @@
 package dev.thesmile.ai;
 
-import dev.thesmile.SmileConfig;
-import dev.thesmile.registry.ModSounds;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -9,9 +7,9 @@ import net.minecraft.block.entity.SignBlockEntity;
 import net.minecraft.block.entity.SignText;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundCategory;
 import net.minecraft.state.property.Properties;
 import net.minecraft.text.Text;
+import net.minecraft.util.DyeColor;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
@@ -25,26 +23,15 @@ import java.util.List;
  * <p>
  * Signs are only ever placed on empty air over solid floor, facing where the
  * player will come from, and every one of them is recorded in
- * {@link SmileTraces} and removed again after a while. White Smile's signs are
- * long and friendly; Black Smile's have one or two words.
+ * {@link SmileTraces} and removed again after a while. What they say is
+ * chosen by {@link SmileWriting}.
  */
 public final class SmileSigns {
-    /** Left by White Smile, or by nobody. Sorted from gentle to wrong. */
-    public static final List<String> WHITE_LINES = List.of(
-            "I WAS HERE.",
-            "YOU LEFT.",
-            "I WAITED.",
-            "WELCOME BACK.",
-            "I KNOW THIS PLACE NOW.",
-            "IT IS NICE HERE.",
-            "YOU MISSED ME.",
-            "I CAN FIND IT AGAIN.",
-            "STILL HERE.",
-            "WHY DID YOU HIDE.");
-
-    /** Black Smile only has a few words. */
-    public static final List<String> BLACK_LINES = List.of(
-            "NO.", "NOT HIM.", "HE LIES.", "STOP.", "BEHIND YOU.", "NOT SAFE.", "RUN.", "YOU HELPED HIM.");
+    /** Who wrote it. Black Smile: red, glowing capitals on dark wood. White Smile: small letters on birch. */
+    public enum Voice {
+        BLACK,
+        WHITE
+    }
 
     private static final long SIGN_LIFETIME = 24000L;
     private static String diagnostics = "";
@@ -67,22 +54,26 @@ public final class SmileSigns {
                 && world.getFluidState(sign).isEmpty();
     }
 
-    /** Places a sign facing a point. It is removed again after a day. */
+    /** Places one of Black Smile's signs facing a point. It is removed again after a day. */
     public static boolean place(ServerWorld world, BlockPos sign, Vec3d facing, String message) {
+        return place(world, sign, facing, Voice.BLACK, message);
+    }
+
+    /** Places a sign facing a point, in one of their hands. It is removed again after a day. */
+    public static boolean place(ServerWorld world, BlockPos sign, Vec3d facing, Voice voice, String message) {
         if (!fits(world, sign)) {
             return false;
         }
         BlockState before = world.getBlockState(sign);
-        BlockState state = Blocks.DARK_OAK_SIGN.getDefaultState()
+        BlockState state = (voice == Voice.BLACK ? Blocks.DARK_OAK_SIGN : Blocks.BIRCH_SIGN).getDefaultState()
                 .with(Properties.ROTATION, rotationToward(sign, facing));
         world.setBlockState(sign, state, Block.NOTIFY_ALL);
-        if (!write(world, sign, message)) {
+        if (!write(world, sign, voice, message)) {
             world.setBlockState(sign, before, Block.NOTIFY_ALL);
             return false;
         }
         SmileTraces.noteSign(world, sign, before, SIGN_LIFETIME);
-        world.playSound(null, sign.getX() + 0.5, sign.getY() + 0.5, sign.getZ() + 0.5,
-                ModSounds.SIGN_APPEAR, SoundCategory.BLOCKS, 0.35f * SmileConfig.INSTANCE.volume, 0.9f);
+        // No sound: you only find it.
         diagnostics = "placed at " + sign.toShortString();
         return true;
     }
@@ -91,6 +82,12 @@ public final class SmileSigns {
     @Nullable
     public static BlockPos placeHidden(ServerWorld world, ServerPlayerEntity player, Random random,
                                        int radius, String message) {
+        return placeHidden(world, player, random, radius, Voice.BLACK, message);
+    }
+
+    @Nullable
+    public static BlockPos placeHidden(ServerWorld world, ServerPlayerEntity player, Random random,
+                                       int radius, Voice voice, String message) {
         for (int attempt = 0; attempt < 300; attempt++) {
             int x = player.getBlockX() + random.nextInt(radius * 2 + 1) - radius;
             int y = player.getBlockY() + random.nextInt(9) - 4;
@@ -99,10 +96,12 @@ public final class SmileSigns {
             if (sign.getSquaredDistance(player.getBlockPos()) < 9 || !fits(world, sign)) {
                 continue;
             }
-            if (SmileSenses.clearLine(world, player.getEyePos(), Vec3d.ofCenter(sign), null)) {
+            // Behind something first; failing that (open ground), behind the player.
+            boolean hidden = !SmileSenses.clearLine(world, player.getEyePos(), Vec3d.ofCenter(sign), null);
+            if (!hidden && (attempt < 200 || SmileSenses.inViewCone(player, Vec3d.ofCenter(sign), -0.2))) {
                 continue;
             }
-            if (place(world, sign, player.getPos(), message)) {
+            if (place(world, sign, player.getPos(), voice, message)) {
                 return sign;
             }
         }
@@ -114,9 +113,15 @@ public final class SmileSigns {
     @Nullable
     public static BlockPos placeAtPlace(ServerWorld world, BlockPos place, Vec3d facing, Random random,
                                         String message) {
+        return placeAtPlace(world, place, facing, random, Voice.BLACK, message);
+    }
+
+    @Nullable
+    public static BlockPos placeAtPlace(ServerWorld world, BlockPos place, Vec3d facing, Random random,
+                                        Voice voice, String message) {
         for (int attempt = 0; attempt < 120; attempt++) {
             BlockPos sign = place.add(random.nextInt(7) - 3, random.nextInt(5) - 2, random.nextInt(7) - 3);
-            if (place(world, sign, facing, message)) {
+            if (place(world, sign, facing, voice, message)) {
                 return sign;
             }
         }
@@ -129,15 +134,50 @@ public final class SmileSigns {
         return place(world, pos, Vec3d.ofCenter(pos.south(4)), message);
     }
 
-    private static boolean write(ServerWorld world, BlockPos pos, String message) {
+    private static boolean write(ServerWorld world, BlockPos pos, Voice voice, String message) {
         if (!(world.getBlockEntity(pos) instanceof SignBlockEntity sign)) {
             return false;
         }
-        SignText text = sign.getFrontText().withMessage(1, Text.literal(message));
+        List<String> lines = wrap(voice == Voice.BLACK ? message.toUpperCase(java.util.Locale.ROOT)
+                : message.toLowerCase(java.util.Locale.ROOT));
+        // Short messages sit in the middle of the sign, as if written in one stroke.
+        int first = lines.size() >= 3 ? 0 : 1;
+        SignText text = sign.getFrontText();
+        for (int i = 0; i < lines.size() && first + i < 4; i++) {
+            text = text.withMessage(first + i, Text.literal(lines.get(i)));
+        }
+        if (voice == Voice.BLACK) {
+            text = text.withColor(DyeColor.RED).withGlowing(true);
+        } else {
+            text = text.withColor(DyeColor.GRAY);
+        }
         boolean written = sign.setText(text, true);
         sign.setWaxed(true);
         sign.markDirty();
         return written;
+    }
+
+    /** Breaks a message into sign lines of at most 15 characters, on spaces. */
+    public static List<String> wrap(String message) {
+        List<String> lines = new java.util.ArrayList<>();
+        StringBuilder line = new StringBuilder();
+        for (String word : message.trim().split("\\s+")) {
+            if (word.length() > 15) {
+                word = word.substring(0, 15);
+            }
+            if (line.length() > 0 && line.length() + 1 + word.length() > 15) {
+                lines.add(line.toString());
+                line.setLength(0);
+            }
+            if (line.length() > 0) {
+                line.append(' ');
+            }
+            line.append(word);
+        }
+        if (line.length() > 0) {
+            lines.add(line.toString());
+        }
+        return lines.size() > 4 ? lines.subList(0, 4) : lines;
     }
 
     private static int rotationToward(BlockPos sign, Vec3d target) {
@@ -156,6 +196,16 @@ public final class SmileSigns {
         if (!(world.getBlockEntity(pos) instanceof SignBlockEntity sign)) {
             return null;
         }
-        return sign.getFrontText().getMessage(1, false).getString();
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < 4; i++) {
+            String line = sign.getFrontText().getMessage(i, false).getString();
+            if (!line.isEmpty()) {
+                if (text.length() > 0) {
+                    text.append(' ');
+                }
+                text.append(line);
+            }
+        }
+        return text.toString();
     }
 }

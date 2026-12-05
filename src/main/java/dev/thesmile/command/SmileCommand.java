@@ -3,31 +3,23 @@ package dev.thesmile.command;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
-import dev.thesmile.ai.Chapter;
 import dev.thesmile.ai.EncounterDirector;
 import dev.thesmile.ai.HorrorStage;
 import dev.thesmile.ai.SmileDirector;
 import dev.thesmile.ai.SmileSenses;
 import dev.thesmile.ai.SmileTraces;
-import dev.thesmile.block.ModBlocks;
-import dev.thesmile.dialogue.DialogueEngine;
+import dev.thesmile.ai.SmileWriting;
 import dev.thesmile.entity.SmileEntity;
 import dev.thesmile.entity.WhitePhase;
 import dev.thesmile.entity.WhiteSmileEntity;
-import dev.thesmile.item.ModItems;
-import dev.thesmile.story.SmileChapterManager;
-import dev.thesmile.story.SmileRitualManager;
 import dev.thesmile.story.SmileStory;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
 
 import java.util.Locale;
 import java.util.Map;
@@ -36,15 +28,14 @@ import java.util.Map;
  * Tools for whoever is testing the mod. A normal player never needs any of it.
  * Permission level 2, so it stays out of survival hands.
  * <pre>
- * /smile status                   where the story is, and why
- * /smile chapter &lt;name&gt;           jump to a chapter (runs what entering it does)
+ * /smile status                   what day it is for you, and what they remember
+ * /smile day &lt;n&gt;                  pretend you have lived n days here (skips the wait)
  * /smile encounter [name]         run one encounter now, or list them with scores
  * /smile black | white [phase]    put one of them somewhere you can see
- * /smile ask &lt;text&gt;               what White Smile would answer, and why
- * /smile ritual [first|second|seal] build a circle here and give what it needs
+ * /smile bedside                  what happens when you wake up, now
+ * /smile answer &lt;text&gt;            the sign that would answer this, and who writes it
  * /smile traces [undo]            the reversible changes they have made
- * /smile ending &lt;1-4&gt;             end the story
- * /smile book | save | purge | reset
+ * /smile save | purge | reset
  * </pre>
  */
 public final class SmileCommand {
@@ -56,9 +47,9 @@ public final class SmileCommand {
                 dispatcher.register(CommandManager.literal("smile")
                         .requires(source -> source.hasPermissionLevel(2))
                         .then(CommandManager.literal("status").executes(SmileCommand::status))
-                        .then(CommandManager.literal("chapter")
-                                .then(CommandManager.argument("name", StringArgumentType.word())
-                                        .executes(SmileCommand::chapter)))
+                        .then(CommandManager.literal("day")
+                                .then(CommandManager.argument("n", IntegerArgumentType.integer(0, 1000))
+                                        .executes(SmileCommand::day)))
                         .then(CommandManager.literal("encounter")
                                 .executes(SmileCommand::encounters)
                                 .then(CommandManager.argument("name", StringArgumentType.word())
@@ -69,21 +60,13 @@ public final class SmileCommand {
                                 .then(CommandManager.argument("phase", StringArgumentType.word())
                                         .executes(context -> white(context,
                                                 StringArgumentType.getString(context, "phase")))))
-                        .then(CommandManager.literal("ask")
+                        .then(CommandManager.literal("bedside").executes(SmileCommand::bedside))
+                        .then(CommandManager.literal("answer")
                                 .then(CommandManager.argument("text", StringArgumentType.greedyString())
-                                        .executes(SmileCommand::ask)))
-                        .then(CommandManager.literal("ritual")
-                                .executes(context -> ritual(context, null))
-                                .then(CommandManager.argument("kind", StringArgumentType.word())
-                                        .executes(context -> ritual(context,
-                                                StringArgumentType.getString(context, "kind")))))
+                                        .executes(SmileCommand::answer)))
                         .then(CommandManager.literal("traces")
                                 .executes(SmileCommand::traces)
                                 .then(CommandManager.literal("undo").executes(SmileCommand::undoTraces)))
-                        .then(CommandManager.literal("ending")
-                                .then(CommandManager.argument("number", IntegerArgumentType.integer(1, 4))
-                                        .executes(SmileCommand::ending)))
-                        .then(CommandManager.literal("book").executes(SmileCommand::book))
                         .then(CommandManager.literal("save").executes(SmileCommand::save))
                         .then(CommandManager.literal("purge").executes(SmileCommand::purge))
                         .then(CommandManager.literal("reset").executes(SmileCommand::reset))));
@@ -109,35 +92,28 @@ public final class SmileCommand {
         SmileStory story = SmileDirector.story(player);
         reply(context, SmileDirector.describe(player));
         reply(context, "black: warnings " + story.black.warnings + ", ignored " + story.black.ignored
-                + ", struck " + story.black.struck + ", trust " + String.format(Locale.ROOT, "%.2f", story.black.trust));
-        reply(context, "white: helps " + story.white.helps + ", rapport "
-                + String.format(Locale.ROOT, "%.2f", story.white.rapport) + ", cruelty " + story.white.cruelty
-                + ", knows home " + story.white.knowsHome + ", talked " + story.white.conversations);
-        reply(context, "village: parts " + story.villageParts + ", killed " + story.villagersKilled
-                + "; pages " + story.pagesFound + "; ending " + story.ending
-                + "; recent " + story.recentEncounters);
+                + ", heeded " + story.black.heeded + ", struck " + story.black.struck
+                + ", trust " + String.format(Locale.ROOT, "%.2f", story.black.trust));
+        reply(context, "white: " + (story.whiteArrived ? "here since day " + story.whiteArrivedDay : "not yet")
+                + ", seen " + story.white.sightings + ", struck " + story.white.struck
+                + ", knows home " + story.white.knowsHome + ", hurt you " + story.white.strikes);
+        reply(context, "knows: killed " + story.kills + (story.lastKilled.isEmpty() ? "" : " (last " + story.lastKilled + ")")
+                + ", died " + story.deaths + ", slept " + story.sleeps + ", deepest y " + story.deepest
+                + ", heard " + story.heard.size() + " lines");
+        reply(context, "recent " + story.recentEncounters + (story.replyText.isEmpty() ? ""
+                : "; will answer \"" + story.replyText + "\" (" + story.replyFrom + ")"));
         return 1;
     }
 
-    private static int chapter(CommandContext<ServerCommandSource> context) {
+    private static int day(CommandContext<ServerCommandSource> context) {
         ServerPlayerEntity player = player(context);
-        if (player == null || !(player.getEntityWorld() instanceof ServerWorld world)) {
+        if (player == null) {
             return 0;
         }
-        String name = StringArgumentType.getString(context, "name").toUpperCase(Locale.ROOT);
-        Chapter chapter;
-        try {
-            chapter = Chapter.valueOf(name);
-        } catch (IllegalArgumentException e) {
-            StringBuilder names = new StringBuilder();
-            for (Chapter value : Chapter.values()) {
-                names.append(value.name().toLowerCase(Locale.ROOT)).append(' ');
-            }
-            context.getSource().sendError(Text.literal("Chapters: " + names.toString().trim()));
-            return 0;
-        }
-        SmileChapterManager.jump(world, player, chapter);
-        reply(context, "Now in " + chapter + " (stage " + HorrorStage.of(SmileDirector.story(player)) + ").");
+        SmileDirector.setDay(player, IntegerArgumentType.getInteger(context, "n"));
+        SmileStory story = SmileDirector.story(player);
+        reply(context, "Day " + story.daysLived + ": stage " + HorrorStage.of(story)
+                + (story.whiteArrived ? "" : ", the white one has not come yet"));
         return 1;
     }
 
@@ -198,7 +174,7 @@ public final class SmileCommand {
             try {
                 phase = WhitePhase.valueOf(phaseName.toUpperCase(Locale.ROOT));
             } catch (IllegalArgumentException e) {
-                context.getSource().sendError(Text.literal("Phases: spectral complete turning hostile"));
+                context.getSource().sendError(Text.literal("Phases: spectral turning hostile"));
                 return 0;
             }
         }
@@ -208,50 +184,26 @@ public final class SmileCommand {
         return white == null ? 0 : 1;
     }
 
-    private static int ask(CommandContext<ServerCommandSource> context) {
-        ServerPlayerEntity player = player(context);
-        if (player == null || !(player.getEntityWorld() instanceof ServerWorld world)) {
-            return 0;
-        }
-        String text = StringArgumentType.getString(context, "text");
-        DialogueEngine.Reply result = DialogueEngine.onChat(world, player, text);
-        reply(context, "intent " + result.intent() + ", line "
-                + (result.line() == null ? "-" : result.line().id()) + ", " + result.outcome());
-        return 1;
-    }
-
-    private static int ritual(CommandContext<ServerCommandSource> context, String kind) {
+    private static int bedside(CommandContext<ServerCommandSource> context) {
         ServerPlayerEntity player = player(context);
         if (player == null || !(player.getEntityWorld() instanceof ServerWorld world)) {
             return 0;
         }
         SmileStory story = SmileDirector.story(player);
-        if (kind == null) {
-            kind = SmileRitualManager.expected(story);
-            if (kind == null) {
-                context.getSource().sendError(Text.literal("No ritual is expected in this chapter."));
-                return 0;
-            }
-        }
-        Map<Item, Integer> needs = SmileRitualManager.needs(kind);
-        if (needs.isEmpty()) {
-            context.getSource().sendError(Text.literal("Rituals: first second seal"));
+        boolean done = SmileDirector.bedside(world, player, player.getBlockPos(), HorrorStage.of(story));
+        reply(context, done ? "Turn round." : "Nothing came. Too early, or nowhere to stand.");
+        return done ? 1 : 0;
+    }
+
+    private static int answer(CommandContext<ServerCommandSource> context) {
+        ServerPlayerEntity player = player(context);
+        if (player == null || !(player.getEntityWorld() instanceof ServerWorld world)) {
             return 0;
         }
-        // A small circle in front of the player, on whatever they stand on.
-        Direction facing = player.getHorizontalFacing();
-        BlockPos altar = player.getBlockPos().offset(facing, 3);
-        world.setBlockState(altar, ModBlocks.RITUAL_ALTAR.getDefaultState());
-        for (Direction side : Direction.Type.HORIZONTAL) {
-            BlockPos stone = altar.offset(side, 2);
-            if (world.getBlockState(stone).isReplaceable() || world.getBlockState(stone).isAir()) {
-                world.setBlockState(stone, ModBlocks.RITUAL_STONE.getDefaultState());
-            }
-        }
-        for (Map.Entry<Item, Integer> entry : needs.entrySet()) {
-            player.getInventory().offerOrDrop(new ItemStack(entry.getKey(), entry.getValue()));
-        }
-        reply(context, "A circle for the " + kind + " ritual is in front of you. Offer each item at the altar.");
+        String text = StringArgumentType.getString(context, "text");
+        boolean white = SmileDirector.story(player).whiteArrived;
+        reply(context, (white ? "white" : "black") + " would write: "
+                + SmileWriting.answer(text, white, player.getName().getString(), world.getRandom()));
         return 1;
     }
 
@@ -272,24 +224,6 @@ public final class SmileCommand {
         int before = SmileTraces.size();
         SmileTraces.tick(world, true);
         reply(context, "Undid " + (before - SmileTraces.size()) + " changes in this dimension.");
-        return 1;
-    }
-
-    private static int ending(CommandContext<ServerCommandSource> context) {
-        ServerPlayerEntity player = player(context);
-        if (player == null || !(player.getEntityWorld() instanceof ServerWorld world)) {
-            return 0;
-        }
-        SmileChapterManager.ending(world, player, IntegerArgumentType.getInteger(context, "number"));
-        return 1;
-    }
-
-    private static int book(CommandContext<ServerCommandSource> context) {
-        ServerPlayerEntity player = player(context);
-        if (player == null) {
-            return 0;
-        }
-        player.getInventory().offerOrDrop(new ItemStack(ModItems.FORGOTTEN_RITUAL));
         return 1;
     }
 
@@ -316,7 +250,7 @@ public final class SmileCommand {
         }
         SmileDirector.purge(player);
         SmileDirector.reset(player);
-        reply(context, "The story starts over for you. The book will find you again.");
+        reply(context, "Day 0 again. They will find you.");
         return 1;
     }
 }

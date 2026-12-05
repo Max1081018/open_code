@@ -7,7 +7,7 @@ import java.util.Random;
 
 /**
  * Short full-screen moments the server asks for: a fade to black at an ending,
- * a flash when something lunges, a slow pulse during a ritual, a burst of
+ * a flash when something lunges, a slow pulse on a red night, a burst of
  * static at the betrayal. One at a time; a new one replaces the old.
  */
 public final class SmileCinematics {

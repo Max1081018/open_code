@@ -1,21 +1,4 @@
 {
-  "amb_whisper": {
-    "subtitle": "subtitles.thesmile.amb_whisper",
-    "sounds": [
-      {
-        "name": "thesmile:amb/whisper_far_0",
-        "attenuation_distance": 24
-      },
-      {
-        "name": "thesmile:amb/whisper_far_1",
-        "attenuation_distance": 24
-      },
-      {
-        "name": "thesmile:amb/whisper_far_2",
-        "attenuation_distance": 24
-      }
-    ]
-  },
   "amb_wind": {
     "subtitle": "subtitles.thesmile.amb_wind",
     "sounds": [
@@ -116,6 +99,14 @@
       {
         "name": "thesmile:black/step_3",
         "attenuation_distance": 14
+      },
+      {
+        "name": "thesmile:black/step_4",
+        "attenuation_distance": 14
+      },
+      {
+        "name": "thesmile:black/step_5",
+        "attenuation_distance": 14
       }
     ]
   },
@@ -133,23 +124,14 @@
       {
         "name": "thesmile:black/breath_2",
         "attenuation_distance": 10
-      }
-    ]
-  },
-  "black_vocal": {
-    "subtitle": "subtitles.thesmile.black_vocal",
-    "sounds": [
-      {
-        "name": "thesmile:black/vocal_0",
-        "attenuation_distance": 28
       },
       {
-        "name": "thesmile:black/vocal_1",
-        "attenuation_distance": 28
+        "name": "thesmile:black/breath_3",
+        "attenuation_distance": 10
       },
       {
-        "name": "thesmile:black/vocal_2",
-        "attenuation_distance": 28
+        "name": "thesmile:black/breath_4",
+        "attenuation_distance": 10
       }
     ]
   },
@@ -162,10 +144,6 @@
       },
       {
         "name": "thesmile:black/warn_1",
-        "attenuation_distance": 32
-      },
-      {
-        "name": "thesmile:black/warn_2",
         "attenuation_distance": 32
       }
     ]
@@ -236,6 +214,14 @@
       {
         "name": "thesmile:black/knock_1",
         "attenuation_distance": 24
+      },
+      {
+        "name": "thesmile:black/knock_2",
+        "attenuation_distance": 24
+      },
+      {
+        "name": "thesmile:black/knock_3",
+        "attenuation_distance": 24
       }
     ]
   },
@@ -260,27 +246,6 @@
       }
     ]
   },
-  "white_whisper": {
-    "subtitle": "subtitles.thesmile.white_whisper",
-    "sounds": [
-      {
-        "name": "thesmile:white/whisper_0",
-        "attenuation_distance": 14
-      },
-      {
-        "name": "thesmile:white/whisper_1",
-        "attenuation_distance": 14
-      },
-      {
-        "name": "thesmile:white/whisper_2",
-        "attenuation_distance": 14
-      },
-      {
-        "name": "thesmile:white/whisper_3",
-        "attenuation_distance": 14
-      }
-    ]
-  },
   "white_breath": {
     "subtitle": "subtitles.thesmile.white_breath",
     "sounds": [
@@ -291,19 +256,10 @@
       {
         "name": "thesmile:white/breath_1",
         "attenuation_distance": 8
-      }
-    ]
-  },
-  "white_hum": {
-    "subtitle": "subtitles.thesmile.white_hum",
-    "sounds": [
-      {
-        "name": "thesmile:white/hum_0",
-        "attenuation_distance": 24
       },
       {
-        "name": "thesmile:white/hum_1",
-        "attenuation_distance": 24
+        "name": "thesmile:white/breath_2",
+        "attenuation_distance": 8
       }
     ]
   },
@@ -333,24 +289,19 @@
       }
     ]
   },
-  "white_laugh": {
-    "subtitle": "subtitles.thesmile.white_laugh",
-    "sounds": [
-      {
-        "name": "thesmile:white/laugh_0",
-        "attenuation_distance": 20
-      },
-      {
-        "name": "thesmile:white/laugh_1",
-        "attenuation_distance": 20
-      }
-    ]
-  },
   "white_shriek": {
     "subtitle": "subtitles.thesmile.white_shriek",
     "sounds": [
       {
-        "name": "thesmile:white/shriek",
+        "name": "thesmile:white/shriek_0",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "thesmile:white/shriek_1",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "thesmile:white/shriek_2",
         "attenuation_distance": 32
       }
     ]
@@ -364,6 +315,10 @@
       },
       {
         "name": "thesmile:white/close_1",
+        "attenuation_distance": 6
+      },
+      {
+        "name": "thesmile:white/close_2",
         "attenuation_distance": 6
       }
     ]
@@ -394,15 +349,6 @@
       }
     ]
   },
-  "sign_appear": {
-    "subtitle": "subtitles.thesmile.sign_appear",
-    "sounds": [
-      {
-        "name": "thesmile:world/sign_appear",
-        "attenuation_distance": 16
-      }
-    ]
-  },
   "impact_far": {
     "subtitle": "subtitles.thesmile.impact_far",
     "sounds": [
@@ -412,6 +358,10 @@
       },
       {
         "name": "thesmile:world/impact_far_1",
+        "attenuation_distance": 96
+      },
+      {
+        "name": "thesmile:world/impact_far_2",
         "attenuation_distance": 96
       }
     ]
@@ -433,106 +383,15 @@
       }
     ]
   },
-  "ritual_build": {
-    "subtitle": "subtitles.thesmile.ritual_build",
-    "sounds": [
-      {
-        "name": "thesmile:ritual/build",
-        "attenuation_distance": 32,
-        "stream": true
-      }
-    ]
-  },
-  "ritual_offer": {
-    "subtitle": "subtitles.thesmile.ritual_offer",
-    "sounds": [
-      {
-        "name": "thesmile:ritual/offer_0",
-        "attenuation_distance": 20
-      },
-      {
-        "name": "thesmile:ritual/offer_1",
-        "attenuation_distance": 20
-      }
-    ]
-  },
-  "ritual_whispers": {
-    "subtitle": "subtitles.thesmile.ritual_whispers",
-    "sounds": [
-      {
-        "name": "thesmile:ritual/whispers_0",
-        "attenuation_distance": 24
-      },
-      {
-        "name": "thesmile:ritual/whispers_1",
-        "attenuation_distance": 24
-      }
-    ]
-  },
-  "ritual_energy": {
-    "subtitle": "subtitles.thesmile.ritual_energy",
-    "sounds": [
-      {
-        "name": "thesmile:ritual/energy_0",
-        "attenuation_distance": 20
-      },
-      {
-        "name": "thesmile:ritual/energy_1",
-        "attenuation_distance": 20
-      }
-    ]
-  },
-  "ritual_surge": {
-    "subtitle": "subtitles.thesmile.ritual_surge",
-    "sounds": [
-      {
-        "name": "thesmile:ritual/surge",
-        "attenuation_distance": 48
-      }
-    ]
-  },
-  "ritual_split": {
-    "subtitle": "subtitles.thesmile.ritual_split",
-    "sounds": [
-      {
-        "name": "thesmile:ritual/split",
-        "attenuation_distance": 32
-      }
-    ]
-  },
-  "ritual_transform": {
-    "subtitle": "subtitles.thesmile.ritual_transform",
-    "sounds": [
-      {
-        "name": "thesmile:ritual/transform",
-        "attenuation_distance": 40,
-        "stream": true
-      }
-    ]
-  },
-  "ritual_seal": {
-    "subtitle": "subtitles.thesmile.ritual_seal",
-    "sounds": [
-      {
-        "name": "thesmile:ritual/seal",
-        "attenuation_distance": 48
-      }
-    ]
-  },
-  "bell_under": {
-    "subtitle": "subtitles.thesmile.bell_under",
-    "sounds": [
-      {
-        "name": "thesmile:ritual/bell_under",
-        "attenuation_distance": 48
-      }
-    ]
-  },
   "sting": {
     "subtitle": "subtitles.thesmile.sting",
     "sounds": [
       {
-        "name": "thesmile:sting",
+        "name": "thesmile:sting_0",
+        "attenuation_distance": 12
+      },
+      {
+        "name": "thesmile:sting_1",
         "attenuation_distance": 12
       }
     ]
@@ -541,7 +400,11 @@
     "subtitle": "subtitles.thesmile.heartbeat",
     "sounds": [
       {
-        "name": "thesmile:heartbeat",
+        "name": "thesmile:heartbeat_0",
+        "attenuation_distance": 12
+      },
+      {
+        "name": "thesmile:heartbeat_1",
         "attenuation_distance": 12
       }
     ]
@@ -550,34 +413,11 @@
     "subtitle": "subtitles.thesmile.presence",
     "sounds": [
       {
-        "name": "thesmile:presence",
+        "name": "thesmile:presence_0",
         "attenuation_distance": 12
-      }
-    ]
-  },
-  "observe_start": {
-    "subtitle": "subtitles.thesmile.observe_start",
-    "sounds": [
+      },
       {
-        "name": "thesmile:observe_start",
-        "attenuation_distance": 24
-      }
-    ]
-  },
-  "silence": {
-    "subtitle": "subtitles.thesmile.silence",
-    "sounds": [
-      {
-        "name": "thesmile:silence",
-        "attenuation_distance": 12
-      }
-    ]
-  },
-  "book_open": {
-    "subtitle": "subtitles.thesmile.book_open",
-    "sounds": [
-      {
-        "name": "thesmile:book_open",
+        "name": "thesmile:presence_1",
         "attenuation_distance": 12
       }
     ]
@@ -586,7 +426,11 @@
     "subtitle": "subtitles.thesmile.dawn",
     "sounds": [
       {
-        "name": "thesmile:dawn",
+        "name": "thesmile:dawn_0",
+        "attenuation_distance": 12
+      },
+      {
+        "name": "thesmile:dawn_1",
         "attenuation_distance": 12
       }
     ]
@@ -595,7 +439,11 @@
     "subtitle": "subtitles.thesmile.nightfall",
     "sounds": [
       {
-        "name": "thesmile:nightfall",
+        "name": "thesmile:nightfall_0",
+        "attenuation_distance": 12
+      },
+      {
+        "name": "thesmile:nightfall_1",
         "attenuation_distance": 12
       }
     ]

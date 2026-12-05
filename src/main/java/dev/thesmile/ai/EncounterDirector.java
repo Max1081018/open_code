@@ -38,22 +38,32 @@ import java.util.Map;
  * <p>
  * Every few seconds it reads the player's situation ({@link Situation}): where
  * they are, how dark it is, whether they are underground, indoors, alone, hurt,
- * how long since the last encounter, which chapter they are in and how far the
- * horror has escalated. Tension builds while the conditions are right. When it
- * is high enough and enough time has passed, every {@link Encounter} scores
+ * how long since the last encounter, how many days they have lived here and
+ * how far the horror has escalated. Tension builds while the conditions are
+ * right. When it is high enough and enough time has passed, every {@link Encounter} scores
  * itself against the situation, recently used ones are penalised, and one is
  * picked by weight. If it cannot actually be staged (no window, no tunnel, no
  * door) the next one is tried. The history is saved in the story, so the
  * pacing survives a restart and nothing repeats back to back.
+ * <p>
+ * Pacing has a floor and a ceiling: never two things inside the minimum gap
+ * for the stage (so it never spams), and once the maximum gap has passed with
+ * the player in the dark, something small happens even if tension is low (so
+ * it never goes quiet for too long). Daylight on the surface is quiet.
  */
 public final class EncounterDirector {
     /** Everything an encounter needs to know about the player right now. */
-    public record Situation(ServerWorld world, ServerPlayerEntity player, SmileStory story, Chapter chapter,
+    public record Situation(ServerWorld world, ServerPlayerEntity player, SmileStory story,
                             HorrorStage stage, boolean underground, boolean sheltered, boolean dark,
                             boolean night, boolean alone, float health, @Nullable BlockPos home,
                             double homeDistance, long now, Random random) {
         boolean nearHome() {
             return this.home != null && this.homeDistance < 18.0;
+        }
+
+        /** The white one is in the world for this player. */
+        boolean whiteHere() {
+            return this.story.whiteArrived;
         }
     }
 
@@ -76,18 +86,24 @@ public final class EncounterDirector {
         SIGN_AT_PLACE(HorrorStage.ENVIRONMENT, 12000, 7),
         /** Their home is not quite as they left it. */
         HOME_CHANGED(HorrorStage.ENVIRONMENT, 24000, 6),
-        /** White Smile, outside the house, at night. */
-        WHITE_OUTSIDE(HorrorStage.ENVIRONMENT, 12000, 7),
+        /** White Smile, outside the house, at night. Only once it has arrived. */
+        WHITE_OUTSIDE(HorrorStage.ARRIVAL, 12000, 7),
         /** Black Smile steps into view to warn. */
         BLACK_WARNING(HorrorStage.WARNINGS, 6000, 9),
         /** Something following at a distance that is gone when approached. */
         VANISHING_FOLLOWER(HorrorStage.DISTANT, 7200, 9),
-        /** A whisper with nothing behind it. */
-        WHISPER(HorrorStage.UNCERTAINTY, 2400, 6),
+        /** Slow breathing, right behind. Nothing there. */
+        BREATH_BEHIND(HorrorStage.DISTANT, 4800, 6),
+        /** Three knocks on the nearest wall or door. */
+        KNOCKING(HorrorStage.ENVIRONMENT, 7200, 7),
         /** A head leaning out from behind a tree or a wall, that ducks back when looked at. */
         PEEK(HorrorStage.DISTANT, 6000, 9),
         /** Far away, something moves exactly as you move, reflected. */
-        MIRROR(HorrorStage.ENVIRONMENT, 9000, 7);
+        MIRROR(HorrorStage.ENVIRONMENT, 9000, 7),
+        /** Turn round: it is right behind you, closer than anything should be. */
+        BEHIND_YOU(HorrorStage.WARNINGS, 14400, 6),
+        /** The torches near the player go out, one after another. They come back. */
+        LIGHTS_OUT(HorrorStage.CLOSER, 18000, 6);
 
         private final HorrorStage minimum;
         private final long cooldown;
@@ -123,7 +139,7 @@ public final class EncounterDirector {
         BlockPos pos = player.getBlockPos();
         BlockPos home = SmileDirector.homeOf(player);
         double homeDistance = home == null ? Double.MAX_VALUE : Math.sqrt(home.getSquaredDistance(pos));
-        return new Situation(world, player, story, Chapter.byId(story.chapter), HorrorStage.of(story),
+        return new Situation(world, player, story, HorrorStage.of(story),
                 SmileSenses.isUnderground(world, pos), SmileSenses.isSheltered(world, pos),
                 SmileSenses.isDark(world, pos), !world.isDay(), SmileSenses.isAlone(world, player, 48.0),
                 player.getHealth() / Math.max(1.0f, player.getMaxHealth()), home, homeDistance,
@@ -154,23 +170,41 @@ public final class EncounterDirector {
         story.tension = MathHelper.clamp(story.tension + (gain - drain) * SmileConfig.INSTANCE.intensity,
                 0.0f, 1.0f);
 
-        // The quiet after something happened grows shorter as the story escalates.
-        // Six minutes is the default quiet; the setting scales the whole curve.
-        double quiet = SmileConfig.INSTANCE.quietMinutesAfterEncounter / 6.0;
-        long gap = (long) (20L * 60L * Math.max(1.5, 5.0 - 0.45 * situation.stage().level()) * quiet
-                / Math.max(0.25f, SmileConfig.INSTANCE.intensity));
-        if (situation.chapter() == Chapter.FINAL && story.ending != 3) {
-            gap *= 5L; // an epilogue, not a sequel
-        }
+        long gap = minGap(situation);
         if (RedNight.active(situation.world(), situation.player(), story)) {
             gap /= 2L; // a red night is closer
             story.tension = MathHelper.clamp(story.tension + 0.004f, 0.0f, 1.0f);
         }
-        if (situation.now() - story.lastEncounterAt < gap) {
+        long since = situation.now() - story.lastEncounterAt;
+        if (since < gap) {
             return false;
+        }
+        // Too long without anything, and it is dark: something small, now.
+        if (since > maxGap(situation) && (situation.dark() || situation.night())) {
+            return true;
         }
         float threshold = 0.6f - 0.03f * situation.stage().level();
         return story.tension >= threshold;
+    }
+
+    /**
+     * The shortest quiet after something happened. It shrinks as the days go
+     * by (about eight minutes at the start, under three at the end), and is
+     * doubled in daylight above ground. The config's quiet setting scales it.
+     */
+    public static long minGap(Situation s) {
+        double quiet = SmileConfig.INSTANCE.quietMinutesAfterEncounter / 6.0;
+        double minutes = Math.max(2.5, 8.0 - 0.7 * s.stage().level());
+        if (!s.night() && !s.underground()) {
+            minutes *= 2.0;
+        }
+        return (long) (20L * 60L * minutes * quiet / Math.max(0.25f, SmileConfig.INSTANCE.intensity));
+    }
+
+    /** The longest it stays quiet in the dark before it does something anyway. */
+    public static long maxGap(Situation s) {
+        double minutes = Math.max(6.0, 20.0 - 1.6 * s.stage().level());
+        return (long) (20L * 60L * minutes / Math.max(0.25f, SmileConfig.INSTANCE.intensity));
     }
 
     // ---------------------------------------------------------------- choose
@@ -220,7 +254,7 @@ public final class EncounterDirector {
         if (!s.stage().atLeast(e.minimum())) {
             return 0.0f;
         }
-        boolean whiteExists = s.chapter().atLeast(Chapter.WHITE_HELP) && s.chapter() != Chapter.FINAL;
+        boolean whiteExists = s.whiteHere();
         return switch (e) {
             case SILHOUETTE_TREES -> !s.underground() && !s.sheltered() ? (s.night() ? 1.4f : 0.6f) : 0.0f;
             case CAVE_WATCHER -> s.underground() ? 1.3f : 0.0f;
@@ -232,11 +266,15 @@ public final class EncounterDirector {
             case SIGN_AT_PLACE -> 0.8f;
             case HOME_CHANGED -> s.home() != null && s.homeDistance() > 48.0 ? 1.0f : 0.0f;
             case WHITE_OUTSIDE -> whiteExists && s.night() && s.sheltered() && !s.underground() ? 1.3f : 0.0f;
-            case BLACK_WARNING -> s.chapter().atLeast(Chapter.RITUAL) && s.chapter() != Chapter.FINAL ? 1.0f : 0.0f;
+            // It warns more before the white one comes, and when the player is in trouble.
+            case BLACK_WARNING -> !whiteExists && s.stage().atLeast(HorrorStage.WARNINGS) ? 1.4f : 1.0f;
             case VANISHING_FOLLOWER -> !s.sheltered() ? 1.0f : 0.3f;
-            case WHISPER -> s.dark() ? 0.8f : 0.3f;
+            case BREATH_BEHIND -> s.dark() ? 0.9f : 0.2f;
+            case KNOCKING -> s.sheltered() && !s.underground() ? (s.night() ? 1.3f : 0.4f) : 0.0f;
             case PEEK -> s.underground() ? 1.1f : s.night() ? 1.2f : 0.6f;
             case MIRROR -> !s.underground() && !s.sheltered() ? (s.night() ? 1.1f : 0.7f) : 0.0f;
+            case BEHIND_YOU -> s.dark() && s.health() > 0.4f ? 1.0f : 0.0f;
+            case LIGHTS_OUT -> whiteExists && s.night() && (s.sheltered() || s.nearHome()) ? 1.2f : 0.0f;
         };
     }
 
@@ -290,12 +328,12 @@ public final class EncounterDirector {
 
     private static boolean stage(Encounter e, Situation s) {
         if (bodyNearby(s) && e != Encounter.DOOR_AJAR && e != Encounter.FOOTSTEPS_BEHIND
-                && e != Encounter.DIGGING && e != Encounter.WHISPER && e != Encounter.SIGN_AT_PLACE
-                && e != Encounter.HOME_CHANGED) {
+                && e != Encounter.DIGGING && e != Encounter.BREATH_BEHIND && e != Encounter.KNOCKING
+                && e != Encounter.SIGN_AT_PLACE && e != Encounter.HOME_CHANGED && e != Encounter.LIGHTS_OUT) {
             lastFailure = e + ": one of them is already here";
             return false;
         }
-        boolean late = s.stage().atLeast(HorrorStage.BETRAYAL);
+        boolean late = s.whiteHere() && s.stage().atLeast(HorrorStage.CLOSER);
         return switch (e) {
             case SILHOUETTE_TREES -> silhouette(s);
             case CAVE_WATCHER -> watcherAt(s, SmileSenses.findVantage(s.world(), s.player(), null, 16.0, 30.0),
@@ -323,14 +361,17 @@ public final class EncounterDirector {
             case WHITE_OUTSIDE -> whiteOutside(s);
             case BLACK_WARNING -> warning(s);
             case VANISHING_FOLLOWER -> follower(s);
-            case WHISPER -> {
-                Vec3d pos = SmileSenses.behind(s.player(), 2.5, 0.0, s.random());
-                SoundEvent sound = s.chapter().atLeast(Chapter.WHITE_HELP) ? ModSounds.WHITE_WHISPER : ModSounds.AMB_WHISPER;
-                SmileIllusions.soundAt(s.world(), pos, sound, 0.55f, 0.95f, 6);
+            case BREATH_BEHIND -> {
+                Vec3d pos = SmileSenses.behind(s.player(), 1.6, 0.0, s.random());
+                SoundEvent sound = late ? ModSounds.WHITE_BREATH : ModSounds.BLACK_BREATH;
+                SmileIllusions.soundAt(s.world(), pos, sound, 0.6f, 0.95f, 6);
                 yield true;
             }
+            case KNOCKING -> knocking(s);
             case PEEK -> peek(s);
             case MIRROR -> mirror(s);
+            case BEHIND_YOU -> behindYou(s);
+            case LIGHTS_OUT -> lightsOut(s);
         };
     }
 
@@ -520,7 +561,7 @@ public final class EncounterDirector {
             if (feet == null || Math.abs(feet.getY() - (pos.getY() - 1)) > 2) {
                 continue;
             }
-            boolean white = s.chapter().atLeast(Chapter.WHITE_HELP) && s.random().nextBoolean();
+            boolean white = s.whiteHere() && s.random().nextInt(3) > 0;
             SmileBodyEntity body = white ? spawnWhiteVisitor(s, feet) : spawnBlack(s, feet);
             if (body == null) {
                 return false;
@@ -566,29 +607,139 @@ public final class EncounterDirector {
         return false;
     }
 
+    /**
+     * A sign. Mostly Black Smile's, until the white one has come; then mostly
+     * the white one's. Never more often than {@link SmileWriting#SIGN_GAP}.
+     */
     private static boolean sign(Situation s) {
+        if (!SmileWriting.signAllowed(s.story(), s.now())) {
+            lastFailure = "SIGN_AT_PLACE: a sign was left too recently";
+            return false;
+        }
+        boolean white = s.whiteHere() && s.random().nextInt(3) > 0;
+        SmileSigns.Voice voice = white ? SmileSigns.Voice.WHITE : SmileSigns.Voice.BLACK;
+        String line = white ? SmileWriting.whiteLine(s.story(), s.player(), s.random())
+                : SmileWriting.blackLine(s.story(), s.player(), s.random(), s.underground());
         SmilePlaces places = SmileDirector.places(s.player());
         BlockPos place = places.predict();
         if (place == null) {
             place = s.home();
         }
-        String message;
-        if (s.stage().atLeast(HorrorStage.WARNINGS) && s.random().nextInt(3) == 0) {
-            message = SmileSigns.BLACK_LINES.get(s.random().nextInt(SmileSigns.BLACK_LINES.size()));
-        } else {
-            int reach = Math.min(SmileSigns.WHITE_LINES.size(), 3 + s.stage().level());
-            message = SmileSigns.WHITE_LINES.get(s.random().nextInt(reach));
-        }
         if (place != null && Math.sqrt(place.getSquaredDistance(s.player().getBlockPos())) > 24.0) {
             BlockPos center = SmileSenses.floorAt(s.world(), place.getX() + 8, place.getZ() + 8, place.getY() + 2,
                     true);
-            if (center != null && SmileSigns.placeAtPlace(s.world(), center, Vec3d.ofCenter(center.south(3)),
-                    s.random(), message) != null) {
+            if (center != null && SmileWriting.leaveAt(s.world(), center, Vec3d.ofCenter(center.south(3)),
+                    s.story(), voice, line) != null) {
                 return true;
             }
         }
         // No known place far enough away: somewhere near, out of sight.
-        return SmileSigns.placeHidden(s.world(), s.player(), s.random(), 14, message) != null;
+        return SmileWriting.leave(s.world(), s.player(), s.story(), voice, line, 14) != null;
+    }
+
+    /** Three slow knocks on a wall or door of the room the player is in. */
+    private static boolean knocking(Situation s) {
+        ServerWorld world = s.world();
+        BlockPos at = null;
+        for (BlockPos pos : BlockPos.iterateOutwards(s.player().getBlockPos(), 6, 2, 6)) {
+            BlockState state = world.getBlockState(pos);
+            if (state.getBlock() instanceof DoorBlock
+                    || state.isSolidBlock(world, pos) && pos.getY() >= s.player().getBlockY()
+                    && world.getBlockState(pos.offset(net.minecraft.util.math.Direction.UP)).isSolidBlock(world, pos.up())) {
+                if (pos.getSquaredDistance(s.player().getBlockPos()) > 9.0) {
+                    at = pos.toImmutable();
+                    break;
+                }
+            }
+        }
+        if (at == null) {
+            lastFailure = "KNOCKING: no wall to knock on";
+            return false;
+        }
+        Vec3d pos = Vec3d.ofCenter(at);
+        int count = 2 + s.random().nextInt(2);
+        for (int i = 0; i < count; i++) {
+            SmileIllusions.soundAt(world, pos, ModSounds.BLACK_KNOCK, 0.9f, 0.95f + s.random().nextFloat() * 0.08f,
+                    1 + i * (14 + s.random().nextInt(5)));
+        }
+        return true;
+    }
+
+    /**
+     * Black Smile, right behind the player, close enough to touch. It is there
+     * until they turn round, and gone the moment they do.
+     */
+    private static boolean behindYou(Situation s) {
+        Vec3d back = SmileSenses.behind(s.player(), 2.2, 0.0, s.random());
+        BlockPos feet = SmileSenses.floorAt(s.world(), MathHelper.floor(back.x), MathHelper.floor(back.z),
+                s.player().getBlockY(), s.underground());
+        if (feet == null || Math.abs(feet.getY() - s.player().getBlockY()) > 1
+                || !standable(s.world(), feet)) {
+            lastFailure = "BEHIND_YOU: no room behind them";
+            return false;
+        }
+        if (SmileSenses.inViewCone(s.player(), Vec3d.ofCenter(feet), 0.2)) {
+            lastFailure = "BEHIND_YOU: they would see it arrive";
+            return false;
+        }
+        SmileEntity black = spawnBlack(s, feet);
+        if (black == null) {
+            return false;
+        }
+        black.brain().setMode(BlackBrain.Mode.BEHIND);
+        black.setFace(FaceState.RED);
+        black.vanishAfter(20 * 40);
+        return true;
+    }
+
+    /**
+     * The lights around the player go out, one at a time, as though something
+     * walked past them. Each comes back by itself a few minutes later.
+     */
+    private static boolean lightsOut(Situation s) {
+        ServerWorld world = s.world();
+        List<BlockPos> lights = new ArrayList<>();
+        for (BlockPos pos : BlockPos.iterateOutwards(s.player().getBlockPos(), 10, 4, 10)) {
+            BlockState state = world.getBlockState(pos);
+            if (state.isOf(Blocks.TORCH) || state.isOf(Blocks.WALL_TORCH)) {
+                lights.add(pos.toImmutable());
+                if (lights.size() >= 6) {
+                    break;
+                }
+            }
+        }
+        if (lights.size() < 2) {
+            lastFailure = "LIGHTS_OUT: fewer than two torches nearby";
+            return false;
+        }
+        // Furthest first, so the dark walks towards them.
+        lights.sort((a, b) -> Double.compare(b.getSquaredDistance(s.player().getBlockPos()),
+                a.getSquaredDistance(s.player().getBlockPos())));
+        long duration = 20L * 60L * 3L;
+        int done = 0;
+        for (BlockPos pos : lights) {
+            if (!SmileTraces.editable(world, pos) || SmileTraces.isTraced(world, pos)) {
+                continue;
+            }
+            long delay = 12L + done * (16L + s.random().nextInt(10));
+            // Each goes out a moment after the last. Every one is put back by the traces.
+            SmileIllusions.later(world, delay, () -> {
+                BlockState state = world.getBlockState(pos);
+                if ((state.isOf(Blocks.TORCH) || state.isOf(Blocks.WALL_TORCH))
+                        && SmileTraces.place(world, pos, Blocks.AIR.getDefaultState(), duration)) {
+                    world.playSound(null, pos, net.minecraft.sound.SoundEvents.BLOCK_FIRE_EXTINGUISH,
+                            net.minecraft.sound.SoundCategory.BLOCKS, 0.3f, 1.6f);
+                }
+            });
+            done++;
+        }
+        if (done == 0) {
+            lastFailure = "LIGHTS_OUT: none could be changed";
+            return false;
+        }
+        SmileIllusions.soundAt(world, s.player().getPos(), ModSounds.WHITE_BREATH, 0.5f, 0.9f,
+                (int) (14L + done * 20L));
+        return true;
     }
 
     /** Torches burning red, a candle on the floor. All of it goes back the way it was. */
@@ -632,6 +783,35 @@ public final class EncounterDirector {
             lastFailure = "HOME_CHANGED: nothing at home that could change";
         }
         return changed > 0;
+    }
+
+    /**
+     * The first time the white one is seen. It is night; it stands far off in the
+     * open, in front of the player, pale and still, and is gone if they walk
+     * towards it. Returns true once it is standing there.
+     */
+    public static boolean whiteArrival(Situation s) {
+        if (bodyNearby(s)) {
+            lastFailure = "arrival: one of them is already here";
+            return false;
+        }
+        BlockPos spot = s.underground() ? null : inView(s.world(), s.player(), s.random(), 28.0, 40.0);
+        if (spot == null) {
+            spot = SmileSenses.findVantage(s.world(), s.player(), null, 24.0, 40.0);
+        }
+        if (spot == null) {
+            lastFailure = "arrival: nowhere in sight to stand";
+            return false;
+        }
+        WhiteSmileEntity white = spawnWhite(s, spot, WhitePhase.SPECTRAL);
+        if (white == null) {
+            return false;
+        }
+        white.brain().setVisitor(false);
+        white.faceTowards(s.player().getEyePos());
+        white.vanishAfter(20 * 60);
+        s.story().noteEncounter("WHITE_ARRIVAL", s.now());
+        return true;
     }
 
     private static boolean whiteOutside(Situation s) {
@@ -734,8 +914,11 @@ public final class EncounterDirector {
         white.refreshPositionAndAngles(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0.0f, 0.0f);
         white.faceTowards(player.getPos());
         white.setPhase(phase);
-        white.setMaterialized(phase == WhitePhase.SPECTRAL
-                ? 0.15f + 0.22f * SmileDirector.story(player).whiteHelps : 1.0f);
+        // Faint at first; a little more solid every night it has been here.
+        SmileStory story = SmileDirector.story(player);
+        int nights = story.whiteArrived ? Math.max(0, story.daysLived - story.whiteArrivedDay) : 0;
+        float solid = phase == WhitePhase.SPECTRAL ? Math.min(0.85f, 0.45f + 0.08f * nights) : 1.0f;
+        white.setMaterialized(solid);
         white.brain().setFocus(player);
         world.spawnEntity(white);
         white.arrive();

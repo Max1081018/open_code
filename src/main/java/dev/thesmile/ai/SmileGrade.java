@@ -88,14 +88,11 @@ public final class SmileGrade {
         return MathHelper.clamp(d, 0.0f, 0.85f);
     }
 
-    /** How far towards blood red: a ritual, a red night (worse in the dark), or a lunge. */
-    public static float blood(boolean ritual, boolean redNight, float night, String cinematic) {
+    /** How far towards blood red: a red night (worse in the dark), or a lunge. */
+    public static float blood(boolean redNight, float night, String cinematic) {
         float b = 0.0f;
         if (redNight) {
             b = Math.max(b, 0.25f + 0.40f * night);
-        }
-        if (ritual) {
-            b = Math.max(b, 0.70f);
         }
         if ("flash".equals(cinematic) || "blood".equals(cinematic)) {
             b = Math.max(b, 0.90f);

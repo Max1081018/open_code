@@ -3,66 +3,43 @@ package dev.thesmile.ai;
 import com.mojang.authlib.GameProfile;
 import dev.thesmile.SmileConfig;
 import dev.thesmile.TheSmile;
-import dev.thesmile.block.ModBlocks;
-import dev.thesmile.dialogue.DialogueEngine;
-import dev.thesmile.dialogue.Intent;
-import dev.thesmile.dialogue.IntentClassifier;
 import dev.thesmile.entity.Gesture;
 import dev.thesmile.entity.SmileBodyEntity;
 import dev.thesmile.entity.SmileEntity;
-import dev.thesmile.entity.VesselEntity;
 import dev.thesmile.entity.WhitePhase;
 import dev.thesmile.entity.WhiteSmileEntity;
-import dev.thesmile.item.ForgottenMapItem;
-import dev.thesmile.item.ModItems;
-import dev.thesmile.story.SmileChapterManager;
-import dev.thesmile.story.SmileDialogueManager;
-import dev.thesmile.story.SmileQuests;
-import dev.thesmile.story.SmileRitualManager;
+import dev.thesmile.registry.ModSounds;
 import dev.thesmile.story.SmileStory;
-import dev.thesmile.story.SmileVillage;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.DoorBlock;
-import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.enums.DoubleBlockHalf;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.SpawnReason;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.entity.passive.VillagerEntity;
-import net.minecraft.inventory.Inventory;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
 import net.minecraft.entity.mob.CreeperEntity;
 import net.minecraft.entity.mob.ZombieEntity;
-import dev.thesmile.item.RitualBookItem;
-import net.minecraft.recipe.Ingredient;
-import net.minecraft.text.Text;
-import net.minecraft.text.RawFilteredPair;
-import net.minecraft.component.type.WrittenBookContentComponent;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.registry.Registries;
+import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.network.ClientConnection;
 import net.minecraft.network.NetworkSide;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.c2s.common.SyncedClientOptions;
+import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
+import net.minecraft.registry.Registries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ConnectedClientData;
 import net.minecraft.server.network.ServerPlayNetworkHandler;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Hand;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.village.VillagerProfession;
 import net.minecraft.world.Heightmap;
 import org.jetbrains.annotations.Nullable;
 
@@ -70,7 +47,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -82,11 +58,12 @@ import java.util.function.Consumer;
  * Headless integration test: a live dedicated server, a fake player with a real
  * position and view direction, and every system of the mod running for real.
  * <p>
- * It walks the whole story (book, first ritual, White Smile's requests, the
- * village, the bell, the map, the cave, the second ritual, the betrayal, the
- * truth and the seal), forces every encounter it can stage on a flat arena,
- * talks to White Smile, checks that world changes are undone, saves and reloads
- * the state, and times the director. The report is written to
+ * It walks the days: the first join (only Black Smile, and only far away), the
+ * stages unlocking by day and by time played, the white one arriving late and
+ * at night, both of them answering chat on signs only (rarely, never at once,
+ * never in chat), the bed in the morning, every encounter it can stage on a
+ * flat arena, the pacing limits, world changes being undone, saving and
+ * reloading, and the director's cost per tick. The report is written to
  * run/thesmile_qa_headless.txt.
  * <p>
  * Only active with THESMILE_QA_HEADLESS=1, and only on a dedicated server.
@@ -115,14 +92,17 @@ public final class SmileQaHeadless {
     @Nullable
     private static WhiteSmileEntity white;
     private static Vec3d mark = Vec3d.ZERO;
-    private static final List<VillagerEntity> VILLAGERS = new ArrayList<>();
     private static BlockPos door = BlockPos.ORIGIN;
     private static BlockPos torch = BlockPos.ORIGIN;
     private static BlockPos sign = BlockPos.ORIGIN;
+    private static int warningsBefore;
     private static float healthBefore;
     private static long perfNanos;
     private static int perfTicks;
     private static boolean perfRunning;
+    /** Every chat line the server tried to send the test player. There must be none. */
+    private static final List<String> CHAT = new ArrayList<>();
+    private static BlockPos signAt = BlockPos.ORIGIN;
 
     private record Step(String name, int waitAfter, Consumer<ServerWorld> action) {
     }
@@ -215,7 +195,7 @@ public final class SmileQaHeadless {
         });
         step("black warned", 5, world -> {
             check(story().black.warnings >= 1, "the warning was counted (" + story().black.warnings + ")");
-            check(story().lastLine.contains("BEHIND YOU"), "and spoken: \"" + story().lastLine + "\"");
+            check(CHAT.isEmpty(), "and it was shown, not said: nothing in chat (" + CHAT + ")");
         });
         step("black struck", 40, world -> {
             if (black == null || black.isRemoved()) {
@@ -237,146 +217,311 @@ public final class SmileQaHeadless {
         step("black gone", 5, world -> check(black == null || black.isRemoved(),
                 "removed when the vanish finished"));
 
-        step("white companion", 80, world -> {
-            SmileChapterManager.jump(world, player(), Chapter.WHITE_HELP);
-            white = EncounterDirector.spawnWhite(world, player(), center.add(5, 0, 0), WhitePhase.SPECTRAL);
-            check(white != null, "White Smile spawned, spectral");
-            healthBefore = player().getHealth();
-        });
-        step("white keeps close", 5, world -> {
-            if (white == null) {
-                return;
-            }
-            double distance = white.distanceTo(player());
-            check(white.isAlive(), "still beside the player");
-            check(distance > 1.5 && distance < 12.0, "keeps a companion's distance (" + round(distance) + ")");
-            check(player().getHealth() >= healthBefore, "and never hurts the player while spectral");
-            check(Math.abs(white.materialized() - 0.15f) < 0.01f, "only 15% materialized at first");
-        });
 
-        // ------------------------------------------------ horror stages
-        step("horror stages", 5, world -> {
+        // ------------------------------------------------- the days
+        step("days and stages", 5, world -> {
+            float intensity = SmileConfig.INSTANCE.intensity;
+            SmileConfig.INSTANCE.intensity = 1.0f;
             SmileStory s = new SmileStory();
-            Map<Chapter, HorrorStage> expected = new LinkedHashMap<>();
-            expected.put(Chapter.BEGINNING, HorrorStage.UNCERTAINTY);
-            expected.put(Chapter.VILLAGE, HorrorStage.ENVIRONMENT);
-            expected.put(Chapter.BELL, HorrorStage.WARNINGS);
-            expected.put(Chapter.SECOND_SUMMONING, HorrorStage.MANIPULATION);
-            expected.put(Chapter.BETRAYAL, HorrorStage.MANIPULATION);
-            expected.put(Chapter.TRUTH, HorrorStage.STALKING);
-            for (Map.Entry<Chapter, HorrorStage> entry : expected.entrySet()) {
-                s.chapter = entry.getKey().ordinal();
-                check(HorrorStage.of(s) == entry.getValue(), entry.getKey() + " is stage " + HorrorStage.of(s));
-            }
-            s.chapter = Chapter.BETRAYAL.ordinal();
-            s.betrayal = true;
-            check(HorrorStage.of(s) == HorrorStage.BETRAYAL, "after the betrayal: BETRAYAL");
-            s.chapter = Chapter.TRUTH.ordinal();
-            s.playTicks = 20L * 60L * 60L * 3L;
-            s.truthStartedAt = 0L;
-            check(HorrorStage.of(s) == HorrorStage.DANGER, "long into the truth: DANGER");
-            s.chapter = Chapter.FINAL.ordinal();
-            s.ending = SmileChapterManager.ENDING_SEALED;
-            check(HorrorStage.of(s) == HorrorStage.UNCERTAINTY, "sealed: back to UNCERTAINTY");
+            check(HorrorStage.of(s) == HorrorStage.UNCERTAINTY, "first join: UNCERTAINTY");
+            s.daysLived = 3;
+            s.playTicks = 20L * 60L * 50L;
+            check(HorrorStage.of(s) == HorrorStage.WARNINGS, "day 3, 50 minutes: WARNINGS (" + HorrorStage.of(s) + ")");
+            s.daysLived = 6;
+            s.playTicks = 20L * 60L * 20L;
+            check(HorrorStage.of(s) == HorrorStage.DISTANT,
+                    "sleeping through the nights does not skip ahead: day 6 after 20 minutes is " + HorrorStage.of(s));
+            s.playTicks = 20L * 60L * 60L * 6L;
+            s.daysLived = 1;
+            check(HorrorStage.of(s) == HorrorStage.DISTANT,
+                    "nor does leaving the game open: 6 hours but day 1 is " + HorrorStage.of(s));
+            s.daysLived = 10;
+            check(HorrorStage.of(s) == HorrorStage.ARRIVAL,
+                    "day 10, but the white one has not been seen yet: held at ARRIVAL (" + HorrorStage.of(s) + ")");
+            s.whiteArrived = true;
+            check(HorrorStage.of(s) == HorrorStage.STALKING, "once it has been seen: STALKING (" + HorrorStage.of(s) + ")");
+            s.daysLived = 12;
+            check(HorrorStage.of(s) == HorrorStage.DANGER, "day 12: DANGER");
+            s.daysLived = 4;
+            check(!HorrorStage.whiteTime(s), "day 4 is still too early for the white one");
+            s.daysLived = 5;
+            s.playTicks = 20L * 60L * 80L;
+            check(HorrorStage.whiteTime(s), "day 5 and over an hour in: it may come");
+            SmileConfig.INSTANCE.intensity = intensity;
+        });
+        step("first join", 5, world -> {
+            SmileDirector.purge(player());
+            SmileDirector.reset(player());
+            SmileDirector.registerTestPlayer(player());
+            story().encounterLast.clear();
+            java.util.Map<EncounterDirector.Encounter, Float> scores = EncounterDirector.score(situation(world));
+            check(!story().whiteArrived && SmileDirector.whitePhaseFor(story()) == WhitePhase.SPECTRAL,
+                    "a fresh world: the white one is not here yet");
+            check(scores.getOrDefault(EncounterDirector.Encounter.WHITE_OUTSIDE, 0.0f) == 0.0f
+                            && scores.getOrDefault(EncounterDirector.Encounter.LIGHTS_OUT, 0.0f) == 0.0f
+                            && scores.getOrDefault(EncounterDirector.Encounter.BLACK_WARNING, 0.0f) == 0.0f,
+                    "on the first night: no white one, no lights out, no warnings yet");
+            check(scores.getOrDefault(EncounterDirector.Encounter.FOOTSTEPS_BEHIND, 0.0f) > 0.0f
+                            && scores.getOrDefault(EncounterDirector.Encounter.SILHOUETTE_TREES, 0.0f) > 0.0f,
+                    "but a figure between the trees, or footsteps, are possible");
+        });
+        step("pacing", 5, world -> {
+            SmileDirector.setDay(player(), 3);
+            EncounterDirector.Situation at = situation(world);
+            long min = EncounterDirector.minGap(at);
+            long max = EncounterDirector.maxGap(at);
+            check(min >= 20L * 60L * 2L && min < max, "at least " + min / 1200 + " minutes between things, at most "
+                    + max / 1200 + " in the dark");
+            story().tension = 1.0f;
+            story().lastEncounterAt = world.getTime() - min / 2;
+            check(!EncounterDirector.pace(at), "full tension, but too soon after the last one: nothing (no spam)");
+            story().tension = 0.0f;
+            story().lastEncounterAt = world.getTime() - max - 20L;
+            check(EncounterDirector.pace(situation(world)), "no tension at all, but quiet for too long at night: something");
+            SmileDirector.setDay(player(), 9);
+            check(EncounterDirector.minGap(situation(world)) < min, "the gaps shrink as the days go by");
         });
 
-        // ------------------------------------------------------ dialogue
-        step("intent classifier", 5, world -> {
-            Map<String, Intent> cases = new LinkedHashMap<>();
-            cases.put("why are you helping me", Intent.WHY_HELP);
-            cases.put("where are we going?", Intent.WHERE_GOING);
-            cases.put("who is the black one", Intent.WHO_BLACK);
-            cases.put("are you dangerous", Intent.DANGEROUS);
-            cases.put("what happened to you", Intent.WHAT_HAPPENED);
-            cases.put("why do you follow me", Intent.WHY_FOLLOW);
-            cases.put("who are you", Intent.WHO_ARE_YOU);
-            cases.put("what do you need", Intent.WHAT_NEED);
-            cases.put("can i trust you", Intent.TRUST);
-            cases.put("you are a liar", Intent.LIAR);
-            cases.put("yes", Intent.AGREE);
-            cases.put("no way", Intent.REFUSE);
-            cases.put("hello", Intent.GREETING);
-            cases.put("go away", Intent.GO_AWAY);
-            cases.put("asdf qwerty", Intent.UNKNOWN);
-            int right = 0;
-            for (Map.Entry<String, Intent> entry : cases.entrySet()) {
-                Intent got = IntentClassifier.classify(entry.getKey());
-                if (got == entry.getValue()) {
-                    right++;
-                } else {
-                    report("      \"" + entry.getKey() + "\" -> " + got + " (expected " + entry.getValue() + ")");
-                }
-            }
-            check(right == cases.size(), "classified " + right + "/" + cases.size() + " phrases");
-        });
-        step("conversation", 5, world -> {
-            if (white == null || white.isRemoved()) {
-                white = EncounterDirector.spawnWhite(world, player(), center.add(4, 0, 0), WhitePhase.SPECTRAL);
-            }
-            String[] questions = {"who are you", "why are you helping me", "where are we going",
-                    "who is the black one", "are you dangerous", "what happened", "why do you follow me",
-                    "what do you need", "can i trust you", "what is the book", "tell me about the village",
-                    "who are you", "who are you", "hello", "what happened to you"};
-            int answered = 0;
-            int silent = 0;
-            Set<String> ids = new HashSet<>();
-            String last = "";
-            boolean repeated = false;
-            for (String question : questions) {
-                DialogueEngine.Reply reply = DialogueEngine.onChat(world, player(), question);
-                if (reply.line() != null) {
-                    answered++;
-                    ids.add(reply.line().id());
-                    if (reply.line().id().equals(last)) {
-                        repeated = true;
-                    }
-                    last = reply.line().id();
-                } else if (reply.outcome().equals("silence")) {
-                    silent++;
-                }
-            }
-            report("      answered " + answered + ", silent " + silent + ", distinct lines " + ids.size());
-            check(answered >= 9, "White Smile answered most questions (" + answered + "/" + questions.length + ")");
-            check(ids.size() >= 7, "with varied lines (" + ids.size() + " distinct)");
-            check(!repeated, "and never the same line twice in a row");
-            check(SmileDialogueManager.pending(world) > 0, "lines are queued with pauses, not dumped at once");
-            check(story().white.conversations >= questions.length, "it remembers how often it was spoken to");
-        });
-        step("pending question", 5, world -> {
-            SmileStory.WhiteMemory memory = story().white;
-            memory.pending = "fetch_fragments";
-            memory.pendingAt = world.getTime();
-            DialogueEngine.Reply reply = DialogueEngine.onChat(world, player(), "yes, I will");
-            check(memory.pending.isEmpty(), "an answer to its question clears the question ("
-                    + reply.outcome() + ")");
-            check(memory.agreements >= 1 || memory.refusals >= 1, "and the answer is remembered");
-        });
-        step("out of earshot", 5, world -> {
-            DialogueEngine.Reply reply;
+        // ---------------------------------------------- the white one comes
+        step("white arrives late", 5, world -> {
+            SmileDirector.purge(player());
+            SmileDirector.reset(player());
+            SmileDirector.registerTestPlayer(player());
+            teleport(center, 0.0f);
+            look(0.0f, 0.0f);
+            SmileDirector.setDay(player(), 5);
+            boolean came = SmileDirector.arrive(world, player(), story());
+            check(came && story().whiteArrived && story().whiteArrivedDay == 5,
+                    "on day 5, at night, it arrives" + (came ? "" : " (" + EncounterDirector.lastFailure() + ")"));
+            white = nearestWhite(world);
+            double d = white == null ? -1 : white.distanceTo(player());
+            check(white != null && white.phase() == WhitePhase.SPECTRAL && d > 22.0,
+                    "far away, faint, standing still (" + round(d) + " blocks)");
+            check(white != null && white.materialized() < 0.6f, "barely there yet (" + (white == null ? "-" : round(white.materialized())) + ")");
             if (white != null) {
-                white.removeQuietly();
+                mark = white.getPos();
             }
-            reply = DialogueEngine.onChat(world, player(), "who are you");
-            check(reply.line() == null, "with nobody near, nobody answers (" + reply.outcome() + ")");
         });
-        step("black interrupts", 200, world -> {
-            white = EncounterDirector.spawnWhite(world, player(), center.add(4, 0, 0), WhitePhase.SPECTRAL);
-            black = EncounterDirector.spawnBlack(world, player(), center.add(-6, 0, 0));
-            int before = story().black.interceptions;
-            for (int i = 0; i < 12 && story().black.interceptions == before; i++) {
-                DialogueEngine.onChat(world, player(), i % 2 == 0 ? "who is the black one" : "can i trust you");
+        step("it does not come closer", 60, world -> {
+            if (white != null) {
+                lookAt(white);
             }
-            check(story().black.interceptions > before, "Black Smile interrupts what White says about it");
+        });
+        step("it watches", 5, world -> {
+            check(white != null && (white.isRemoved() || white.getPos().distanceTo(mark) < 0.2),
+                    "it never moved while there");
+            if (white != null && !white.isRemoved()) {
+                Vec3d toward = white.getPos().subtract(player().getPos()).multiply(1.0, 0.0, 1.0).normalize();
+                Vec3d close = white.getPos().subtract(toward.multiply(10.0));
+                player().teleport(world, close.x, center.getY(), close.z, player().getYaw(), 0.0f);
+            }
+        });
+        step("walk up to it", 30, world -> {
+        });
+        step("it is gone", 5, world -> {
+            check(white == null || white.isRemoved() || white.isLeaving(), "walk up to it and it is gone");
+            SmileDirector.purge(player());
+            teleport(center, 0.0f);
+            check(story().recentEncounters.contains("WHITE_ARRIVAL"), "the arrival is remembered");
+            check(SmileDirector.whitePhaseFor(story()) == WhitePhase.SPECTRAL, "and for now it only watches");
+            SmileDirector.setDay(player(), 7);
+            check(SmileDirector.whitePhaseFor(story()) == WhitePhase.TURNING, "day 7: it starts coming closer");
+            SmileDirector.setDay(player(), 9);
+            check(SmileDirector.whitePhaseFor(story()) == WhitePhase.HOSTILE, "day 9: it hunts");
+        });
+
+        // ------------------------------------------------ signs, not chat
+        step("chat is answered on signs", 5, world -> {
+            SmileDirector.setDay(player(), 5);
+            SmileStory st = story();
+            int answered = 0;
+            int tries = 200;
+            for (int i = 0; i < tries; i++) {
+                st.replyText = "";
+                st.lastReplyAt = -1_000_000L;
+                if (SmileWriting.heard(world, player(), st, "hello?")) {
+                    answered++;
+                }
+            }
+            report("      answered " + answered + " of " + tries + " with the gap cleared each time");
+            check(answered > tries / 5 && answered < tries * 3 / 5, "only sometimes (" + answered + "/" + tries + ")");
+            st.replyText = "";
+            st.lastReplyAt = -1_000_000L;
+            int scheduled = 0;
+            for (int i = 0; i < 30; i++) {
+                if (SmileWriting.heard(world, player(), st, "who are you")) {
+                    scheduled++;
+                }
+            }
+            check(scheduled <= 1, "thirty messages in a row get at most one answer (" + scheduled + ")");
+            check(st.heard.size() >= 16, "but it remembers what was said (" + st.heard.size() + " lines)");
+            check(st.replyText.isEmpty() || st.replyAt > world.getTime() + 20L * 30L,
+                    "and never answers at once (in " + (st.replyAt - world.getTime()) / 20L + " s)");
+        });
+        step("keyword answers", 5, world -> {
+            net.minecraft.util.math.random.Random r = world.getRandom();
+            check(SmileWriting.answer("hello", false, "Steve", r).equals("DON'T ANSWER IT"), "hello -> DON'T ANSWER IT (black)");
+            check(SmileWriting.answer("hi", true, "Steve", r).equals("hi steve"), "hi -> hi steve (white)");
+            check(SmileWriting.answer("where are you", false, "Steve", r).equals("BEHIND YOU"), "where -> BEHIND YOU");
+            check(SmileWriting.answer("please help me", true, "Steve", r).contains("let me in"), "help -> let me in");
+            check(SmileWriting.answer("i will build a castle", true, "Steve", r).equals("\"i will build a castle\""),
+                    "anything else: its own words, back at you");
+            boolean fits = true;
+            for (String said : new String[]{"hello", "who are you", "go away", "why are you here",
+                    "i am scared", "kill", "this is a long sentence that keeps going and going and going"}) {
+                fits &= SmileSigns.wrap(SmileWriting.answer(said, true, "SomeLongName", r)).size() <= 4
+                        && SmileSigns.wrap(SmileWriting.answer(said, false, "SomeLongName", r)).size() <= 4;
+            }
+            check(fits, "every answer fits on one sign");
+        });
+        step("the answer appears", 5, world -> {
+            SmileStory st = story();
+            st.replyText = "i heard you";
+            st.replyFrom = "white";
+            st.replyAt = world.getTime();
+            st.lastSignAt = -1_000_000L;
+            SmileWriting.tickReply(world, player(), st);
+            signAt = findSign(world, "i heard you");
+            check(st.replyText.isEmpty() && signAt != null, "a sign, out of sight: \"i heard you\"" + (signAt == null ? " (not found)" : " at " + signAt.toShortString()));
+            if (signAt != null) {
+                check(world.getBlockState(signAt).isOf(Blocks.BIRCH_SIGN)
+                                || world.getBlockState(signAt).isOf(Blocks.BIRCH_WALL_SIGN),
+                        "the white one writes on pale birch");
+                check(SmileTraces.isTraced(world, signAt), "and the sign goes away again by itself later");
+            }
+            check(CHAT.isEmpty(), "still nothing in chat (" + CHAT.size() + " lines)");
+            check(!SmileWriting.signAllowed(st, world.getTime()), "and no other sign for a while (" + SmileWriting.SIGN_GAP / 1200 + " min)");
+            SmileTraces.tick(world, true);
+        });
+        step("no voices", 5, world -> {
+            boolean none = true;
+            for (String gone : new String[]{"black_vocal", "white_whisper", "white_hum", "white_laugh",
+                    "amb_whisper", "ritual_whispers", "sign_appear", "book_open"}) {
+                if (Registries.SOUND_EVENT.containsId(TheSmile.id(gone))) {
+                    report("      still registered: " + gone);
+                    none = false;
+                }
+            }
+            check(none, "no talking, whispering, humming or laughing sounds exist in the mod");
+        });
+
+        // ------------------------------------------------- the morning
+        step("bedside", 10, world -> {
+            SmileDirector.purge(player());
+            teleport(center, 0.0f);
+            SmileDirector.setDay(player(), 3);
+            story().whiteArrived = false;
+            int signs = 0;
+            black = null;
+            for (int i = 0; i < 20 && black == null; i++) {
+                SmileDirector.purge(player());
+                SmileTraces.tick(world, true);
+                story().lastSignAt = -1_000_000L;
+                look(0.0f, 0.0f);
+                if (SmileDirector.bedside(world, player(), center, HorrorStage.of(story()))) {
+                    black = nearestBlack(world);
+                    if (black == null) {
+                        signs++;
+                    }
+                }
+            }
+            check(black != null && black.brain().mode() == BlackBrain.Mode.BEDSIDE
+                            && !SmileSenses.inViewCone(player(), black.getPos(), 0.3),
+                    "waking up, Black Smile is standing by the bed, just out of sight (other mornings: "
+                            + signs + " signs instead)");
+        });
+        step("bedside is gone", 60, world -> {
+            if (black != null && !black.isRemoved()) {
+                lookAt(black);
+            }
+        });
+        step("bedside result", 5, world -> {
+            check(black == null || black.isRemoved() || black.isLeaving(), "looked at, it is gone");
+            SmileDirector.purge(player());
+            SmileTraces.tick(world, true);
+        });
+
+        // ------------------------------------------------- new scares
+        step("behind you", 5, world -> {
+            SmileDirector.purge(player());
+            teleport(center, 0.0f);
+            look(0.0f, 0.0f);
+            SmileDirector.setDay(player(), 3);
+            story().encounterLast.clear();
+            boolean ok = EncounterDirector.force(situation(world), EncounterDirector.Encounter.BEHIND_YOU);
+            check(ok, "BEHIND_YOU ran" + (ok ? "" : " (" + EncounterDirector.lastFailure() + ")"));
+            black = nearestBlack(world);
+            double d = black == null ? -1 : black.distanceTo(player());
+            check(black != null && d < 3.5 && !SmileSenses.inViewCone(player(), black.getPos(), 0.2),
+                    "right behind them, out of sight (" + round(d) + " blocks)");
+        });
+        step("turn round", 15, world -> {
+            if (black != null) {
+                lookAt(black);
+            }
+        });
+        step("behind you result", 5, world -> {
+            check(black == null || black.isRemoved() || black.isLeaving(), "turn round and it is already gone");
+            SmileDirector.purge(player());
+        });
+        step("knocking", 5, world -> {
+            BlockPos wall = center.add(0, 0, 5);
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dy = 0; dy < 3; dy++) {
+                    world.setBlockState(wall.add(dx, dy, 0), Blocks.OAK_PLANKS.getDefaultState(), Block.NOTIFY_ALL);
+                }
+            }
+            SmileDirector.setDay(player(), 3);
+            story().encounterLast.clear();
+            boolean ok = EncounterDirector.force(situation(world), EncounterDirector.Encounter.KNOCKING);
+            check(ok, "KNOCKING found a wall to knock on" + (ok ? "" : " (" + EncounterDirector.lastFailure() + ")"));
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dy = 0; dy < 3; dy++) {
+                    world.setBlockState(wall.add(dx, dy, 0), Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+                }
+            }
+        });
+        step("lights out", 120, world -> {
+            teleport(center, 0.0f);
+            torch = center.add(2, 0, 2);
+            world.setBlockState(torch, Blocks.TORCH.getDefaultState(), Block.NOTIFY_ALL);
+            world.setBlockState(torch.add(-4, 0, 0), Blocks.TORCH.getDefaultState(), Block.NOTIFY_ALL);
+            world.setBlockState(torch.add(0, 0, -5), Blocks.TORCH.getDefaultState(), Block.NOTIFY_ALL);
+            SmileDirector.setDay(player(), 7);
+            story().whiteArrived = true;
+            story().whiteArrivedDay = 5;
+            player().setSpawnPoint(world.getRegistryKey(), center.add(1, 0, 1), 0.0f, true, false);
+            story().encounterLast.clear();
+            boolean ok = EncounterDirector.force(situation(world), EncounterDirector.Encounter.LIGHTS_OUT);
+            check(ok, "LIGHTS_OUT ran" + (ok ? "" : " (" + EncounterDirector.lastFailure() + ")"));
+        });
+        step("lights out result", 5, world -> {
+            int out = 0;
+            for (BlockPos pos : new BlockPos[]{torch, torch.add(-4, 0, 0), torch.add(0, 0, -5)}) {
+                if (world.getBlockState(pos).isAir()) {
+                    out++;
+                }
+            }
+            check(out == 3, "the torches went out, one after another (" + out + "/3)");
+            SmileTraces.tick(world, true);
+            int back = 0;
+            for (BlockPos pos : new BlockPos[]{torch, torch.add(-4, 0, 0), torch.add(0, 0, -5)}) {
+                if (world.getBlockState(pos).isOf(Blocks.TORCH)) {
+                    back++;
+                }
+                world.setBlockState(pos, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+            }
+            check(back == 3, "and every one comes back: nothing of the player's is lost (" + back + "/3)");
         });
         step("bodies cleared", 5, world -> {
-            check(story().lastLine.length() > 0, "the queued lines were delivered (last: \"" + story().lastLine + "\")");
             SmileDirector.purge(player());
             check(EncounterDirector.bodiesNear(world, player(), 96.0) == 0, "purge leaves nobody behind");
         });
 
         // ---------------------------------------------- encounter director
-        step("scores follow the story", 5, world -> {
-            SmileChapterManager.jump(world, player(), Chapter.BEGINNING);
+        step("scores follow the days", 5, world -> {
+            SmileDirector.reset(player());
+            SmileDirector.registerTestPlayer(player());
             story().encounterLast.clear();
             story().recentEncounters.clear();
             Map<EncounterDirector.Encounter, Float> scores = EncounterDirector.score(situation(world));
@@ -389,11 +534,11 @@ public final class SmileQaHeadless {
             check(!EncounterDirector.pace(situation(world)), "nothing happens right after something happened");
         });
         step("forced encounters", 40, world -> {
-            SmileChapterManager.jump(world, player(), Chapter.CAVE);
+            SmileDirector.setDay(player(), 3);
             look(0.0f, 0.0f);
             EncounterDirector.Encounter[] list = {
                     EncounterDirector.Encounter.FOOTSTEPS_BEHIND, EncounterDirector.Encounter.DIGGING,
-                    EncounterDirector.Encounter.WHISPER, EncounterDirector.Encounter.BLACK_WARNING,
+                    EncounterDirector.Encounter.BREATH_BEHIND, EncounterDirector.Encounter.BLACK_WARNING,
                     EncounterDirector.Encounter.VANISHING_FOLLOWER};
             int ran = 0;
             for (EncounterDirector.Encounter encounter : list) {
@@ -533,7 +678,7 @@ public final class SmileQaHeadless {
                 day++;
             }
             redDay = day;
-            SmileChapterManager.jump(world, player(), Chapter.BELL);
+            SmileDirector.setDay(player(), 4);
             savedTime = world.getTimeOfDay();
             world.setTimeOfDay(day * 24000L + 18000L);
             check(RedNight.active(world, player(), story()), "on night " + day + " the moon is wrong");
@@ -545,19 +690,24 @@ public final class SmileQaHeadless {
             world.setTimeOfDay(savedTime);
             check(SmileGrade.shaderDay(1500.0f) > 0.95f && SmileGrade.shaderDay(18000.0f) < 0.02f,
                     "the grade: mornings are full day, midnight is full night");
-            check(SmileGrade.blood(true, false, 0.0f, "") >= 0.7f && SmileGrade.blood(false, true, 1.0f, "") > 0.5f
-                            && SmileGrade.blood(false, false, 1.0f, "") == 0.0f,
-                    "rituals and red nights turn it red, ordinary nights do not");
+            check(SmileGrade.blood(true, 1.0f, "") > 0.5f && SmileGrade.blood(false, 1.0f, "") == 0.0f,
+                    "red nights turn it red, ordinary nights do not");
+            check(CHAT.isEmpty(), "the red night is announced on a sign, not in chat");
             boolean assets = true;
             for (String file : new String[]{"assets/thesmile/shaders/post/grade.json",
                     "assets/minecraft/shaders/program/thesmile_grade.json",
                     "assets/minecraft/shaders/program/thesmile_grade.fsh",
-                    "assets/thesmile/textures/block/ritual_altar_side.png",
-                    "assets/thesmile/textures/block/ritual_altar.png.mcmeta",
-                    "assets/thesmile/textures/block/ritual_stone.png.mcmeta"}) {
+                    "assets/thesmile/textures/entity/black_smile_red.png",
+                    "assets/thesmile/textures/entity/white_smile_spectral.png"}) {
                 assets &= SmileQaHeadless.class.getClassLoader().getResource(file) != null;
             }
-            check(assets, "the shader and the blood-red ritual textures are in the jar");
+            check(assets, "the shader and both skins are in the jar");
+            boolean gone = true;
+            for (String file : new String[]{"assets/thesmile/textures/block/ritual_altar.png",
+                    "assets/thesmile/textures/entity/vessel.png", "data/thesmile/recipe"}) {
+                gone &= SmileQaHeadless.class.getClassLoader().getResource(file) == null;
+            }
+            check(gone, "and nothing of the ritual is left in it");
         });
 
         // ---------------------------------------------- world interactions
@@ -588,7 +738,7 @@ public final class SmileQaHeadless {
             torch = home.add(1, 0, 0);
             world.setBlockState(torch, Blocks.TORCH.getDefaultState(), Block.NOTIFY_ALL);
             story().encounterLast.clear();
-            SmileChapterManager.jump(world, player(), Chapter.VILLAGE);
+            SmileDirector.setDay(player(), 2);
             boolean ok = EncounterDirector.force(situation(world), EncounterDirector.Encounter.HOME_CHANGED);
             check(ok, "HOME_CHANGED ran" + (ok ? "" : " (" + EncounterDirector.lastFailure() + ")"));
             check(world.getBlockState(torch).isOf(Blocks.REDSTONE_TORCH), "the torch by the bed burns red now");
@@ -601,7 +751,7 @@ public final class SmileQaHeadless {
         });
         step("signs", 5, world -> {
             sign = center.add(-3, 0, 5);
-            boolean placed = SmileSigns.placeAt(world, sign, "I WAS HERE.");
+            boolean placed = SmileSigns.placeAt(world, sign, "I WAS HERE");
             check(placed, "a sign was placed");
             check(SmileSigns.read(world, sign).contains("I WAS HERE"), "it reads: " + SmileSigns.read(world, sign));
             check(SmileTraces.isTraced(world, sign), "the sign is traced");
@@ -609,373 +759,30 @@ public final class SmileQaHeadless {
             check(world.getBlockState(sign).isAir(), "and removed again by the undo");
         });
 
-        // --------------------------------------------------------- the book
-        step("the book", 140, world -> {
-            SmileDirector.purge(player());
-            SmileDirector.reset(player());
-            SmileDirector.registerTestPlayer(player());
-            look(0.0f, 0.0f);
-        });
-        step("book in front", 5, world -> {
-            check(story().bookPlaced, "the book was dropped for a new player");
-            List<ItemEntity> books = world.getEntitiesByClass(ItemEntity.class,
-                    player().getBoundingBox().expand(5.0), item -> item.getStack().isOf(ModItems.FORGOTTEN_RITUAL));
-            check(!books.isEmpty(), "and it is right in front of them");
-            for (ItemEntity book : books) {
-                player().getInventory().insertStack(book.getStack().copy());
-                book.discard();
-            }
-        });
-        step("book picked up", 40, world -> {
-        });
-        step("ritual chapter", 5, world -> {
-            check(Chapter.byId(story().chapter) == Chapter.RITUAL, "picking it up starts the ritual chapter ("
-                    + Chapter.byId(story().chapter) + ")");
-            check(SmileRitualManager.expected(story()).equals("first"), "the altar now waits for the first ritual");
-            String text = bookText(((RitualBookItem) ModItems.FORGOTTEN_RITUAL).stackFor(story()));
-            check(text.contains("raw copper") && text.contains("cobblestone"), "the book lists the ordinary offerings");
-            check(text.contains("be careful-"), "one page is torn, and only 'be careful-' is left");
-            check(text.contains("th|") && text.contains("wh\\"), "and the next is ripped out to a stub");
-            boolean pictures = text.contains("\ue000") && text.contains("\ue001")
-                    && text.contains("\ue002") && text.contains("\ue003") && text.contains("\ue012");
-            check(pictures, "the guide has pictures: the plan from above, the 3D view, both recipes, item icons");
-            boolean assets = true;
-            for (String file : new String[]{"font/book.json", "textures/font/book/circle_above.png",
-                    "textures/font/book/circle_view.png", "textures/font/book/craft_stone.png",
-                    "textures/font/book/craft_altar.png", "textures/font/book/icon_raw_copper.png"}) {
-                assets &= SmileQaHeadless.class.getClassLoader().getResource("assets/thesmile/" + file) != null;
-            }
-            check(assets, "and the picture font and images are in the jar");
-            boolean altarEasy = recipeUses(world, "ritual_altar", Items.RAW_IRON, Items.COBBLESTONE);
-            boolean stonesEasy = recipeUses(world, "ritual_stone", Items.COAL, Items.COBBLESTONE);
-            check(altarEasy, "the altar is crafted from cobblestone and raw iron");
-            check(stonesEasy, "ritual stones are crafted from cobblestone and coal");
-        });
-
-        // ------------------------------------------------- first ritual
-        step("altar refuses without a circle", 5, world -> {
-            BlockPos altar = center.add(0, 0, 4);
-            world.setBlockState(altar, ModBlocks.RITUAL_ALTAR.getDefaultState(), Block.NOTIFY_ALL);
-            player().setStackInHand(Hand.MAIN_HAND, new ItemStack(ModItems.SEALED_ASH));
-            check(!SmileRitualManager.useAltar(world, player(), altar), "no ritual stones: the altar refuses");
-            check(SmileRitualManager.markedSpots(world, altar) == 4,
-                    "and marks the four places the stones go (" + SmileRitualManager.markedSpots(world, altar) + ")");
-        });
-        step("first ritual", 120, world -> {
-            BlockPos altar = center.add(0, 0, 4);
-            circle(world, altar);
-            check(SmileRitualManager.markedSpots(world, altar) == 0,
-                    "stones put where the book's picture shows fill every mark");
-            // As a player would: whole stacks, and the stand-ins the book allows.
-            Map<Item, Integer> needs = SmileRitualManager.needs("first");
-            check(needs.keySet().stream().allMatch(item -> Registries.ITEM.getId(item).getNamespace().equals("minecraft")),
-                    "the first ritual only asks for ordinary things: " + needs.keySet());
-            ItemStack iron = new ItemStack(Items.RAW_IRON, 5);
-            player().setStackInHand(Hand.MAIN_HAND, iron);
-            SmileRitualManager.useAltar(world, player(), altar);
-            check(iron.getCount() == 3, "one click offers a whole stack, but only what it needs (5 raw iron -> "
-                    + iron.getCount() + " left)");
-            player().setStackInHand(Hand.MAIN_HAND, new ItemStack(Items.CHARCOAL, 3));
-            SmileRitualManager.useAltar(world, player(), altar);
-            check(story().offerings.getOrDefault("minecraft:coal", 0) == 3, "charcoal counts as coal");
-            player().setStackInHand(Hand.MAIN_HAND, new ItemStack(Items.COBBLED_DEEPSLATE, 4));
-            SmileRitualManager.useAltar(world, player(), altar);
-            check(story().offerings.getOrDefault("minecraft:cobblestone", 0) == 4,
-                    "cobbled deepslate counts as cobblestone");
-            player().setStackInHand(Hand.MAIN_HAND, new ItemStack(Items.RAW_COPPER, 2));
-            SmileRitualManager.useAltar(world, player(), altar);
-            player().setStackInHand(Hand.MAIN_HAND, ItemStack.EMPTY);
-            boolean started = SmileRitualManager.running(world) != null;
-            check(started, "four clicks with the right things start the first ritual");
-            check(SmileRitualManager.running(world) != null, "the scene is running");
-        });
-        step("the vessel", 260, world -> {
-            List<VesselEntity> vessels = world.getEntitiesByClass(VesselEntity.class,
-                    player().getBoundingBox().expand(16.0), Entity::isAlive);
-            check(!vessels.isEmpty(), "one body with two heads stands over the altar");
-            check(!vessels.isEmpty() && vessels.get(0).split() > 0.05f, "and is already pulling apart (split "
-                    + (vessels.isEmpty() ? 0 : round(vessels.get(0).split())) + ")");
-        });
-        step("the split", 20, world -> {
-            boolean bothNow = !world.getEntitiesByClass(SmileEntity.class, player().getBoundingBox().expand(16.0),
-                    Entity::isAlive).isEmpty()
-                    && !world.getEntitiesByClass(WhiteSmileEntity.class, player().getBoundingBox().expand(16.0),
-                    Entity::isAlive).isEmpty();
-            check(bothNow, "it splits into Black Smile and White Smile");
-        });
-        step("after the first ritual", 200, world -> {
-        });
-        step("white help chapter", 5, world -> {
-            check(Chapter.byId(story().chapter) == Chapter.WHITE_HELP, "the story moves on to WHITE_HELP ("
-                    + Chapter.byId(story().chapter) + ")");
-            check(SmileRitualManager.running(world) == null, "the scene finished");
-        });
-
-        // ------------------------------------------------- white's requests
-        step("fragments", 40, world -> {
-            white = companion(world);
-            if (white == null) {
-                white = EncounterDirector.spawnWhite(world, player(), center.add(4, 0, 0), WhitePhase.SPECTRAL);
-            }
-            check(white != null, "White Smile is with the player");
-            if (white == null) {
-                return;
-            }
-            white.refreshPositionAndAngles(player().getX() + 3.0, player().getY(), player().getZ(), 0.0f, 0.0f);
-            float before = white.materialized();
-            for (int i = 0; i < 3; i++) {
-                player().setStackInHand(Hand.MAIN_HAND, new ItemStack(ModItems.PALE_FRAGMENT));
-                white.brain().onInteract(world, player(), Hand.MAIN_HAND);
-            }
-            check(story().whiteHelps == 3, "three fragments given (" + story().whiteHelps + ")");
-            check(white.materialized() > before + 0.5f, "its body thickens (" + round(before) + " -> "
-                    + round(white.materialized()) + ")");
-            check(story().whiteRequest == 1, "it asks to be shown home");
-        });
-        step("lead home", 60, world -> {
-            BlockPos home = player().getBlockPos().add(3, 0, 0);
-            player().setSpawnPoint(world.getRegistryKey(), home, 0.0f, true, false);
-            if (white != null) {
-                white.refreshPositionAndAngles(player().getX() + 2.0, player().getY(), player().getZ() + 1.0,
-                        0.0f, 0.0f);
-            }
-        });
-        step("village chapter", 5, world -> {
-            check(story().white.knowsHome, "White Smile now knows where the player lives");
-            check(Chapter.byId(story().chapter) == Chapter.VILLAGE, "the story moves to the village ("
-                    + Chapter.byId(story().chapter) + ")");
-            check(!world.getEntitiesByClass(ItemEntity.class, player().getBoundingBox().expand(4.0),
-                    item -> item.getStack().isOf(ModItems.RITUAL_THREAD)).isEmpty(), "two ritual threads lie at their feet");
-        });
-
-        // -------------------------------------------------------- village
-        step("villagers", 45, world -> {
-            VILLAGERS.clear();
-            for (int i = 0; i < 3; i++) {
-                VillagerEntity villager = EntityType.VILLAGER.create(world);
-                if (villager == null) {
-                    continue;
-                }
-                BlockPos at = center.add(-8 + i * 3, 0, -10);
-                villager.refreshPositionAndAngles(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
-                villager.initialize(world, world.getLocalDifficulty(at), SpawnReason.EVENT, null);
-                if (i < 2) {
-                    villager.setVillagerData(villager.getVillagerData().withProfession(VillagerProfession.FARMER));
-                }
-                villager.setAiDisabled(true);
-                world.spawnEntity(villager);
-                VILLAGERS.add(villager);
-            }
-        });
-        step("marked", 5, world -> {
-            check(story().marked.size() == 2, "two villagers are marked (" + story().marked.size() + ")");
-            boolean farmers = true;
-            for (String id : story().marked) {
-                Entity entity = world.getEntity(UUID.fromString(id));
-                if (!(entity instanceof VillagerEntity villager)
-                        || villager.getVillagerData().getProfession() != VillagerProfession.FARMER) {
-                    farmers = false;
-                }
-            }
-            check(farmers, "both of them farmers");
-        });
-        step("the thread", 5, world -> {
-            VillagerEntity first = marked(world, 0);
-            VillagerEntity other = unmarked(world);
-            if (other != null) {
-                int before = story().villageParts;
-                SmileVillage.useThreadForTest(world, player(), other);
-                check(story().villageParts == before, "the thread does nothing to an unmarked villager");
-            }
-            if (first == null) {
-                fail("no marked villager to use the thread on");
-                return;
-            }
-            SmileVillage.useThreadForTest(world, player(), first);
-            check(story().villageParts == 1, "the first part was taken");
-            check(first.isAlive(), "the villager is not killed");
-            check(SmileVillage.isHollow(first), "only hollowed");
-            check(first.hasStatusEffect(StatusEffects.SLOWNESS), "slow and quiet for a while");
-            check(!world.getEntitiesByClass(ItemEntity.class, first.getBoundingBox().expand(3.0),
-                    item -> item.getStack().isOf(ModItems.VILLAGER_BLOOD)
-                            || item.getStack().isOf(ModItems.VILLAGER_HEART)).isEmpty(), "and the part is on the ground");
-        });
-        step("a killing", 5, world -> {
-            VillagerEntity second = marked(world, 0);
-            if (second == null) {
-                fail("no second marked villager");
-                return;
-            }
-            int cruelty = story().white.cruelty;
-            SmileVillage.onKilled(world, player(), second);
-            second.discard();
-            check(story().villagersKilled == 1, "killing one is remembered");
-            check(story().white.cruelty == cruelty + 1, "White Smile noticed");
-            check(story().villageParts == 2, "the part still counts");
-        });
-        step("hollow recovers", 5, world -> {
-            SmileVillage.expireAllForTest();
-            SmileVillage.tick(world);
-            boolean recovered = true;
-            for (VillagerEntity villager : VILLAGERS) {
-                if (villager.isAlive() && SmileVillage.isHollow(villager)) {
-                    recovered = false;
-                }
-            }
-            check(recovered, "hollowed villagers come back to themselves");
-        });
-        step("to the bell", 60, world -> {
-            world.setBlockState(center.add(10, 0, -10), Blocks.BELL.getDefaultState(), Block.NOTIFY_ALL);
-            for (Item item : new Item[] {ModItems.VILLAGER_BLOOD, ModItems.VILLAGER_HEART}) {
-                player().getInventory().insertStack(new ItemStack(item));
-            }
-        });
-        step("bell chapter", 5, world -> {
-            check(Chapter.byId(story().chapter) == Chapter.BELL, "both parts in hand: the bell chapter ("
-                    + Chapter.byId(story().chapter) + ")");
-            check(story().bellBuilt, "a room was dug under the bell");
-            check(story().bellX == center.getX() + 10 && story().bellZ == center.getZ() - 10,
-                    "under the bell that was there, not somewhere else");
-            BlockPos chest = findChestWith(world, new BlockPos(story().bellX, story().bellY, story().bellZ),
-                    ModItems.FORGOTTEN_MAP);
-            check(chest != null, "a chest down there holds the forgotten map");
-            check(story().hasCaveTarget(), "and the place it leads to exists ("
-                    + story().caveX + " " + story().caveY + " " + story().caveZ + ")");
-        });
-
-        // -------------------------------------------------------- the map
-        step("the map", 60, world -> {
-            ItemStack map = ForgottenMapItem.unfold(world, story());
-            check(map.isOf(Items.FILLED_MAP), "unfolding it makes a real filled map");
-            check(ForgottenMapItem.isUnfolded(map), "marked as the forgotten map");
-            check(map.get(net.minecraft.component.DataComponentTypes.MAP_DECORATIONS) != null
-                            && !map.get(net.minecraft.component.DataComponentTypes.MAP_DECORATIONS).decorations().isEmpty(),
-                    "with a cross drawn on it");
-            player().getInventory().insertStack(map);
-        });
-        step("cave chapter", 5, world -> check(Chapter.byId(story().chapter) == Chapter.CAVE,
-                "holding the map: the cave chapter (" + Chapter.byId(story().chapter) + ")"));
-
-        // ------------------------------------------------- second ritual
-        step("wrong place", 5, world -> {
-            BlockPos altar = center.add(0, 0, 4);
-            player().setStackInHand(Hand.MAIN_HAND, new ItemStack(ModItems.BOUND_ESSENCE));
-            check(!SmileRitualManager.useAltar(world, player(), altar), "the second ritual refuses the wrong altar");
-        });
-        step("go to the cave", 60, world -> {
-            BlockPos cave = new BlockPos(story().caveX, story().caveY, story().caveZ);
-            forceAround(world, cave, 2);
-            teleport(cave.add(0, 0, -2), 0.0f);
-            white = companion(world);
-            if (white == null) {
-                white = EncounterDirector.spawnWhite(world, player(), cave.add(2, 0, -3), WhitePhase.SPECTRAL);
-            } else {
-                white.refreshPositionAndAngles(cave.getX() + 2.5, cave.getY(), cave.getZ() - 2.5, 0.0f, 0.0f);
-            }
-        });
-        step("second ritual", 300, world -> {
-            check(story().caveFound, "the cave was found");
-            check(SmileSenses.isUnderground(world, player().getBlockPos()), "deep underground");
-            BlockPos altar = new BlockPos(story().caveX, story().caveY, story().caveZ);
-            check(SmileRitualManager.circle(world, altar) >= 4, "the cave already has its circle");
-            boolean started = offerAll(world, altar, SmileRitualManager.needs("second"));
-            check(started, "the second ritual starts");
-        });
-        step("white made whole", 120, world -> {
-            WhiteSmileEntity whole = companion(world);
-            check(whole != null && whole.phase() == WhitePhase.COMPLETE, "White Smile is complete");
-            check(whole != null && whole.materialized() >= 0.99f, "fully materialized");
-        });
-        step("second summoning", 5, world -> check(Chapter.byId(story().chapter) == Chapter.SECOND_SUMMONING,
-                "the story reaches the second summoning (" + Chapter.byId(story().chapter) + ")"));
-
-        // ------------------------------------------------- betrayal & truth
-        step("betrayal", 25, world -> {
-            teleport(center, 0.0f);
-            story().sinceChapter = world.getTime() - 20L * 60L * 16L;
-        });
-        step("betrayal chapter", 25, world -> {
-            check(Chapter.byId(story().chapter) == Chapter.BETRAYAL, "after a while: BETRAYAL");
-            check(SmileDirector.whitePhaseFor(story()) == WhitePhase.TURNING, "White Smile is turning");
-            story().sinceChapter = world.getTime() - 20L * 60L * 13L;
-        });
-        step("it stops pretending", 25, world -> {
-            check(story().betrayal, "the betrayal happens");
-            check(HorrorStage.of(story()) == HorrorStage.BETRAYAL, "stage BETRAYAL");
-            story().sinceChapter = world.getTime() - 20L * 60L * 15L;
-        });
-        step("truth", 5, world -> {
-            check(Chapter.byId(story().chapter) == Chapter.TRUTH, "the conflict continues: TRUTH");
-            check(HorrorStage.of(story()) == HorrorStage.STALKING, "White Smile stalks (" + HorrorStage.of(story()) + ")");
-            check(SmileRitualManager.expected(story()).equals("seal"), "and the book can still be sealed");
-        });
-        step("guidance", 5, world -> {
-            check(BlackBrain.guideSpot(world, player()) != null, "Black Smile has somewhere to lead the player");
-        });
-        step("danger", 260, world -> {
-            SmileDirector.purge(player());
-            story().truthStartedAt = story().playTicks - 20L * 60L * 60L * 3L;
-            check(HorrorStage.of(story()) == HorrorStage.DANGER, "much later: DANGER");
-            healthBefore = player().getHealth();
-            white = EncounterDirector.spawnWhite(world, player(), center.add(0, 0, -2), WhitePhase.HOSTILE);
-            look(0.0f, 0.0f); // facing away from it
-        });
-        step("it reaches you", 5, world -> {
-            if (white != null) {
-                report("      white alive " + white.isAlive() + ", leaving " + white.isLeaving() + ", phase "
-                        + white.phase() + ", distance " + round(white.distanceTo(player())) + ", observed "
-                        + SmileSenses.isObservedBy(player(), white));
-            }
-            check(player().getHealth() < healthBefore, "in the dark stage White Smile can hurt the player ("
-                    + round(healthBefore) + " -> " + round(player().getHealth()) + ")");
-            check(story().white.strikes >= 1, "and remembers doing it");
-            SmileDirector.purge(player());
-            player().setHealth(player().getMaxHealth());
-        });
-
-        // ---------------------------------------------------------- seal
-        step("seal", 320, world -> {
-            BlockPos cave = new BlockPos(story().caveX, story().caveY, story().caveZ);
-            teleport(cave.add(0, 0, -2), 0.0f);
-            player().getInventory().insertStack(new ItemStack(ModItems.TORN_PAGE, 3));
-            boolean started = offerAll(world, cave, SmileRitualManager.needs("seal"));
-            check(started, "three torn pages, a relic and ash start the seal");
-        });
-        step("ending", 5, world -> {
-            check(story().ended, "the story ended");
-            check(story().ending == SmileChapterManager.ENDING_MARGINS,
-                    "a villager died on the way, so the ending is Margins (" + story().ending + ")");
-            check(Chapter.byId(story().chapter) == Chapter.FINAL, "chapter FINAL");
-            check(EncounterDirector.bodiesNear(world, player(), 64.0) == 0, "both of them are gone");
-        });
-        step("other endings", 5, world -> {
-            SmileStory s = new SmileStory();
-            check(SmileChapterManager.sealedEnding(s) == SmileChapterManager.ENDING_SEALED, "default: Sealed");
-            s.black.warnings = 4;
-            check(SmileChapterManager.sealedEnding(s) == SmileChapterManager.ENDING_UNDERSTOOD,
-                    "listened to Black and never struck it: Understood");
-            s.black.struck = 1;
-            check(SmileChapterManager.sealedEnding(s) == SmileChapterManager.ENDING_SEALED, "struck it once: Sealed");
-        });
-
         // ---------------------------------------------------- persistence
         step("save and reload", 5, world -> {
             BlockPos traced = center.add(2, 0, -4);
             SmileTraces.place(world, traced, Blocks.COBWEB.getDefaultState(), 20L * 60L);
             int traces = SmileTraces.size();
-            int chapter = story().chapter;
-            int ending = story().ending;
-            int conversations = story().white.conversations;
+            SmileDirector.setDay(player(), 8);
+            story().whiteArrived = true;
+            story().whiteArrivedDay = 5;
+            story().lastKilled = "cow";
+            story().sleeps = 3;
+            int days = story().daysLived;
             int warnings = story().black.warnings;
+            int heard = story().heard.size();
             SmileDirector.saveNow();
-            story().chapter = 0;
-            story().white.conversations = 0;
+            story().daysLived = 0;
+            story().whiteArrived = false;
+            story().lastKilled = "";
             SmileDirector.reloadFromDisk();
             check(Files.exists(server(world).getSavePath(net.minecraft.util.WorldSavePath.ROOT)
                     .resolve("thesmile_state.json")), "the state file exists");
-            check(story().chapter == chapter, "chapter survives a reload");
-            check(story().ending == ending, "the ending survives");
-            check(story().white.conversations == conversations, "White Smile's memory survives");
+            check(story().daysLived == days, "the days survive a reload (" + story().daysLived + ")");
+            check(story().whiteArrived && story().whiteArrivedDay == 5, "the white one is still here after it");
+            check("cow".equals(story().lastKilled) && story().sleeps == 3 && story().heard.size() == heard,
+                    "and so does everything they know about you");
             check(story().black.warnings == warnings, "Black Smile's memory survives");
             check(SmileTraces.size() == traces, "pending world changes survive (" + SmileTraces.size() + ")");
             SmileTraces.tick(world, true);
@@ -1024,14 +831,15 @@ public final class SmileQaHeadless {
             creeper.discard();
             threat = zombie;
             story().black.lastSpokeAt = 0L;
-            story().lastLine = "";
+            warningsBefore = story().black.warnings;
             black = EncounterDirector.spawnBlack(world, player(), center.add(0, 0, 15));
         });
         step("black steps out to warn", 120, world -> {
         });
         step("black warned about the zombie", 5, world -> {
-            check(story().lastLine.contains("BEHIND YOU"), "Black comes out of hiding on its own and says it (\""
-                    + story().lastLine + "\")");
+            check(story().black.warnings > warningsBefore, "Black comes out of hiding on its own to warn ("
+                    + (black == null ? "-" : black.brain().word()) + ")");
+            check(CHAT.isEmpty(), "with its hands, not in chat");
             if (threat != null) {
                 threat.discard();
                 threat = null;
@@ -1068,36 +876,27 @@ public final class SmileQaHeadless {
             SmileDirector.purge(player());
             white = EncounterDirector.spawnWhite(world, player(), center.add(2, 0, 2), WhitePhase.TURNING);
         });
-        step("white remembers", 5, world -> {
-            SmileDialogueManager.onChat(world, player(), "i will never trust you again");
-            check(story().white.quotes.contains("i will never trust you again"), "White keeps what the player says");
-            String line = white == null ? null : white.brain().quoteBack(world, player());
-            check(line != null && line.contains("never trust you"), "and says it back to them: " + line);
-            SmileDirector.purge(player());
+        step("white turning", 5, world -> {
             look(0.0f, 0.0f);
-            white = EncounterDirector.spawnWhite(world, player(), center.add(1, 0, -2), WhitePhase.COMPLETE);
+            SmileDirector.purge(player());
+            white = EncounterDirector.spawnWhite(world, player(), center.add(0, 0, -14), WhitePhase.TURNING);
+            look(0.0f, 70.0f); // looking at the ground: not watching it
         });
-        step("white at the corner of your eye", 100, world -> {
+        step("it comes while unwatched", 100, world -> {
         });
-        step("white placed", 5, world -> {
-            boolean corner = false;
-            String where = "gone";
-            if (white != null && white.isAlive()) {
-                Vec3d look = player().getRotationVec(1.0f);
-                Vec3d to = white.getPos().subtract(player().getPos());
-                Vec3d flat = new Vec3d(to.x, 0.0, to.z).normalize();
-                double dot = new Vec3d(look.x, 0.0, look.z).normalize().dotProduct(flat);
-                corner = dot > -0.35 && dot < 0.6 && to.horizontalLength() < 6.0;
-                where = String.format(Locale.ROOT, "%.0f degrees off, %.1f blocks",
-                        Math.toDegrees(Math.acos(MathHelper.clamp(dot, -1.0, 1.0))), to.horizontalLength());
-            }
-            check(corner, "whole, it stands at the edge of the player's sight (" + where + ")");
+        step("turning result", 5, world -> {
+            boolean closer = white == null || white.isRemoved() || white.distanceTo(player()) < 12.0;
+            check(closer, "every time you look away, it is closer ("
+                    + (white == null || white.isRemoved() ? "gone" : round(white.distanceTo(player())) + " blocks") + ")");
+            look(0.0f, 0.0f);
             SmileDirector.purge(player());
         });
         step("director timing", 400, world -> {
             SmileDirector.reset(player());
             SmileDirector.registerTestPlayer(player());
-            SmileChapterManager.jump(world, player(), Chapter.CAVE);
+            SmileDirector.setDay(player(), 6);
+            story().whiteArrived = true;
+            story().whiteArrivedDay = 5;
             SmileConfig.INSTANCE.enabled = true;
             SmileDirector.hurry(player());
             EncounterDirector.spawnBlack(world, player(), center.add(0, 0, 14));
@@ -1112,12 +911,12 @@ public final class SmileQaHeadless {
             report("      director: " + String.format(Locale.ROOT, "%.3f", ms) + " ms per tick over " + perfTicks
                     + " ticks, " + story().encounterCount + " encounters ran by themselves");
             EncounterDirector.Situation at = situation(world);
-            report("      paused: \"" + SmileDirector.inactiveReason(world, player()) + "\", running "
-                    + SmileRitualManager.running(world));
+            report("      paused: \"" + SmileDirector.inactiveReason(world, player()) + "\"");
             report("      tension " + round(story().tension) + ", stage " + at.stage() + ", last failure "
                     + EncounterDirector.lastFailure() + ", recent " + story().recentEncounters);
             check(ms < 1.0, "the director costs under a millisecond per tick");
             check(story().encounterCount >= 1, "and, left alone, it started something by itself");
+            check(story().encounterCount <= 3, "but not a flood of things (" + story().encounterCount + " in 20 s)");
             SmileConfig.INSTANCE.enabled = false;
             SmileDirector.purge(player());
         });
@@ -1143,6 +942,7 @@ public final class SmileQaHeadless {
                 awt = true;
             }
             check(!awt, "no desktop-only Java (java.awt / ImageIO) in the client code: phone Java runtimes lack it");
+            check(CHAT.isEmpty(), "over the whole run, neither of them wrote a single line in chat (" + CHAT + ")");
         });
     }
 
@@ -1195,7 +995,11 @@ public final class SmileQaHeadless {
         ClientConnection connection = new ClientConnection(NetworkSide.SERVERBOUND) {
             @Override
             public void send(Packet<?> packet) {
-                // a player with nobody on the other end: every packet is dropped
+                // A player with nobody on the other end: every packet is dropped,
+                // except that chat is noted, because there should never be any.
+                if (packet instanceof GameMessageS2CPacket message && !message.overlay()) {
+                    CHAT.add(message.content().getString());
+                }
             }
         };
         fake.networkHandler = new ServerPlayNetworkHandler(server, connection, fake,
@@ -1212,7 +1016,6 @@ public final class SmileQaHeadless {
         teleport(center, 0.0f);
         SmileDirector.reset(fake);
         SmileDirector.registerTestPlayer(fake);
-        story().bookPlaced = true; // the book test turns it back on
         pass("setup: arena at " + center.toShortString() + ", night=" + !world.isDay());
     }
 
@@ -1262,97 +1065,26 @@ public final class SmileQaHeadless {
         }
     }
 
-    private static void circle(ServerWorld world, BlockPos altar) {
-        for (Direction side : Direction.Type.HORIZONTAL) {
-            world.setBlockState(altar.offset(side, 2), ModBlocks.RITUAL_STONE.getDefaultState(), Block.NOTIFY_ALL);
-        }
-    }
-
-    /** Lays every needed item on the altar by hand, one at a time. True if the ritual began. */
-    private static String bookText(ItemStack book) {
-        StringBuilder builder = new StringBuilder();
-        WrittenBookContentComponent content = book.get(DataComponentTypes.WRITTEN_BOOK_CONTENT);
-        if (content != null) {
-            for (RawFilteredPair<Text> page : content.pages()) {
-                builder.append(page.raw().getString()).append('\n');
-            }
-        }
-        return builder.toString();
-    }
-
-    private static boolean recipeUses(ServerWorld world, String path, Item... items) {
-        return world.getRecipeManager().get(TheSmile.id(path)).map(entry -> {
-            for (Item item : items) {
-                boolean found = false;
-                for (Ingredient ingredient : entry.value().getIngredients()) {
-                    if (ingredient.test(new ItemStack(item))) {
-                        found = true;
-                    }
-                }
-                if (!found) {
-                    return false;
-                }
-            }
-            return true;
-        }).orElse(false);
-    }
-
-    private static boolean offerAll(ServerWorld world, BlockPos altar, Map<Item, Integer> needs) {
-        for (Map.Entry<Item, Integer> entry : needs.entrySet()) {
-            for (int i = 0; i < entry.getValue(); i++) {
-                player().setStackInHand(Hand.MAIN_HAND, new ItemStack(entry.getKey()));
-                SmileRitualManager.useAltar(world, player(), altar);
-            }
-        }
-        player().setStackInHand(Hand.MAIN_HAND, ItemStack.EMPTY);
-        return SmileRitualManager.running(world) != null;
-    }
-
     @Nullable
-    private static WhiteSmileEntity companion(ServerWorld world) {
-        for (WhiteSmileEntity candidate : world.getEntitiesByClass(WhiteSmileEntity.class,
-                player().getBoundingBox().expand(96.0), Entity::isAlive)) {
-            if (!candidate.brain().isVisitor() && !candidate.isLeaving()) {
-                return candidate;
+    private static WhiteSmileEntity nearestWhite(ServerWorld world) {
+        WhiteSmileEntity best = null;
+        for (WhiteSmileEntity entity : world.getEntitiesByClass(WhiteSmileEntity.class,
+                player().getBoundingBox().expand(64.0), e -> e.isAlive() && !e.isLeaving())) {
+            if (best == null || entity.distanceTo(player()) < best.distanceTo(player())) {
+                best = entity;
             }
         }
-        return null;
+        return best;
     }
 
+    /** A sign near the player that says this, or null. */
     @Nullable
-    private static VillagerEntity marked(ServerWorld world, int which) {
-        int seen = 0;
-        for (String id : story().marked) {
-            Entity entity = world.getEntity(UUID.fromString(id));
-            if (entity instanceof VillagerEntity villager && villager.isAlive()) {
-                if (seen++ == which) {
-                    return villager;
-                }
-            }
-        }
-        return null;
-    }
-
-    @Nullable
-    private static VillagerEntity unmarked(ServerWorld world) {
-        for (VillagerEntity villager : VILLAGERS) {
-            if (villager.isAlive() && !story().marked.contains(villager.getUuidAsString())) {
-                return villager;
-            }
-        }
-        return null;
-    }
-
-    @Nullable
-    private static BlockPos findChestWith(ServerWorld world, BlockPos around, Item item) {
-        for (BlockPos pos : BlockPos.iterate(around.add(-6, -16, -6), around.add(6, 0, 6))) {
-            BlockEntity entity = world.getBlockEntity(pos);
-            if (entity instanceof Inventory inventory) {
-                for (int i = 0; i < inventory.size(); i++) {
-                    if (inventory.getStack(i).isOf(item)) {
-                        return pos.toImmutable();
-                    }
-                }
+    private static BlockPos findSign(ServerWorld world, String text) {
+        for (BlockPos pos : BlockPos.iterate(player().getBlockPos().add(-20, -6, -20),
+                player().getBlockPos().add(20, 6, 20))) {
+            if (world.getBlockEntity(pos) instanceof net.minecraft.block.entity.SignBlockEntity
+                    && SmileSigns.read(world, pos).toLowerCase(Locale.ROOT).contains(text)) {
+                return pos.toImmutable();
             }
         }
         return null;

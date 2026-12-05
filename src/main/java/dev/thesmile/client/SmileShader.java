@@ -200,8 +200,8 @@ public final class SmileShader {
         int flags = SmileClientState.flags();
         float wantDread = SmileGrade.dread(SmileClientState.presence(), SmileClientState.stage(),
                 (flags & (PresencePayload.WHITE_NEAR | PresencePayload.BLACK_NEAR)) != 0);
-        float wantBlood = SmileGrade.blood((flags & PresencePayload.RITUAL) != 0,
-                (flags & PresencePayload.RED_NIGHT) != 0, 1.0f - day, SmileCinematics.kind());
+        float wantBlood = SmileGrade.blood((flags & PresencePayload.RED_NIGHT) != 0, 1.0f - day,
+                SmileCinematics.kind());
         dread += (wantDread - dread) * 0.03f;
         blood += (wantBlood - blood) * 0.02f;
         return new float[]{day, golden, dread, blood};

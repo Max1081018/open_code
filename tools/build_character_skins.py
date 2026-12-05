@@ -2,11 +2,11 @@
 """
 Paints every character texture for THE SMILE from the two reference images.
 
-All skins use the vanilla 64x64 player layout, painted at 2x (128x128) so the
-face can carry the reference details (fang notches, the red halo around Black
-Smile's eyes) while the model's UVs stay exactly the vanilla player UVs.
-Minecraft normalises UVs by the declared 64x64 size, so a 128x128 image simply
-renders at twice the detail.
+All skins use the vanilla 64x64 player layout, painted at 4x (256x256) so the
+face can carry the reference details (thin fang lines, the red halo around
+Black Smile's eyes) while the model's UVs stay exactly the vanilla player UVs.
+Minecraft normalises UVs by the declared 64x64 size, so a 256x256 image simply
+renders at four times the detail.
 
 Run from the repository root:  python3 tools/build_character_skins.py
 """
@@ -18,7 +18,7 @@ ROOT = os.path.join(os.path.dirname(__file__), "..", "src", "main", "resources",
                     "assets", "thesmile", "textures")
 ENTITY = os.path.join(ROOT, "entity")
 PARTICLE = os.path.join(ROOT, "particle")
-S = 2  # pixels per skin pixel
+S = 4  # pixels per skin pixel (256x256 skins: 32x32 on the face)
 
 # (u, v, w, h, d) of every cuboid in the vanilla player layout, in 64-space.
 BASE = {
@@ -92,58 +92,67 @@ def black_body(rng):
     return fn
 
 
+# Black Smile's grin, traced from the reference picture at 32x32 on the face:
+# a corner raised at each side, a stepped curve down, a solid lower band, and
+# two thin fang lines where the side teeth meet the middle ones.
+GRIN_32 = {
+    23: [(4, 5), (26, 27)],
+    24: [(4, 5), (26, 27)],
+    25: [(5, 7), (24, 26)],
+    26: [(6, 8), (23, 25)],
+    27: [(6, 11), (20, 25)],
+    28: [(6, 11), (13, 18), (20, 25)],
+    29: [(8, 23)],
+    30: [(8, 23)],
+    31: [(9, 22)],
+}
+# Eyes: 3x4 red at these columns, rows 14-17, with a dark-red halo round them.
+EYES_32 = (8, 20)
+
+
 def black_face_cells(variant):
     """Returns {(x, y) hi-res: colour} for the front of the head."""
     out = {}
-    eye_core = (226, 22, 18, 255)
-    eye_hot = (255, 96, 74, 255)
-    halo1 = (112, 6, 6, 255)
-    halo2 = (54, 2, 3, 255)
-    grin = (238, 238, 232, 255)
-    grin_low = (196, 196, 190, 255)
-    gap = (14, 12, 14, 255)
+    k = S * 8 // 32  # hi-res pixels per 32-grid pixel
+    eye_core = (200, 14, 12, 255)
+    eye_hot = (255, 70, 52, 255)
+    halo1 = (96, 4, 5, 255)
+    halo2 = (40, 1, 2, 255)
+    grin = (242, 242, 236, 255)
+    grin_edge = (206, 204, 198, 255)
 
-    # Eyes: one 8-grid cell each, at columns 2 and 5, row 3, with a halo
-    # that bleeds sideways the way the reference glow does.
+    def put(x, y, c):
+        for dx in range(k):
+            for dy in range(k):
+                out[(x * k + dx, y * k + dy)] = c
+
     if variant in ("red", "white"):
-        for col in (2, 5):
-            for hx in (-2, -1, 2, 3):
-                for hy in (0, 1):
-                    out[(col * S + hx, 3 * S + hy)] = halo2 if hx in (-2, 3) else halo1
-            for hy in (-1, 2):
-                for hx in (0, 1):
-                    out[(col * S + hx, 3 * S + hy)] = halo2
-            core = eye_core if variant == "red" else (236, 230, 226, 255)
-            hot = eye_hot if variant == "red" else (255, 255, 255, 255)
-            for dx in range(S):
-                for dy in range(S):
-                    out[(col * S + dx, 3 * S + dy)] = core
-            out[(col * S, 3 * S)] = hot
+        core = eye_core if variant == "red" else (238, 234, 230, 255)
+        hot = eye_hot if variant == "red" else (255, 255, 255, 255)
+        for ex in EYES_32:
+            # The glow bleeds sideways more than up and down, as in the picture.
+            for x in range(ex - 2, ex + 5):
+                for y in range(13, 19):
+                    dx = 0 if ex <= x <= ex + 2 else min(abs(x - ex), abs(x - ex - 2))
+                    dy = 0 if 14 <= y <= 17 else 1
+                    if dx == 1 and dy == 0 or dx == 0 and dy == 1:
+                        put(x, y, halo1)
+                    elif dx == 2 and dy == 0 or dx == 1 and dy == 1:
+                        put(x, y, halo2)
+            for x in range(ex, ex + 3):
+                for y in range(14, 18):
+                    put(x, y, core)
+            put(ex, 14, hot)
     elif variant == "blink":
-        for col in (2, 5):
-            for hx in (-1, 0, 1, 2):
-                out[(col * S + hx, 3 * S + 1)] = halo1 if hx in (-1, 2) else eye_core
+        for ex in EYES_32:
+            for x in range(ex - 1, ex + 4):
+                put(x, 16, halo1 if x in (ex - 1, ex + 3) else eye_core)
 
-    # The grin, traced from the reference at the texture's full resolution
-    # (16x16 on the face): a single white crescent - one raised point at each
-    # corner, a stepped curve down, a solid lower band - with two thin fangs of
-    # darkness hanging into the band from the open mouth above it. No second
-    # row of teeth, no grey seam: the reference has neither.
     if variant != "blank":
-        grin_rows = {
-            10: [(2, 2), (13, 13)],
-            11: [(3, 5), (10, 12)],
-            12: [(4, 11)],
-            13: [(5, 10)],
-        }
-        for y, spans in grin_rows.items():
+        for y, spans in GRIN_32.items():
             for x0, x1 in spans:
                 for x in range(x0, x1 + 1):
-                    out[(x, y)] = grin
-        # The open mouth above the band stays dark, and two fangs of it hang
-        # down into the teeth.
-        out[(6, 12)] = gap
-        out[(9, 12)] = gap
+                    put(x, y, grin_edge if y == 31 else grin)
     return out
 
 
@@ -189,23 +198,23 @@ def paint_black(variant, emissive=False):
             if part == "head":
                 if f == "front":
                     # Keep the face clear; fur only at the very top edge.
-                    if fy < 2 and rng.random() < 0.55:
+                    if fy < S and rng.random() < 0.55:
                         return rgba(9, 9, 11)
                     return None
                 if f == "top":
                     return rgba(13, 13, 15) if rng.random() < 0.25 else None
-                if fy < 3 or edge < 2:
+                if fy < 3 * S // 2 or edge < S:
                     return rgba(10, 10, 12) if rng.random() < 0.5 else None
                 return None
             if f in ("top", "bottom"):
                 return None
             chance = 0.0
-            if edge < 2:
+            if edge < S:
                 chance = 0.45
-            if bottom < 3:
+            if bottom < 3 * S // 2:
                 chance = max(chance, 0.5)
             # Long tatters hanging from sleeves and the hem of the body.
-            if part in ("body", "right_arm", "left_arm") and bottom < 6 and fx % 3 == 1:
+            if part in ("body", "right_arm", "left_arm") and bottom < 3 * S and (fx // (S // 2)) % 3 == 1:
                 chance = max(chance, 0.7)
             if chance and rng.random() < chance:
                 v = 7 + rng.randint(0, 5)
@@ -265,8 +274,8 @@ def paint_white(phase):
     if phase in ("turning", "hostile"):
         crng = random.Random(42)
         for _ in range(9 if phase == "hostile" else 4):
-            x, y = crng.randint(0, 15), crng.randint(0, 23)
-            for _ in range(crng.randint(4, 9)):
+            x, y = crng.randint(0, 8 * S - 1), crng.randint(0, 12 * S - 1)
+            for _ in range(crng.randint(2 * S, 5 * S)):
                 cracks.add((x, y))
                 x += crng.choice((-1, 0, 1))
                 y += 1
@@ -318,48 +327,6 @@ def paint_white_emissive(phase):
 
 
 # --------------------------------------------------------------------------
-# The vessel: one body, two heads, for the first summoning
-# --------------------------------------------------------------------------
-
-def paint_vessel(black, white):
-    img = black.copy()
-    # Clear the black outer layers: the vessel is drawn without them.
-    for box in OUTER.values():
-        u, v, w, h, d = box
-        for x in range(u * S, (u + 2 * d + 2 * w) * S):
-            for y in range(v * S, (v + d + h) * S):
-                img.putpixel((x, y), (0, 0, 0, 0))
-    # Second head (uses the hat slot) is the white one.
-    u, v, w, h, d = BASE["head"]
-    for x in range(0, 32 * S):
-        for y in range(0, 16 * S):
-            img.putpixel((32 * S + x, y), white.getpixel((x, y)))
-    # Left arm and leg are white.
-    for part in ("left_arm", "left_leg"):
-        u, v, w, h, d = BASE[part]
-        for x in range(u * S, (u + 2 * d + 2 * w) * S):
-            for y in range(v * S, (v + d + h) * S):
-                img.putpixel((x, y), white.getpixel((x, y)))
-    # The body is split down the middle with a ragged seam.
-    rng = random.Random(5)
-    u, v, w, h, d = BASE["body"]
-    for x in range(u * S, (u + 2 * d + 2 * w) * S):
-        for y in range(v * S, (v + d + h) * S):
-            local = x - u * S
-            # From the middle of the front, around the left side, to the middle
-            # of the back: the character's left half is the white one.
-            front_mid = (d + w // 2) * S + rng.randint(-1, 1)
-            back_mid = (2 * d + w + w // 2) * S + rng.randint(-1, 1)
-            if front_mid <= local < back_mid:
-                c = white.getpixel((x, y))
-                img.putpixel((x, y), c)
-    return img
-
-
-# --------------------------------------------------------------------------
-# Particles
-# --------------------------------------------------------------------------
-
 def soft_blob(size, radius, colour, alpha):
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     c = (size - 1) / 2.0
@@ -385,19 +352,6 @@ def particles():
             img.putpixel((x, y), (v, v, v + 2, 230))
             img.putpixel((min(7, x + 1), y), (v, v, v, 150))
         img.save(os.path.join(PARTICLE, f"void_ash_{i}.png"))
-    glyphs = [
-        ["..#..", ".###.", "#.#.#", "..#..", ".#.#."],
-        ["#...#", ".#.#.", "..#..", ".#.#.", "#...#"],
-        [".###.", "#...#", "#.#.#", "#...#", ".###."],
-        ["#.#.#", "#.#.#", ".###.", "..#..", "..#.."],
-    ]
-    for i, g in enumerate(glyphs):
-        img = Image.new("RGBA", (8, 8), (0, 0, 0, 0))
-        for y, row in enumerate(g):
-            for x, ch in enumerate(row):
-                if ch == "#":
-                    img.putpixel((x + 1, y + 1), (255, 236, 230, 255))
-        img.save(os.path.join(PARTICLE, f"ritual_glyph_{i}.png"))
 
 
 def main():
@@ -413,7 +367,6 @@ def main():
         white[phase] = paint_white(phase)
         white[phase].save(os.path.join(ENTITY, f"white_smile_{phase}.png"))
         paint_white_emissive(phase).save(os.path.join(ENTITY, f"white_smile_{phase}_glow.png"))
-    paint_vessel(black["red"], white["spectral"]).save(os.path.join(ENTITY, "vessel.png"))
     particles()
     print("skins written to", os.path.abspath(ENTITY))
 
