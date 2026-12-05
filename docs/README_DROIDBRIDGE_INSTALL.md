@@ -31,8 +31,8 @@ no APK.
    already in the world, and it gets worse day by day. The white one does not
    come for the first few in-game days.
 5. Optional: to see THE SMILE in a **Mods** list (with its icon) and change its
-   settings in game, also add **Mod Menu for 1.21.1** (`modmenu-11.0.x.jar`,
-   from Modrinth) to the same `mods` folder. Then: **Mods → THE SMILE →
+   settings in game, also add **Mod Menu for 1.21.1** to the same `mods`
+   folder. A copy is in the ZIP: `optional/modmenu-11.0.3.jar`. Then: **Mods → THE SMILE →
    Configure**. Without it, the settings are in `config/thesmile.json`.
 
 Optional check, with cheats on: `/give @s thesmile:smile_spawn_egg`, and

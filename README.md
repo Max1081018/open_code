@@ -34,8 +34,9 @@ Output: `build/libs/thesmile-1.0.0.jar` (code, skins, sounds, shader). Use
 1. Install Fabric for 1.21.1.
 2. Put `thesmile-1.0.0.jar` and Fabric API in `.minecraft/mods/`.
 3. Optional: add **[Mod Menu](https://modrinth.com/mod/modmenu)** for 1.21.1
-   (`modmenu-11.0.x`). It gives the title screen a **Mods** button, where THE
-   SMILE shows with its icon, description and a **Configure** button.
+   (`modmenu-11.0.x`; a copy is in the download ZIP under `optional/`). It gives
+   the title screen a **Mods** button, where THE SMILE shows with its icon,
+   description and a **Configure** button.
 4. Start a world and play. A few seconds after you join, a sign stands in front
    of you: that is how you know it is running.
 
