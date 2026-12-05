@@ -109,6 +109,20 @@ public final class SmileIllusions {
         return list == null ? 0 : list.size();
     }
 
+    /** For the tests: the sounds waiting to play, soonest first, as (event id, position). */
+    public static List<Map.Entry<String, Vec3d>> queuedSounds(World world) {
+        List<Map.Entry<String, Vec3d>> out = new ArrayList<>();
+        List<Queued> list = QUEUED.get(world);
+        if (list != null) {
+            List<Queued> sorted = new ArrayList<>(list);
+            sorted.sort((a, b) -> Long.compare(a.due(), b.due()));
+            for (Queued queued : sorted) {
+                out.add(Map.entry(queued.event().getId().toString(), queued.pos()));
+            }
+        }
+        return out;
+    }
+
     public static void clear(World world) {
         QUEUED.remove(world);
         TOGGLES.remove(world);
@@ -153,6 +167,12 @@ public final class SmileIllusions {
     /** One sound, queued, at a point. */
     public static void soundAt(ServerWorld world, Vec3d pos, SoundEvent sound, float volume, float pitch, int delay) {
         queue(world, delay, pos, sound, volume * SmileConfig.INSTANCE.volume, pitch, SoundCategory.AMBIENT);
+    }
+
+    /** One sound, queued, at a point, in a chosen volume category (steps go with the player's own). */
+    public static void soundAt(ServerWorld world, Vec3d pos, SoundEvent sound, float volume, float pitch, int delay,
+                               SoundCategory category) {
+        queue(world, delay, pos, sound, volume * SmileConfig.INSTANCE.volume, pitch, category);
     }
 
     /** The legacy scattered steps: a few, from one spot, not approaching. */

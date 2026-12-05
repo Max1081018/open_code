@@ -13,6 +13,7 @@ import dev.thesmile.registry.ModParticles;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.Entity;
 import net.minecraft.server.MinecraftServer;
@@ -240,6 +241,85 @@ public final class SmileQaClient {
         });
         step("shot welcome turned", 30, (w, p) -> shot(p, "32_welcome_changed"));
         step("unwelcome", 5, (w, p) -> SmileTraces.tick(w, true));
+        // The animals all stop and look at the same spot behind you.
+        step("stare", 10, (w, p) -> {
+            clear();
+            w.setTimeOfDay(13000);
+            p.teleport(w, origin.getX() + 0.5, origin.getY(), origin.getZ() + 0.5, 0.0f, 4.0f);
+            faceHead(p, 0.0f);
+            int[][] at = {{-4, 7}, {-1, 9}, {2, 6}, {5, 8}};
+            float[] yaws = {90.0f, 250.0f, 30.0f, 300.0f};
+            for (int i = 0; i < at.length; i++) {
+                net.minecraft.entity.passive.CowEntity cow = net.minecraft.entity.EntityType.COW.create(w);
+                if (cow != null) {
+                    cow.refreshPositionAndAngles(origin.getX() + 0.5 + at[i][0], origin.getY(), origin.getZ() + 0.5 + at[i][1],
+                            yaws[i], 0.0f);
+                    cow.setHeadYaw(yaws[i]);
+                    cow.setBodyYaw(yaws[i]);
+                    w.spawnEntity(cow);
+                    cast.add(cow);
+                }
+            }
+        });
+        step("stare starts", 5, (w, p) -> report("animals stare: " + SmileTricks.stare(w, p)));
+        step("shot stare", 90, (w, p) -> shot(p, "33_animals_stare"));
+        step("unstare", 5, (w, p) -> {
+            SmileTricks.forget(p.getUuid());
+            clear();
+        });
+        // Walking home at night: something is already standing at the door.
+        step("door", 10, (w, p) -> {
+            clear();
+            w.setTimeOfDay(14200);
+            BlockPos wall = origin.add(0, 0, 17);
+            for (int dx = -4; dx <= 4; dx++) {
+                for (int dy = 0; dy < 4; dy++) {
+                    w.setBlockState(wall.add(dx, dy, 0), Blocks.SPRUCE_PLANKS.getDefaultState());
+                }
+            }
+            BlockState lower = Blocks.SPRUCE_DOOR.getDefaultState().with(net.minecraft.block.DoorBlock.FACING,
+                    net.minecraft.util.math.Direction.NORTH);
+            w.setBlockState(wall, lower.with(net.minecraft.block.DoorBlock.HALF,
+                    net.minecraft.block.enums.DoubleBlockHalf.LOWER));
+            w.setBlockState(wall.up(), lower.with(net.minecraft.block.DoorBlock.HALF,
+                    net.minecraft.block.enums.DoubleBlockHalf.UPPER));
+            w.setBlockState(wall.add(-2, 2, -1), Blocks.WALL_TORCH.getDefaultState().with(
+                    net.minecraft.block.WallTorchBlock.FACING, net.minecraft.util.math.Direction.NORTH));
+            p.teleport(w, origin.getX() + 0.5, origin.getY(), origin.getZ() + 0.5, 0.0f, 2.0f);
+            faceHead(p, 0.0f);
+            SmileEntity black = EncounterDirector.spawnBlack(w, p, wall.north());
+            if (black != null) {
+                pose(black, p);
+                black.setFace(FaceState.RED);
+                cast.add(black);
+            }
+        });
+        step("shot door", 50, (w, p) -> shot(p, "34_at_the_door"));
+        step("undoor", 5, (w, p) -> {
+            clear();
+            BlockPos wall = origin.add(0, 0, 17);
+            for (int dx = -4; dx <= 4; dx++) {
+                for (int dy = 0; dy < 4; dy++) {
+                    w.setBlockState(wall.add(dx, dy, 0), Blocks.AIR.getDefaultState());
+                }
+            }
+            w.setBlockState(wall.add(-2, 2, -1), Blocks.AIR.getDefaultState());
+        });
+        // A chest opening by itself.
+        step("chest", 10, (w, p) -> {
+            w.setTimeOfDay(13000);
+            BlockPos box = origin.add(0, 0, 4);
+            w.setBlockState(box, Blocks.CHEST.getDefaultState().with(net.minecraft.block.ChestBlock.FACING,
+                    net.minecraft.util.math.Direction.NORTH));
+            p.teleport(w, origin.getX() + 0.5, origin.getY(), origin.getZ() + 0.5, 0.0f, 22.0f);
+            faceHead(p, 0.0f);
+        });
+        step("chest opens", 5, (w, p) -> report("chest lid: " + SmileTricks.lid(w, p, origin.add(0, 0, 4))));
+        step("shot chest", 14, (w, p) -> shot(p, "35_chest_opens"));
+        step("unchest", 70, (w, p) -> {
+            SmileTricks.forget(p.getUuid());
+            w.setBlockState(origin.add(0, 0, 4), Blocks.AIR.getDefaultState());
+        });
         // The mod in Mod Menu's list, and its settings screen.
         step("mods screen", 10, (w, p) -> shot(p, "screen:mods"));
         step("config screen", 60, (w, p) -> shot(p, "screen:config"));

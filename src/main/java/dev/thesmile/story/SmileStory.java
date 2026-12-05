@@ -80,6 +80,18 @@ public final class SmileStory {
     public List<String> written = new ArrayList<>();
     /** The day of the last red night the player was warned about (-1: none). */
     public long redNightAnnounced = -1;
+    /**
+     * encounter name -> 0..1, how often this player reacted to it (spun round,
+     * ran, stopped dead). The director leans on what works on this person.
+     */
+    public Map<String, Float> reactions = new HashMap<>();
+    /** The day sleep was last refused ("there are monsters nearby", with none in sight). */
+    public int lastNoSleepDay = -10;
+    /** The chest they last opened; it is the one that opens by itself. */
+    public boolean hasChest;
+    public int chestX;
+    public int chestY;
+    public int chestZ;
 
     /** Black Smile's view of the player. */
     public static final class BlackMemory {
@@ -121,6 +133,17 @@ public final class SmileStory {
         this.encounterCount++;
     }
 
+    /** How well this encounter has worked on this player: 0.5 until it has been tried. */
+    public float reaction(String encounter) {
+        return this.reactions.getOrDefault(encounter, 0.5f);
+    }
+
+    /** Remembers whether the player reacted, as a running average that favours recent nights. */
+    public void noteReaction(String encounter, boolean reacted) {
+        float before = this.reaction(encounter);
+        this.reactions.put(encounter, before * 0.65f + (reacted ? 0.35f : 0.0f));
+    }
+
     public void noteHeard(String text) {
         this.heard.add(text);
         while (this.heard.size() > 16) {
@@ -140,6 +163,7 @@ public final class SmileStory {
         if (this.black == null) this.black = new BlackMemory();
         if (this.white == null) this.white = new WhiteMemory();
         if (this.encounterLast == null) this.encounterLast = new HashMap<>();
+        if (this.reactions == null) this.reactions = new HashMap<>();
         if (this.recentEncounters == null) this.recentEncounters = new ArrayList<>();
         if (this.heard == null) this.heard = new ArrayList<>();
         if (this.written == null) this.written = new ArrayList<>();

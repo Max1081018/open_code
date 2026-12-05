@@ -26,6 +26,7 @@ dependencies {
 }
 
 loom {
+	accessWidenerPath = file("src/main/resources/thesmile.accesswidener")
     runs {
         client {
             // The verification VM has 4 GB in total; keep the client modest.

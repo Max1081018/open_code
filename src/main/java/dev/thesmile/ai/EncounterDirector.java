@@ -103,7 +103,15 @@ public final class EncounterDirector {
         /** Turn round: it is right behind you, closer than anything should be. */
         BEHIND_YOU(HorrorStage.WARNINGS, 14400, 6),
         /** The torches near the player go out, one after another. They come back. */
-        LIGHTS_OUT(HorrorStage.CLOSER, 18000, 6);
+        LIGHTS_OUT(HorrorStage.CLOSER, 18000, 6),
+        /** Footsteps behind them that copy theirs, on the same ground. They stop, it takes one more step. */
+        ECHO_STEPS(HorrorStage.UNCERTAINTY, 7200, 9),
+        /** The animals all stop and look at the same place behind them. Look there and they look at you. */
+        ANIMALS_STARE(HorrorStage.DISTANT, 9600, 8),
+        /** A chest opens by itself behind their back, and shuts the moment they look. */
+        CHEST_LID(HorrorStage.ENVIRONMENT, 14400, 7),
+        /** Walking home at night: one of them is already standing at the door. */
+        AT_THE_DOOR(HorrorStage.DISTANT, 24000, 8);
 
         private final HorrorStage minimum;
         private final long cooldown;
@@ -179,6 +187,11 @@ public final class EncounterDirector {
         if (since < gap) {
             return false;
         }
+        // Back turned, head in a chest: if it was nearly time anyway, it is time now.
+        if (inContainer(situation.player()) && situation.stage().atLeast(HorrorStage.WARNINGS)
+                && story.tension >= 0.5f * (0.6f - 0.03f * situation.stage().level())) {
+            return true;
+        }
         // Too long without anything, and it is dark: something small, now.
         if (since > maxGap(situation) && (situation.dark() || situation.night())) {
             return true;
@@ -245,9 +258,53 @@ public final class EncounterDirector {
             if (encounter == Encounter.BLACK_WARNING && PlayerModel.threat(s.world(), s.player()) != null) {
                 score *= 4.0f;
             }
+            score *= timing(encounter, s);
+            // What has worked on this player before, they get more of.
+            score *= 0.7f + 0.6f * s.story().reaction(encounter.name());
             scores.put(encounter, score * encounter.weight);
         }
         return scores;
+    }
+
+    /** Things that happen behind the player's back. */
+    static boolean fromBehind(Encounter e) {
+        return e == Encounter.FOOTSTEPS_BEHIND || e == Encounter.BREATH_BEHIND || e == Encounter.BEHIND_YOU
+                || e == Encounter.ECHO_STEPS || e == Encounter.CHEST_LID;
+    }
+
+    /** Things that happen where the player is looking. */
+    static boolean inFront(Encounter e) {
+        return e == Encounter.PEEK || e == Encounter.MIRROR || e == Encounter.SILHOUETTE_TREES
+                || e == Encounter.TUNNEL_END || e == Encounter.ANIMALS_STARE || e == Encounter.AT_THE_DOOR;
+    }
+
+    /**
+     * Picks its moment the way a person would. Someone who keeps spinning round
+     * to check behind them gets things in front of them instead, where they are
+     * already looking; someone who never checks gets them from behind. Someone
+     * with a chest open, head down in it, has their back to the room.
+     */
+    static float timing(Encounter e, Situation s) {
+        return timing(e, PlayerModel.of(s.player()).paranoia(), inContainer(s.player()));
+    }
+
+    static float timing(Encounter e, float paranoia, boolean inContainer) {
+        float factor = 1.0f;
+        if (fromBehind(e)) {
+            factor *= paranoia >= 3.0f ? 0.5f : paranoia < 1.0f ? 1.3f : 1.0f;
+        } else if (inFront(e)) {
+            factor *= paranoia >= 3.0f ? 1.6f : 1.0f;
+        }
+        if (inContainer) {
+            factor *= e == Encounter.BEHIND_YOU ? 4.0f : e == Encounter.KNOCKING || e == Encounter.BREATH_BEHIND
+                    ? 1.5f : 0.6f;
+        }
+        return factor;
+    }
+
+    /** In a chest, a furnace, a crafting table: their eyes are on the screen. */
+    static boolean inContainer(ServerPlayerEntity player) {
+        return player.currentScreenHandler != player.playerScreenHandler;
     }
 
     private static float applicable(Encounter e, Situation s) {
@@ -275,6 +332,12 @@ public final class EncounterDirector {
             case MIRROR -> !s.underground() && !s.sheltered() ? (s.night() ? 1.1f : 0.7f) : 0.0f;
             case BEHIND_YOU -> s.dark() && s.health() > 0.4f ? 1.0f : 0.0f;
             case LIGHTS_OUT -> whiteExists && s.night() && (s.sheltered() || s.nearHome()) ? 1.2f : 0.0f;
+            case ECHO_STEPS -> !PlayerModel.of(s.player()).moving() || inContainer(s.player()) ? 0.0f
+                    : s.dark() || s.night() ? 1.3f : 0.35f;
+            case ANIMALS_STARE -> !s.underground() && SmileTricks.starers(s.world(), s.player()).size() >= 2
+                    ? (s.night() ? 1.4f : 0.9f) : 0.0f;
+            case CHEST_LID -> (s.sheltered() || s.nearHome()) && !inContainer(s.player()) ? 1.1f : 0.0f;
+            case AT_THE_DOOR -> s.night() && headingHome(s) ? 1.8f : 0.0f;
         };
     }
 
@@ -329,7 +392,8 @@ public final class EncounterDirector {
     private static boolean stage(Encounter e, Situation s) {
         if (bodyNearby(s) && e != Encounter.DOOR_AJAR && e != Encounter.FOOTSTEPS_BEHIND
                 && e != Encounter.DIGGING && e != Encounter.BREATH_BEHIND && e != Encounter.KNOCKING
-                && e != Encounter.SIGN_AT_PLACE && e != Encounter.HOME_CHANGED && e != Encounter.LIGHTS_OUT) {
+                && e != Encounter.SIGN_AT_PLACE && e != Encounter.HOME_CHANGED && e != Encounter.LIGHTS_OUT
+                && e != Encounter.ECHO_STEPS && e != Encounter.ANIMALS_STARE && e != Encounter.CHEST_LID) {
             lastFailure = e + ": one of them is already here";
             return false;
         }
@@ -345,15 +409,7 @@ public final class EncounterDirector {
                         late ? ModSounds.WHITE_STEP : ModSounds.BLACK_STEP);
                 yield true;
             }
-            case DIGGING -> {
-                Vec3d origin = s.player().getPos().add((s.random().nextDouble() - 0.5) * 24.0,
-                        -3.0 - s.random().nextDouble() * 6.0, (s.random().nextDouble() - 0.5) * 24.0);
-                for (int i = 0; i < 5; i++) {
-                    SmileIllusions.soundAt(s.world(), origin, ModSounds.DIG_FAR, 0.6f,
-                            0.9f + s.random().nextFloat() * 0.15f, 10 + i * 18 + s.random().nextInt(6));
-                }
-                yield true;
-            }
+            case DIGGING -> digging(s);
             case TUNNEL_END -> watcherAt(s, SmileSenses.findAlongLook(s.world(), s.player(), 14.0, 36.0),
                     "not looking down a tunnel");
             case SIGN_AT_PLACE -> sign(s);
@@ -372,7 +428,136 @@ public final class EncounterDirector {
             case MIRROR -> mirror(s);
             case BEHIND_YOU -> behindYou(s);
             case LIGHTS_OUT -> lightsOut(s);
+            case ECHO_STEPS -> {
+                boolean started = SmileTricks.echo(s.world(), s.player(), late);
+                if (!started) {
+                    lastFailure = "ECHO_STEPS: something else is already going on";
+                }
+                yield started;
+            }
+            case ANIMALS_STARE -> {
+                boolean started = SmileTricks.stare(s.world(), s.player());
+                if (!started) {
+                    lastFailure = "ANIMALS_STARE: not two animals near, one of them in sight";
+                }
+                yield started;
+            }
+            case CHEST_LID -> {
+                BlockPos remembered = s.story().hasChest
+                        ? new BlockPos(s.story().chestX, s.story().chestY, s.story().chestZ) : null;
+                boolean started = SmileTricks.lid(s.world(), s.player(), remembered);
+                if (!started) {
+                    lastFailure = "CHEST_LID: no closed chest near";
+                }
+                yield started;
+            }
+            case AT_THE_DOOR -> atTheDoor(s);
         };
+    }
+
+    /**
+     * Digging in the rock nearby. If they have been mining, it is the sound of
+     * the block they were breaking, at their pace, and each block it breaks is
+     * one block nearer to them.
+     */
+    private static boolean digging(Situation s) {
+        ServerWorld world = s.world();
+        BlockState mined = PlayerModel.of(s.player()).minedRecently(s.now());
+        double angle = s.random().nextDouble() * Math.PI * 2.0;
+        Vec3d direction = new Vec3d(Math.cos(angle), 0.0, Math.sin(angle));
+        Vec3d start = s.player().getPos().add(direction.multiply(9.0 + s.random().nextDouble() * 3.0))
+                .add(0.0, (s.random().nextDouble() - 0.3) * 4.0, 0.0);
+        if (mined == null || mined.isAir()) {
+            for (int i = 0; i < 5; i++) {
+                SmileIllusions.soundAt(world, start, ModSounds.DIG_FAR, 0.6f,
+                        0.9f + s.random().nextFloat() * 0.15f, 10 + i * 18 + s.random().nextInt(6));
+            }
+            return true;
+        }
+        net.minecraft.sound.BlockSoundGroup group = mined.getSoundGroup();
+        int blocks = 3 + s.random().nextInt(2);
+        int delay = 10;
+        for (int b = 0; b < blocks; b++) {
+            Vec3d at = start.subtract(direction.multiply(b * 1.0));
+            int hits = 4 + s.random().nextInt(3);
+            for (int h = 0; h < hits; h++) {
+                SmileIllusions.soundAt(world, at, group.getHitSound(), 0.45f, group.getPitch() * 0.5f, delay,
+                        net.minecraft.sound.SoundCategory.BLOCKS);
+                delay += 4 + s.random().nextInt(2);
+            }
+            SmileIllusions.soundAt(world, at, group.getBreakSound(), 0.7f, group.getPitch() * 0.8f, delay,
+                    net.minecraft.sound.SoundCategory.BLOCKS);
+            delay += 18 + s.random().nextInt(14);
+        }
+        return true;
+    }
+
+    /** They are out at night, walking towards home, and not far now. */
+    static boolean headingHome(Situation s) {
+        if (s.home() == null || s.homeDistance() < 24.0 || s.homeDistance() > 80.0 || s.underground()) {
+            return false;
+        }
+        PlayerModel model = PlayerModel.of(s.player());
+        if (!model.moving()) {
+            return false;
+        }
+        Vec3d velocity = model.velocity().normalize();
+        Vec3d toHome = Vec3d.ofCenter(s.home()).subtract(s.player().getPos()).multiply(1.0, 0.0, 1.0).normalize();
+        return velocity.dotProduct(toHome) > 0.8;
+    }
+
+    /**
+     * Walking home in the dark, they see it before they get there: standing at
+     * their door, facing them, waiting. Gone by the time they arrive.
+     */
+    private static boolean atTheDoor(Situation s) {
+        BlockPos home = s.home();
+        if (home == null || !headingHome(s)) {
+            lastFailure = "AT_THE_DOOR: not on the way home";
+            return false;
+        }
+        ServerWorld world = s.world();
+        BlockPos spot = null;
+        for (BlockPos pos : BlockPos.iterateOutwards(home, 10, 4, 10)) {
+            BlockState state = world.getBlockState(pos);
+            if (!(state.getBlock() instanceof DoorBlock)
+                    || state.get(Properties.DOUBLE_BLOCK_HALF) != net.minecraft.block.enums.DoubleBlockHalf.LOWER) {
+                continue;
+            }
+            // Just outside it: of the two sides of the door, the one nearer the player.
+            net.minecraft.util.math.Direction facing = state.get(DoorBlock.FACING);
+            BlockPos a = pos.offset(facing);
+            BlockPos b = pos.offset(facing.getOpposite());
+            BlockPos outside = a.getSquaredDistance(s.player().getBlockPos()) < b.getSquaredDistance(s.player().getBlockPos())
+                    ? a : b;
+            if (standable(world, outside)) {
+                spot = outside.toImmutable();
+                break;
+            }
+        }
+        if (spot == null) {
+            BlockPos floor = SmileSenses.floorAt(world, home.getX(), home.getZ(), home.getY() + 2, false);
+            if (floor != null && standable(world, floor)) {
+                spot = floor;
+            }
+        }
+        if (spot == null || !world.isChunkLoaded(spot.getX() >> 4, spot.getZ() >> 4)) {
+            lastFailure = "AT_THE_DOOR: nowhere to stand at home";
+            return false;
+        }
+        boolean white = s.whiteHere() && s.random().nextInt(3) > 0;
+        SmileBodyEntity body = white ? spawnWhiteVisitor(s, spot) : spawnBlack(s, spot);
+        if (body == null) {
+            return false;
+        }
+        if (body instanceof SmileEntity black) {
+            black.brain().setMode(BlackBrain.Mode.WATCH);
+            black.brain().setFeintAllowed(false);
+            black.setFace(FaceState.RED);
+        }
+        body.faceTowards(s.player().getEyePos());
+        body.vanishAfter(20 * 60);
+        return true;
     }
 
     /**

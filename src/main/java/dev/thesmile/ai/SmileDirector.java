@@ -12,6 +12,7 @@ import dev.thesmile.entity.WhitePhase;
 import dev.thesmile.entity.WhiteSmileEntity;
 import dev.thesmile.net.CinematicPayload;
 import dev.thesmile.net.PresencePayload;
+import dev.thesmile.registry.ModSounds;
 import dev.thesmile.story.SmileStory;
 import net.fabricmc.fabric.api.entity.event.v1.EntitySleepEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
@@ -91,6 +92,10 @@ public final class SmileDirector {
         /** The welcome sign, while it stands and has not changed yet. */
         @Nullable
         SmileWelcome.Watch welcome;
+        /** The last encounter, while it is still being seen whether the player reacted to it. */
+        String watching = "";
+        long watchingSince;
+        boolean reacted;
     }
 
     public static void init() {
@@ -112,19 +117,29 @@ public final class SmileDirector {
         ServerPlayConnectionEvents.DISCONNECT.register((handler, minecraftServer) -> {
             SESSIONS.remove(handler.getPlayer().getUuid());
             PlayerModel.forget(handler.getPlayer().getUuid());
+            SmileTricks.forget(handler.getPlayer().getUuid());
         });
 
         PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
             if (player instanceof ServerPlayerEntity serverPlayer && world instanceof ServerWorld serverWorld) {
                 places(serverPlayer).mine(pos);
-                PlayerModel.of(serverPlayer).noteMined(serverWorld.getTime());
+                PlayerModel.of(serverPlayer).noteMined(serverWorld.getTime(), state);
             }
         });
 
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
-            if (!world.isClient() && hand == Hand.MAIN_HAND && player instanceof ServerPlayerEntity serverPlayer
-                    && player.getStackInHand(hand).getItem() instanceof BlockItem) {
-                places(serverPlayer).build(hitResult.getBlockPos().offset(hitResult.getSide()));
+            if (!world.isClient() && hand == Hand.MAIN_HAND && player instanceof ServerPlayerEntity serverPlayer) {
+                BlockPos used = hitResult.getBlockPos();
+                if (world.getBlockState(used).getBlock() instanceof net.minecraft.block.ChestBlock && !player.isSneaking()) {
+                    // The chest they keep things in. It is the one that opens by itself later.
+                    SmileStory story = story(serverPlayer);
+                    story.hasChest = true;
+                    story.chestX = used.getX();
+                    story.chestY = used.getY();
+                    story.chestZ = used.getZ();
+                } else if (player.getStackInHand(hand).getItem() instanceof BlockItem) {
+                    places(serverPlayer).build(used.offset(hitResult.getSide()));
+                }
             }
             return ActionResult.PASS;
         });
@@ -155,6 +170,15 @@ public final class SmileDirector {
                 story.lastKilled = killedName(entity.getType());
             }
         }));
+
+        // Late on, some nights, the bed says there are monsters nearby. There are none you can see.
+        EntitySleepEvents.ALLOW_SLEEPING.register((sleeper, sleepingPos) -> {
+            if (sleeper instanceof ServerPlayerEntity player && player.getEntityWorld() instanceof ServerWorld world
+                    && refuseSleep(world, player, sleepingPos)) {
+                return net.minecraft.entity.player.PlayerEntity.SleepFailureReason.NOT_SAFE;
+            }
+            return null;
+        });
 
         EntitySleepEvents.STOP_SLEEPING.register((entity, bed) -> Safe.run("bed", () -> {
             if (entity instanceof ServerPlayerEntity player && player.getEntityWorld() instanceof ServerWorld world) {
@@ -201,6 +225,7 @@ public final class SmileDirector {
         long now = world.getTime();
         story.playTicks++;
         PlayerModel.of(player).observe(player, now);
+        Safe.run("tricks", () -> SmileTricks.tick(world, player));
         if (session.glitchTicks > 0) {
             session.glitchTicks--;
         }
@@ -225,11 +250,13 @@ public final class SmileDirector {
                     RedNight.announce(world, player, story);
                 }
                 beats(world, player, story, session, now);
+                judgeReaction(player, story, session, now);
                 EncounterDirector.Situation situation = EncounterDirector.read(world, player, story);
                 if (EncounterDirector.pace(situation)) {
                     EncounterDirector.Encounter encounter = EncounterDirector.run(situation);
                     if (encounter != null) {
                         glitch(player, 2);
+                        watchReaction(session, story, encounter.name(), now);
                         if (SmileConfig.INSTANCE.debug) {
                             TheSmile.LOGGER.info("[THE SMILE] encounter {} for {}", encounter,
                                     player.getName().getString());
@@ -248,6 +275,71 @@ public final class SmileDirector {
             ServerPlayNetworking.send(player, new PresencePayload(presence, session.glitchTicks, presence > 0.42f,
                     HorrorStage.of(story).level(), flags(world, player, story)));
         }
+    }
+
+    /** Starts watching whether this encounter gets a reaction out of the player. */
+    private static void watchReaction(Session session, SmileStory story, String encounter, long now) {
+        if (!session.watching.isEmpty()) {
+            story.noteReaction(session.watching, session.reacted);
+        }
+        session.watching = encounter;
+        session.watchingSince = now;
+        session.reacted = false;
+    }
+
+    /**
+     * Did it work? Spinning round, breaking into a run, or freezing where they
+     * stood in the twelve seconds after something happened all count. What works
+     * on this player is what they get more of.
+     */
+    private static void judgeReaction(ServerPlayerEntity player, SmileStory story, Session session, long now) {
+        if (session.watching.isEmpty()) {
+            return;
+        }
+        PlayerModel model = PlayerModel.of(player);
+        long since = now - session.watchingSince;
+        if (since > 10 && (model.lastTurnAt() > session.watchingSince || player.isSprinting()
+                || since > 60 && model.stillFor(now) > 50 && model.stillFor(now) < since)) {
+            session.reacted = true;
+        }
+        if (since > 240) {
+            story.noteReaction(session.watching, session.reacted);
+            session.watching = "";
+        }
+    }
+
+    /**
+     * Once the white one is close (CLOSER or later), about one bedtime in three,
+     * never two nights running: "You may not rest now, there are monsters
+     * nearby". There are none. Something steps outside. The next try works.
+     */
+    static boolean refuseSleep(ServerWorld world, ServerPlayerEntity player, BlockPos bed) {
+        if (!SmileConfig.INSTANCE.enabled || TEST_PLAYERS.containsKey(player.getUuid())) {
+            return false;
+        }
+        SmileStory story = story(player);
+        if (!sleepRefusable(story) || world.getRandom().nextInt(3) != 0 || !inactiveReason(world, player).isEmpty()) {
+            return false;
+        }
+        return refuseSleepNow(world, player, bed);
+    }
+
+    /** Late enough, and not in the last three days. Public for the tests. */
+    public static boolean sleepRefusable(SmileStory story) {
+        return HorrorStage.of(story).atLeast(HorrorStage.CLOSER) && story.daysLived - story.lastNoSleepDay >= 3;
+    }
+
+    /** The refusal itself, without the dice. Public for the tests. */
+    public static boolean refuseSleepNow(ServerWorld world, ServerPlayerEntity player, BlockPos bed) {
+        SmileStory story = story(player);
+        story.lastNoSleepDay = story.daysLived;
+        Vec3d outside = SmileSenses.behind(player, 5.0, 0.0, world.getRandom());
+        SmileIllusions.soundAt(world, outside, story.whiteArrived ? ModSounds.WHITE_STEP : ModSounds.BLACK_STEP,
+                0.45f, 0.9f, 30);
+        SmileIllusions.soundAt(world, outside, story.whiteArrived ? ModSounds.WHITE_STEP : ModSounds.BLACK_STEP,
+                0.4f, 0.88f, 44);
+        story.noteEncounter("NO_SLEEP", world.getTime());
+        return true;
     }
 
     /** A few seconds after joining: a sign in front of them, so they know it is running. */

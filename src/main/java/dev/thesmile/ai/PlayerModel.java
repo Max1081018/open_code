@@ -1,5 +1,7 @@
 package dev.thesmile.ai;
 
+import net.minecraft.block.BlockState;
+
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.mob.CreeperEntity;
 import net.minecraft.entity.mob.HostileEntity;
@@ -49,6 +51,11 @@ public final class PlayerModel {
     private long lastTurnAt = Long.MIN_VALUE / 2;
     private long stillSince;
     private long lastMinedAt = Long.MIN_VALUE / 2;
+    /** The last block they broke, so the digging in the rock can sound like theirs. */
+    @Nullable
+    private BlockState lastMined;
+    /** Blocks broken in the current run of digging (a pause of ten seconds ends a run). */
+    private int minedRun;
 
     /** Package-private so the test harness can feed one a made-up path. */
     PlayerModel() {
@@ -106,7 +113,31 @@ public final class PlayerModel {
     }
 
     public void noteMined(long now) {
+        this.noteMined(now, null);
+    }
+
+    public void noteMined(long now, @Nullable BlockState state) {
+        this.minedRun = now - this.lastMinedAt > 200 ? 1 : this.minedRun + 1;
         this.lastMinedAt = now;
+        if (state != null) {
+            this.lastMined = state;
+        }
+    }
+
+    /** What they broke last, if they broke anything in the last minute. */
+    @Nullable
+    public BlockState minedRecently(long now) {
+        return now - this.lastMinedAt <= 1200 ? this.lastMined : null;
+    }
+
+    /** How many blocks in a row they have broken, pausing less than ten seconds between. */
+    public int minedRun(long now) {
+        return now - this.lastMinedAt > 200 ? 0 : this.minedRun;
+    }
+
+    /** World time of the last time they spun round. */
+    public long lastTurnAt() {
+        return this.lastTurnAt;
     }
 
     // ------------------------------------------------------------ conclusions

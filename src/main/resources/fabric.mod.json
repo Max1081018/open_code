@@ -3,7 +3,7 @@
   "id": "thesmile",
   "version": "${version}",
   "name": "THE SMILE",
-  "description": "They are already here. A creepypasta horror mod: two of them live in your world from the first time you join and get worse as the days go by. Black Smile watches and warns you on signs. White Smile comes late, on its own night, and every time you look away it is closer. No summoning, no voices, no jump-scare spam: real recorded sounds, dark nights like an old recording, and a director that knows where you sleep.",
+  "description": "There are two of them in your world now. The black one is trying to help you. The white one isn't. Gets worse every night.",
   "authors": [
     "THE SMILE"
   ],
@@ -11,6 +11,7 @@
   "license": "MIT",
   "icon": "assets/thesmile/icon.png",
   "environment": "*",
+  "accessWidener": "thesmile.accesswidener",
   "entrypoints": {
     "main": [
       "dev.thesmile.TheSmile"

@@ -45,48 +45,47 @@ public final class SmileConfigScreen extends Screen {
 
         // ---- left: the haunting
         addDrawableChild(toggle(left, top, "Haunting", c.enabled,
-                "Both of them, every encounter, the signs and the sounds. Off: the mod sleeps.",
+                "Turns the whole mod on or off.",
                 v -> SmileConfig.INSTANCE.enabled = v));
         addDrawableChild(slider(left, top + ROW, (c.intensity - 0.25) / 2.75,
                 v -> {
                     float i = (float) (0.25 + v * 2.75);
-                    String word = i < 0.7f ? "patient" : i < 1.4f ? "normal" : i < 2.2f ? "cruel" : "relentless";
+                    String word = i < 0.7f ? "slow" : i < 1.4f ? "normal" : i < 2.2f ? "fast" : "very fast";
                     return Text.literal("Intensity: " + String.format(java.util.Locale.ROOT, "%.1f", i) + "x (" + word + ")");
                 },
                 v -> SmileConfig.INSTANCE.intensity = (float) (0.25 + v * 2.75),
-                "How fast it gets worse. Days and minutes played both count; this scales them."));
+                "How fast it gets worse."));
         addDrawableChild(toggle(left, top + ROW * 2, "Red nights", c.redNights,
-                "From day 3, about one night in four the moon is wrong.",
+                "Some nights the moon goes red. Those nights are worse.",
                 v -> SmileConfig.INSTANCE.redNights = v));
         addDrawableChild(toggle(left, top + ROW * 3, "Screen effects", c.hudEffects,
-                "Dark edges when it is near, faint static, and the rare face in the corner of your eye.",
+                "Dark edges and static when one of them is close.",
                 v -> SmileConfig.INSTANCE.hudEffects = v));
         addDrawableChild(toggle(left, top + ROW * 4, "Welcome sign", c.welcomeSign,
-                "A sign in front of you when you join a world, so you know it is running.",
+                "The sign you get when you join a world.",
                 v -> SmileConfig.INSTANCE.welcomeSign = v));
 
         // ---- right: the look and the sound
-        addDrawableChild(toggle(right, top, "Night colour grade", c.shader,
-                "Sunny mornings; nights like an old recording, cold and grainy, torchlight warm.",
+        addDrawableChild(toggle(right, top, "Night filter", c.shader,
+                "Darker, grainier nights. Turn it off if your game lags.",
                 v -> SmileConfig.INSTANCE.shader = v));
         addDrawableChild(slider(right, top + ROW, c.shaderStrength,
-                v -> Text.literal("Grade strength: " + Math.round(v * 100) + "%"),
+                v -> Text.literal("Filter strength: " + Math.round(v * 100) + "%"),
                 v -> SmileConfig.INSTANCE.shaderStrength = (float) v,
-                "How strong the colour grade is. The phone night look is not affected."));
-        addDrawableChild(toggle(right, top + ROW * 2, "Grade on phones", c.shaderOnMobile,
-                "Off by default: some phone graphics drivers crash on post shaders. "
-                        + "Nights still get a safe darker look without it.",
+                "How strong the night filter is."));
+        addDrawableChild(toggle(right, top + ROW * 2, "Filter on phones", c.shaderOnMobile,
+                "Off by default because it crashes some phones. Nights still get darker without it.",
                 v -> SmileConfig.INSTANCE.shaderOnMobile = v));
         addDrawableChild(slider(right, top + ROW * 3, c.volume / 2.0,
                 v -> Text.literal("Sound volume: " + Math.round(v * 200) + "%"),
                 v -> SmileConfig.INSTANCE.volume = (float) (v * 2.0),
-                "Loudness of every sound the mod makes, on top of Minecraft's own volume."));
+                "Volume of the mod's own sounds."));
         addDrawableChild(ButtonWidget.builder(Text.literal("Reset to defaults"), button -> {
                     SmileConfig.resetToDefaults();
                     clearAndInit();
                 })
                 .dimensions(right, top + ROW * 4, COLUMN, 20)
-                .tooltip(Tooltip.of(Text.literal("Every setting back to how the mod ships.")))
+                .tooltip(Tooltip.of(Text.literal("Puts every setting back to default.")))
                 .build());
 
         addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, button -> close())

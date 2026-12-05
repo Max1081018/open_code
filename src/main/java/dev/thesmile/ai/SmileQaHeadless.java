@@ -10,6 +10,7 @@ import dev.thesmile.entity.WhitePhase;
 import dev.thesmile.entity.WhiteSmileEntity;
 import dev.thesmile.registry.ModSounds;
 import dev.thesmile.story.SmileStory;
+import net.fabricmc.fabric.api.entity.event.v1.EntitySleepEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.block.Block;
@@ -103,6 +104,13 @@ public final class SmileQaHeadless {
     /** Every chat line the server tried to send the test player. There must be none. */
     private static final List<String> CHAT = new ArrayList<>();
     private static BlockPos signAt = BlockPos.ORIGIN;
+    private static double echoStartDistance;
+    private static int echoSteps;
+    private static final List<net.minecraft.entity.passive.CowEntity> COWS = new ArrayList<>();
+    private static final List<Vec3d> cowMarks = new ArrayList<>();
+    private static BlockPos chest = BlockPos.ORIGIN;
+    @Nullable
+    private static BlockPos savedSpawn;
 
     private record Step(String name, int waitAfter, Consumer<ServerWorld> action) {
     }
@@ -872,6 +880,259 @@ public final class SmileQaHeadless {
         });
 
         // ---------------------------------------------------- persistence
+        // ------------------------------------------- things that react to you
+        step("echo steps", 0, world -> {
+            SmileDirector.purge(player());
+            SmileTricks.forget(player().getUuid());
+            teleport(center.add(0, 0, -12), 0.0f);
+            player().setOnGround(true);
+            story().encounterLast.clear();
+            boolean ok = EncounterDirector.force(situation(world), EncounterDirector.Encounter.ECHO_STEPS);
+            check(ok, "ECHO_STEPS ran" + (ok ? "" : " (" + EncounterDirector.lastFailure() + ")"));
+            echoStartDistance = SmileTricks.echoDistance(player());
+        });
+        for (int i = 0; i < 20; i++) {
+            step("walk " + i, 0, world -> {
+                Vec3d next = player().getPos().add(0.0, 0.0, 0.5);
+                player().refreshPositionAndAngles(next.x, next.y, next.z, 0.0f, 0.0f);
+                look(0.0f, 0.0f);
+                player().setOnGround(true);
+            });
+        }
+        step("echo result", 12, world -> {
+            int steps = SmileTricks.echoSteps(player());
+            check(steps >= 5 && steps <= 7, "a step behind them for each of theirs (10 blocks walked: " + steps
+                    + " steps, one every 1.67 blocks like their own)");
+            Vec3d at = SmileTricks.echoLastStep(player());
+            check(at != null && at.z < player().getZ() - 2.0, "the steps come from behind them");
+            String sound = at == null ? "-" : SmileTricks.Echo.stepSound(world, at, player()).getId().toString();
+            check(sound.equals("minecraft:block.stone.step"), "on the ground they walk on, so it sounds like a person ("
+                    + sound + ")");
+            check(SmileTricks.echoDistance(player()) < echoStartDistance, String.format(Locale.ROOT,
+                    "a little closer with every step (%.1f -> %.1f blocks)", echoStartDistance,
+                    SmileTricks.echoDistance(player())));
+            echoSteps = steps;
+        });
+        step("they stop", 0, world -> {
+            int now = SmileTricks.echoSteps(player());
+            check(now == echoSteps + 1, "they stop walking; it takes one more step (" + echoSteps + " -> " + now + ")");
+            look(180.0f, 0.0f);
+        });
+        step("they turn round", 3, world -> {
+        });
+        step("echo gone", 0, world -> check(SmileTricks.echoSteps(player()) == -1,
+                "they turn round: nothing there, and the steps stop"));
+
+        step("animals stare", 0, world -> {
+            SmileTricks.forget(player().getUuid());
+            SmileDirector.purge(player());
+            teleport(center, 0.0f);
+            COWS.clear();
+            for (int i = 0; i < 3; i++) {
+                net.minecraft.entity.passive.CowEntity cow = EntityType.COW.create(world);
+                if (cow == null) {
+                    continue;
+                }
+                cow.refreshPositionAndAngles(center.getX() + 0.5 + (i - 1) * 3.0, center.getY(), center.getZ() + 7.5,
+                        90.0f, 0.0f);
+                cow.setHeadYaw(90.0f);
+                world.spawnEntity(cow);
+                COWS.add(cow);
+            }
+        });
+        step("stare begins", 60, world -> {
+            story().encounterLast.clear();
+            boolean ok = EncounterDirector.force(situation(world), EncounterDirector.Encounter.ANIMALS_STARE);
+            check(ok, "ANIMALS_STARE ran" + (ok ? "" : " (" + EncounterDirector.lastFailure() + ")"));
+            Vec3d target = SmileTricks.stareTarget(player());
+            check(target != null && target.z < player().getZ() - 4.0, "they will look at a spot behind the player");
+            cowMarks.clear();
+            for (net.minecraft.entity.passive.CowEntity cow : COWS) {
+                cowMarks.add(cow.getPos());
+            }
+        });
+        step("they all look", 25, world -> {
+            Vec3d target = SmileTricks.stareTarget(player());
+            int looking = 0;
+            double moved = 0.0;
+            StringBuilder yaws = new StringBuilder();
+            for (int i = 0; i < COWS.size(); i++) {
+                net.minecraft.entity.passive.CowEntity cow = COWS.get(i);
+                if (target != null && headToward(cow, target) < 30.0f) {
+                    looking++;
+                }
+                moved = Math.max(moved, cow.getPos().distanceTo(cowMarks.get(i)));
+                yaws.append(target == null ? "-" : Math.round(headToward(cow, target))).append(' ');
+            }
+            check(looking == COWS.size() && COWS.size() == 3, "all three cows turned their heads to the same spot ("
+                    + looking + "/3, off by " + yaws.toString().trim() + " degrees)");
+            check(moved < 0.6, "and stood still to do it (moved at most " + round(moved) + " blocks)");
+            look(180.0f, 0.0f); // the player turns to see what they are looking at
+        });
+        step("they look at you", 40, world -> {
+            check(SmileTricks.stareCaught(player()), "the player looked where the cows were looking");
+            int looking = 0;
+            for (net.minecraft.entity.passive.CowEntity cow : COWS) {
+                if (headToward(cow, player().getEyePos()) < 35.0f) {
+                    looking++;
+                }
+            }
+            check(looking == COWS.size(), "every head turned to the player instead (" + looking + "/3)");
+        });
+        step("animals let go", 0, world -> {
+            check(SmileTricks.stareTarget(player()) == null, "a moment later it is over");
+            boolean leftover = false;
+            for (net.minecraft.entity.passive.CowEntity cow : COWS) {
+                leftover |= cow.goalSelector.getGoals().stream()
+                        .anyMatch(goal -> goal.getGoal() instanceof SmileTricks.StareGoal);
+                cow.discard();
+            }
+            check(!leftover, "and the cows are cows again (no goal left behind on them)");
+            COWS.clear();
+        });
+
+        step("chest lid", 20, world -> {
+            teleport(center, 0.0f);
+            chest = center.add(0, 0, -5);
+            world.setBlockState(chest, Blocks.CHEST.getDefaultState(), Block.NOTIFY_ALL);
+            if (world.getBlockEntity(chest) instanceof net.minecraft.block.entity.ChestBlockEntity box) {
+                box.setStack(0, new ItemStack(Items.BREAD, 3));
+            }
+            story().hasChest = false;
+            story().encounterLast.clear();
+            boolean ok = EncounterDirector.force(situation(world), EncounterDirector.Encounter.CHEST_LID);
+            check(ok, "CHEST_LID ran" + (ok ? "" : " (" + EncounterDirector.lastFailure() + ")"));
+            check(chest.equals(SmileTricks.openLid(player())), "the chest behind them opens by itself");
+        });
+        step("lid waits", 6, world -> {
+            check(chest.equals(SmileTricks.openLid(player())), "and stays open while their back is turned");
+            look(180.0f, 20.0f);
+        });
+        step("lid shut", 5, world -> {
+            check(SmileTricks.openLid(player()) == null, "it shuts the moment they look at it");
+            boolean untouched = world.getBlockState(chest).isOf(Blocks.CHEST)
+                    && world.getBlockEntity(chest) instanceof net.minecraft.block.entity.ChestBlockEntity box
+                    && box.getStack(0).isOf(Items.BREAD) && box.getStack(0).getCount() == 3;
+            check(untouched, "the chest and what is in it are untouched");
+            world.setBlockState(chest, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+        });
+
+        step("at the door", 45, world -> {
+            SmileDirector.purge(player());
+            look(0.0f, 0.0f);
+            savedSpawn = player().getSpawnPointPosition();
+            door = center.add(0, 0, 18);
+            BlockState lower = Blocks.OAK_DOOR.getDefaultState().with(DoorBlock.FACING, Direction.NORTH);
+            world.setBlockState(door, lower.with(DoorBlock.HALF, DoubleBlockHalf.LOWER), Block.NOTIFY_ALL);
+            world.setBlockState(door.up(), lower.with(DoorBlock.HALF, DoubleBlockHalf.UPPER), Block.NOTIFY_ALL);
+            player().setSpawnPoint(world.getRegistryKey(), door.add(1, 0, 2), 0.0f, true, false);
+            teleport(center.add(0, 0, -14), 0.0f);
+        });
+        for (int i = 0; i < 12; i++) {
+            step("walk home " + i, 1, world -> {
+                Vec3d next = player().getPos().add(0.0, 0.0, 0.3);
+                player().refreshPositionAndAngles(next.x, next.y, next.z, 0.0f, 0.0f);
+                look(0.0f, 0.0f);
+            });
+        }
+        step("waiting at the door", 5, world -> {
+            EncounterDirector.Situation at = situation(world);
+            check(EncounterDirector.headingHome(at), "walking home, at night, " + round(at.homeDistance())
+                    + " blocks out: it knows where they are going");
+            story().encounterLast.clear();
+            boolean ok = EncounterDirector.force(at, EncounterDirector.Encounter.AT_THE_DOOR);
+            check(ok, "AT_THE_DOOR ran" + (ok ? "" : " (" + EncounterDirector.lastFailure() + ")"));
+            SmileBodyEntity body = null;
+            for (SmileBodyEntity entity : world.getEntitiesByClass(SmileBodyEntity.class,
+                    player().getBoundingBox().expand(64.0), e -> e.isAlive() && !e.isLeaving())) {
+                body = entity;
+            }
+            double fromDoor = body == null ? -1 : body.getPos().distanceTo(Vec3d.ofBottomCenter(door));
+            check(body != null && fromDoor < 1.6, "one of them is standing at their door ("
+                    + round(fromDoor) + " blocks from it)");
+            check(body != null && body.getZ() < door.getZ(), "on the outside, the side they are coming from");
+        });
+        step("door cleared", 0, world -> {
+            SmileDirector.purge(player());
+            world.setBlockState(door.up(), Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+            world.setBlockState(door, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+            player().setSpawnPoint(world.getRegistryKey(), savedSpawn, 0.0f, true, false);
+            teleport(center, 0.0f);
+        });
+
+        step("digging towards you", 5, world -> {
+            // They were mining deepslate five seconds ago.
+            PlayerModel.of(player()).noteMined(world.getTime() - 100, Blocks.DEEPSLATE.getDefaultState());
+            int before = SmileIllusions.queuedSounds(world).size();
+            story().encounterLast.clear();
+            boolean ok = EncounterDirector.force(situation(world), EncounterDirector.Encounter.DIGGING);
+            check(ok, "DIGGING ran" + (ok ? "" : " (" + EncounterDirector.lastFailure() + ")"));
+            int hits = 0;
+            List<Vec3d> breaks = new ArrayList<>();
+            List<Map.Entry<String, Vec3d>> queued = SmileIllusions.queuedSounds(world);
+            for (Map.Entry<String, Vec3d> entry : queued) {
+                if (entry.getKey().equals("minecraft:block.deepslate.hit")) {
+                    hits++;
+                } else if (entry.getKey().equals("minecraft:block.deepslate.break")) {
+                    breaks.add(entry.getValue());
+                }
+            }
+            check(hits >= 12 && breaks.size() >= 3, "it digs through what they were digging (deepslate: "
+                    + hits + " hits, " + breaks.size() + " blocks broken; " + (queued.size() - before) + " sounds)");
+            double first = breaks.isEmpty() ? 0 : breaks.get(0).distanceTo(player().getPos());
+            double last = breaks.isEmpty() ? 0 : breaks.get(breaks.size() - 1).distanceTo(player().getPos());
+            check(last < first - 1.5, String.format(Locale.ROOT,
+                    "and each block it breaks is nearer to them (%.1f -> %.1f blocks)", first, last));
+        });
+
+        step("no rest tonight", 5, world -> {
+            SmileStory st = story();
+            int day = st.daysLived;
+            long played = st.playTicks;
+            boolean arrived = st.whiteArrived;
+            int noSleep = st.lastNoSleepDay;
+            st.lastNoSleepDay = -10;
+            st.whiteArrived = false;
+            SmileDirector.setDay(player(), 4);
+            check(!SmileDirector.sleepRefusable(st), "day 4: the bed always lets them sleep");
+            st.whiteArrived = true;
+            SmileDirector.setDay(player(), 8);
+            check(SmileDirector.sleepRefusable(st), "day 8, the white one here: some nights it does not");
+            int queued = SmileIllusions.queuedSounds(world).size();
+            boolean refused = SmileDirector.refuseSleepNow(world, player(), center);
+            check(refused && SmileIllusions.queuedSounds(world).size() > queued,
+                    "\"you may not rest now, there are monsters nearby\": none in sight, but something steps outside");
+            check(!SmileDirector.sleepRefusable(st), "not the next night");
+            SmileDirector.setDay(player(), 11);
+            check(SmileDirector.sleepRefusable(st), "three days later it can again");
+            check(EntitySleepEvents.ALLOW_SLEEPING.invoker().allowSleep(player(), center) == null,
+                    "the hook is in, and leaves the test player alone");
+            st.daysLived = day;
+            st.playTicks = played;
+            st.whiteArrived = arrived;
+            st.lastNoSleepDay = noSleep;
+        });
+
+        step("it learns what works on you", 5, world -> {
+            SmileStory fresh = new SmileStory();
+            check(fresh.reaction("PEEK") == 0.5f, "an untried scare starts in the middle (0.5)");
+            for (int i = 0; i < 4; i++) {
+                fresh.noteReaction("PEEK", true);
+                fresh.noteReaction("KNOCKING", false);
+            }
+            check(fresh.reaction("PEEK") > 0.8f && fresh.reaction("KNOCKING") < 0.15f, String.format(Locale.ROOT,
+                    "after four nights: PEEK made them jump (%.2f), KNOCKING never did (%.2f)",
+                    fresh.reaction("PEEK"), fresh.reaction("KNOCKING")));
+            EncounterDirector.Encounter behind = EncounterDirector.Encounter.BEHIND_YOU;
+            EncounterDirector.Encounter peek = EncounterDirector.Encounter.PEEK;
+            check(EncounterDirector.timing(behind, 6.0f, false) < EncounterDirector.timing(behind, 0.0f, false),
+                    "someone who keeps checking behind them gets less from behind");
+            check(EncounterDirector.timing(peek, 6.0f, false) > EncounterDirector.timing(peek, 0.0f, false),
+                    "and more in front of them, where they are already looking");
+            check(EncounterDirector.timing(behind, 0.0f, true) >= 4.0f,
+                    "head in a chest, back to the room: that is when it steps in behind");
+        });
+
         step("save and reload", 5, world -> {
             BlockPos traced = center.add(2, 0, -4);
             SmileTraces.place(world, traced, Blocks.COBWEB.getDefaultState(), 20L * 60L);
@@ -1209,6 +1470,14 @@ public final class SmileQaHeadless {
         float yaw = (float) Math.toDegrees(MathHelper.atan2(-dx, dz));
         float pitch = (float) -Math.toDegrees(MathHelper.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
         look(yaw, pitch);
+    }
+
+    /** How many degrees a mob's head is turned away from looking at a point. */
+    private static float headToward(net.minecraft.entity.mob.MobEntity mob, Vec3d point) {
+        double dx = point.x - mob.getX();
+        double dz = point.z - mob.getZ();
+        float wanted = (float) Math.toDegrees(MathHelper.atan2(-dx, dz));
+        return Math.abs(MathHelper.wrapDegrees(mob.getHeadYaw() - wanted));
     }
 
     private static void look(float yaw, float pitch) {

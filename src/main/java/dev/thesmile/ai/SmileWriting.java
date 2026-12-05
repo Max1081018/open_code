@@ -93,6 +93,18 @@ public final class SmileWriting {
         if (story.deaths > 0) {
             lines.add("does it hurt to die");
         }
+        if (story.hasChest) {
+            lines.add("i went through your chest");
+        }
+        if (story.recentEncounters.contains("ECHO_STEPS")) {
+            lines.add("why did you stop walking");
+        }
+        if (story.recentEncounters.contains("AT_THE_DOOR")) {
+            lines.add("i waited for you");
+        }
+        if (jumpy(story)) {
+            lines.add("you scare easy");
+        }
         if (stage.atLeast(HorrorStage.CLOSER)) {
             lines.add("let me in");
             lines.add("you left the door open");
@@ -103,6 +115,16 @@ public final class SmileWriting {
             lines.add("don't turn the lights off");
         }
         return pick(story, lines, random);
+    }
+
+    /** Something has made them jump more often than not. */
+    static boolean jumpy(SmileStory story) {
+        for (float value : story.reactions.values()) {
+            if (value > 0.7f) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Never the same line twice in a row of a dozen. */
