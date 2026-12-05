@@ -842,6 +842,32 @@ public final class SmileQaHeadless {
                 check(watch.done && !SmileWelcome.update(world, p, fresh, watch, 5), "only once");
                 SmileTraces.tick(world, true);
                 check(world.getBlockState(at).isAir(), "and leaves nothing behind");
+
+                // Leave and come straight back: there is still only one sign.
+                p.setYaw(used);
+                p.setHeadYaw(used);
+                SmileStory visits = new SmileStory();
+                BlockPos firstSign = SmileWelcome.place(world, p, SmileWelcome.message(visits, "Steve"));
+                if (firstSign != null) {
+                    SmileWelcome.remember(world, visits, firstSign);
+                }
+                BlockPos old = SmileWelcome.standing(world, visits);
+                check(firstSign != null && firstSign.equals(old),
+                        "leave and come back within three minutes: last visit's sign is still up");
+                boolean removed = old != null && SmileTraces.undoNow(world, old);
+                BlockPos second = SmileWelcome.place(world, p, SmileWelcome.again(visits));
+                int signs = 0;
+                for (BlockPos pos : BlockPos.iterate(p.getBlockPos().add(-8, -4, -8), p.getBlockPos().add(8, 4, 8))) {
+                    if (world.getBlockState(pos).isOf(Blocks.BIRCH_SIGN)) {
+                        signs++;
+                    }
+                }
+                check(removed && second != null && signs == 1,
+                        "the old one is taken down and a new one goes up (" + signs + " sign(s) standing)");
+                check(second != null && "back so soon :)".equals(SmileSigns.read(world, second)),
+                        "and it noticed: " + (second == null ? "-" : SmileSigns.read(world, second)));
+                SmileTraces.tick(world, true);
+                check(SmileWelcome.standing(world, visits) == null, "once it is gone, nothing is left to take down");
             }
             p.setYaw(yaw0);
             SmileStory first = new SmileStory();

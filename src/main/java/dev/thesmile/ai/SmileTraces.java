@@ -120,6 +120,28 @@ public final class SmileTraces {
         return false;
     }
 
+    /**
+     * Undoes the change at this block now instead of later. Returns false if
+     * there is no change of theirs there or its chunk is not loaded.
+     */
+    public static boolean undoNow(ServerWorld world, BlockPos pos) {
+        if (!world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)) {
+            return false;
+        }
+        String dimension = world.getRegistryKey().getValue().toString();
+        Iterator<Trace> iterator = TRACES.iterator();
+        while (iterator.hasNext()) {
+            Trace trace = iterator.next();
+            if (trace.x == pos.getX() && trace.y == pos.getY() && trace.z == pos.getZ()
+                    && dimension.equals(trace.dimension)) {
+                undo(world, pos, trace);
+                iterator.remove();
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Undoes whatever is due in this world. Cheap: runs every few seconds. */
     public static void tick(ServerWorld world, boolean everything) {
         if (TRACES.isEmpty()) {

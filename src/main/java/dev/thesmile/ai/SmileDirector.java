@@ -92,6 +92,9 @@ public final class SmileDirector {
         /** The welcome sign, while it stands and has not changed yet. */
         @Nullable
         SmileWelcome.Watch welcome;
+        /** Whether a welcome sign from the last visit was still up (checked once per visit). */
+        boolean checkedOldWelcome;
+        boolean cameBack;
         /** The last encounter, while it is still being seen whether the player reacted to it. */
         String watching = "";
         long watchingSince;
@@ -355,10 +358,20 @@ public final class SmileDirector {
                 || !player.isOnGround()) {
             return;
         }
-        BlockPos at = SmileWelcome.place(world, player, SmileWelcome.message(story, player.getName().getString()));
+        if (!session.checkedOldWelcome) {
+            // Back within a few minutes: the last sign is still up. Take it away so
+            // there is only ever one, and let the new one notice.
+            session.checkedOldWelcome = true;
+            BlockPos old = SmileWelcome.standing(world, story);
+            session.cameBack = old != null && SmileTraces.undoNow(world, old);
+        }
+        String message = session.cameBack ? SmileWelcome.again(story)
+                : SmileWelcome.message(story, player.getName().getString());
+        BlockPos at = SmileWelcome.place(world, player, message);
         if (at != null) {
             session.welcomed = true;
             session.welcome = new SmileWelcome.Watch(at);
+            SmileWelcome.remember(world, story, at);
             TheSmile.LOGGER.info("[THE SMILE] Welcome sign for {} at {}.", player.getName().getString(),
                     at.toShortString());
         }

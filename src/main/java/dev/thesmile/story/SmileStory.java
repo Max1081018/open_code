@@ -92,6 +92,11 @@ public final class SmileStory {
     public int chestX;
     public int chestY;
     public int chestZ;
+    /** Where the last welcome sign went, so a quick rejoin does not put up a second one beside it. */
+    public String welcomeDim;
+    public int welcomeX;
+    public int welcomeY;
+    public int welcomeZ;
 
     /** Black Smile's view of the player. */
     public static final class BlackMemory {

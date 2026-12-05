@@ -2,6 +2,7 @@ package dev.thesmile.ai;
 
 import dev.thesmile.ai.SmileSigns.Voice;
 import dev.thesmile.story.SmileStory;
+import net.minecraft.block.entity.SignBlockEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
@@ -40,6 +41,36 @@ public final class SmileWelcome {
             return "welcome back|" + who + "|i waited";
         }
         return "welcome back|" + who + "|:)";
+    }
+
+    /** What it says when they left and came back before the last one was taken away. */
+    public static String again(SmileStory story) {
+        return story.whiteArrived ? "you came|back|i knew" : "back|so soon|:)";
+    }
+
+    /**
+     * The last welcome sign, if it is still standing in this world: they left
+     * and came back within a few minutes. Null if it is gone or elsewhere.
+     */
+    @Nullable
+    public static BlockPos standing(ServerWorld world, SmileStory story) {
+        if (story.welcomeDim == null || !story.welcomeDim.equals(world.getRegistryKey().getValue().toString())) {
+            return null;
+        }
+        BlockPos pos = new BlockPos(story.welcomeX, story.welcomeY, story.welcomeZ);
+        if (!world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4) || !SmileTraces.isTraced(world, pos)
+                || !(world.getBlockEntity(pos) instanceof SignBlockEntity)) {
+            return null;
+        }
+        return pos;
+    }
+
+    /** Remembers where the welcome sign went. */
+    public static void remember(ServerWorld world, SmileStory story, BlockPos pos) {
+        story.welcomeDim = world.getRegistryKey().getValue().toString();
+        story.welcomeX = pos.getX();
+        story.welcomeY = pos.getY();
+        story.welcomeZ = pos.getZ();
     }
 
     /**

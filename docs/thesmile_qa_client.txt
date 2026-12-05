@@ -1,6 +1,6 @@
-travelled to 6082, 70, 6073
+travelled to 6402, 63, 6393
 travel ok
-stage at 6082, 70, 6073
+stage at 6402, 63, 6393
 stage ok
 shot 00_stage_dusk
 shot empty ok
@@ -83,7 +83,7 @@ raw night ok
 shot 27_no_grade_night
 shot raw night ok
 grade back on ok
-peek spot (6077.907386995643, 70.0, 6096.406139320976)
+peek spot (6397.907386995643, 63.0, 6416.406139320976)
 peek ok
 shot 28_peek_behind_tree
 shot peek ok
@@ -95,7 +95,7 @@ shot red night ok
 behind ok
 shot 30_right_behind_you
 shot behind ok
-welcome sign at 6082, 70, 6076
+welcome sign at 6402, 63, 6396
 welcome ok
 shot 31_welcome_sign
 shot welcome ok
@@ -103,6 +103,22 @@ welcome turns ok
 shot 32_welcome_changed
 shot welcome turned ok
 unwelcome ok
+stare ok
+animals stare: true
+stare starts ok
+shot 33_animals_stare
+shot stare ok
+unstare ok
+door ok
+shot 34_at_the_door
+shot door ok
+undoor ok
+chest ok
+chest lid: true
+chest opens ok
+shot 35_chest_opens
+shot chest ok
+unchest ok
 shot screen:mods
 mods screen ok
 shot screen:config
