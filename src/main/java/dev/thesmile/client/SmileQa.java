@@ -87,8 +87,9 @@ public final class SmileQa {
             try (image) {
                 image.writeTo(file);
             }
-            TheSmile.LOGGER.info("[THE SMILE QA] captured {} ({}x{}), grade drawn={} failed={}", file.getAbsolutePath(),
-                    width, height, SmileShader.drawn(), SmileShader.failed());
+            TheSmile.LOGGER.info("[THE SMILE QA] captured {} ({}x{}), grade drawn={} failed={} fog hook={} sky hook={}"
+                            + " redness={}", file.getAbsolutePath(), width, height, SmileShader.drawn(),
+                    SmileShader.failed(), SmileSky.fogHooked, SmileSky.skyHooked, SmileSky.redness());
         } catch (Exception exception) {
             TheSmile.LOGGER.error("[THE SMILE QA] capture failed for {}", name, exception);
         }

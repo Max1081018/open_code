@@ -63,7 +63,7 @@ With Mod Menu: **Mods → THE SMILE → Configure**. Without it, the same settin
 
 You can turn the whole thing off, make it go faster or slower, and turn off red nights, the screen effects, the night filter or the welcome sign. There's also a volume slider.
 
-On phones the night filter is off by default because it crashes some phones. Nights still get darker without it. If you want to try it anyway, set `"shaderOnMobile": true`.
+On phones the night filter is off by default because it crashes some phones. Red skies and the dark edges still work without it. If you want to try it anyway, set `"shaderOnMobile": true`.
 
 ## If the game crashes
 
@@ -71,8 +71,8 @@ Open `logs/latest.log` in your game folder and scroll to the bottom. Nine times 
 
 ## Credits
 
-All the sounds are real recordings from Freesound, released as CC0. Who recorded what is in [SOUNDS.md](SOUNDS.md).
+All the sounds are Minecraft's own. Which sound is used for what is in [SOUNDS.md](SOUNDS.md).
 
 Mod Menu (the optional jar in the zip) is made by TerraformersMC and is MIT licensed.
 
-Building it yourself, commands and test reports: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+Building it yourself and test reports: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).

@@ -41,6 +41,9 @@ import net.minecraft.world.Difficulty;
 import org.jetbrains.annotations.Nullable;
 
 import java.nio.file.Files;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -197,15 +200,16 @@ public final class SmileDirector {
 
     // -------------------------------------------------------------- per tick
 
+    /** Whether the mod was on at the last check, so switching it off is noticed once. */
+    private static boolean wasEnabled = true;
+
     private static void onServerTick(MinecraftServer minecraftServer) {
         tickCounter++;
         if (tickCounter % 1200 == 0) {
-            save(minecraftServer);
+            save(minecraftServer, true);
         }
         if (tickCounter % 100 == 0) {
-            for (ServerWorld world : minecraftServer.getWorlds()) {
-                SmileTraces.tick(world, false);
-            }
+            putThingsBack(minecraftServer);
         }
         for (ServerWorld world : minecraftServer.getWorlds()) {
             SmileIllusions.tick(world);
@@ -214,6 +218,18 @@ public final class SmileDirector {
             if (player.getEntityWorld() instanceof ServerWorld world) {
                 tickPlayer(player, world);
             }
+        }
+    }
+
+    /**
+     * Every five seconds: whatever is due goes back. If the mod was switched off
+     * in the settings since the last check, everything goes back at once.
+     */
+    public static void putThingsBack(MinecraftServer minecraftServer) {
+        boolean everything = wasEnabled && !SmileConfig.INSTANCE.enabled;
+        wasEnabled = SmileConfig.INSTANCE.enabled;
+        for (ServerWorld world : minecraftServer.getWorlds()) {
+            SmileTraces.tick(world, everything);
         }
     }
 
@@ -377,7 +393,7 @@ public final class SmileDirector {
         }
     }
 
-    /** A new day is a day lived, however it came (sleeping counts; skipping with commands counts once). */
+    /** A new day is a day lived, however it came (sleeping counts; skipping with /time counts once). */
     static void countDays(ServerWorld world, SmileStory story) {
         long day = world.getTimeOfDay() / 24000L;
         if (story.lastDay < 0) {
@@ -687,7 +703,7 @@ public final class SmileDirector {
         }
     }
 
-    /** Lets the next encounter happen immediately (commands and tests). */
+    /** Lets the next encounter happen immediately (tests). */
     public static void hurry(ServerPlayerEntity player) {
         SmileStory story = story(player);
         story.tension = 1.0f;
@@ -700,7 +716,7 @@ public final class SmileDirector {
         session.nextIntercept = 0L;
     }
 
-    /** Puts a player at a given day (commands and tests): enough days and play time for it. */
+    /** Puts a player at a given day (tests): enough days and play time for it. */
     public static void setDay(ServerPlayerEntity player, int day) {
         SmileStory story = story(player);
         story.daysLived = day;
@@ -743,6 +759,12 @@ public final class SmileDirector {
         return count;
     }
 
+    /** The work done every five ticks for a real player (presence and flags), for the timing test. */
+    public static int presenceWorkForTest(ServerPlayerEntity player, ServerWorld world) {
+        SmileStory story = story(player);
+        return Float.floatToIntBits(computePresence(player, world, story)) ^ flags(world, player, story);
+    }
+
     private static float computePresence(ServerPlayerEntity player, ServerWorld world, SmileStory story) {
         float presence = 0.0f;
         for (SmileBodyEntity body : world.getEntitiesByClass(SmileBodyEntity.class,
@@ -776,7 +798,26 @@ public final class SmileDirector {
         return minecraftServer.getSavePath(WorldSavePath.ROOT).resolve("thesmile_state.json");
     }
 
+    /** Writes the state file away from the game thread, one write at a time, in order. */
+    private static final ExecutorService WRITER = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "THE SMILE save");
+        thread.setDaemon(true);
+        return thread;
+    });
+
+    /** Saves now and waits for it: used when the server stops and by the tests. */
     private static void save(MinecraftServer minecraftServer) {
+        save(minecraftServer, false);
+    }
+
+    /**
+     * The state is turned into text on the game thread (it is cheap, and it must
+     * not change halfway through); the disk write, which can stall on a phone's
+     * storage, happens on a background thread unless the caller has to wait.
+     */
+    private static void save(MinecraftServer minecraftServer, boolean background) {
+        String json;
+        Path path;
         try {
             State state = new State();
             for (Map.Entry<UUID, SmileStory> entry : STORIES.entrySet()) {
@@ -792,10 +833,30 @@ public final class SmileDirector {
                 state.players.add(stored);
             }
             state.traces = new ArrayList<>(SmileTraces.all());
-            Path path = statePath(minecraftServer);
+            json = GSON.toJson(state);
+            path = statePath(minecraftServer);
+        } catch (Exception exception) {
+            TheSmile.LOGGER.warn("[THE SMILE] Could not save the story.", exception);
+            return;
+        }
+        if (background) {
+            WRITER.execute(() -> write(path, json));
+            return;
+        }
+        try {
+            // Let a background write that is still going finish first, so it cannot land on top of this one.
+            WRITER.submit(() -> { }).get(5L, TimeUnit.SECONDS);
+        } catch (Exception ignored) {
+            // carry on and write anyway
+        }
+        write(path, json);
+    }
+
+    private static void write(Path path, String json) {
+        try {
             Files.createDirectories(path.getParent());
             Path temp = path.resolveSibling("thesmile_state.json.tmp");
-            Files.writeString(temp, GSON.toJson(state));
+            Files.writeString(temp, json);
             Files.move(temp, path, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         } catch (Exception exception) {
             TheSmile.LOGGER.warn("[THE SMILE] Could not save the story.", exception);

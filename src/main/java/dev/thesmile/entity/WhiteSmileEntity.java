@@ -18,6 +18,7 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.sound.BlockSoundGroup;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.util.ActionResult;
@@ -151,9 +152,10 @@ public class WhiteSmileEntity extends SmileBodyEntity {
             return; // there is nothing there to make a sound
         }
         if (this.getWorld() instanceof ServerWorld world) {
-            world.playSound(null, this.getX(), this.getY(), this.getZ(), ModSounds.WHITE_STEP,
-                    SoundCategory.HOSTILE, 0.25f * SmileConfig.INSTANCE.volume,
-                    0.95f + this.random.nextFloat() * 0.15f);
+            BlockSoundGroup group = state.getSoundGroup();
+            world.playSound(null, this.getX(), this.getY(), this.getZ(), group.getStepSound(),
+                    SoundCategory.HOSTILE, group.getVolume() * 0.25f * SmileConfig.INSTANCE.volume,
+                    group.getPitch() * (1.05f + this.random.nextFloat() * 0.1f));
         }
     }
 

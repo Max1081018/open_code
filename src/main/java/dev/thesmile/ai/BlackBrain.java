@@ -267,7 +267,9 @@ public final class BlackBrain {
         Vec3d mirrored = v.subtract(n.multiply(2.0 * v.dotProduct(n)));
         if (v.horizontalLengthSquared() > 0.0004) {
             this.body.setStandingStill(false);
-            this.body.walkTo(this.body.getPos().add(mirrored.multiply(20.0)), player.isSprinting() ? 1.35 : 1.0);
+            if (this.modeTicks % 4 == 0) {
+                this.body.walkTo(this.body.getPos().add(mirrored.multiply(20.0)), player.isSprinting() ? 1.35 : 1.0);
+            }
         } else if (!observed && this.modeTicks % 40 == 0) {
             // While nobody is looking, the reflection is a little closer than it should be.
             this.body.setStandingStill(false);

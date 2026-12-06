@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.thesmile.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "client.BackgroundRendererMixin",
+    "client.ClientWorldMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

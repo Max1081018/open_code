@@ -27,9 +27,8 @@ import java.util.Locale;
  * can only be loaded from that namespace in 1.21.1, hence the prefixed name), applied after the world
  * is drawn and before the hand and HUD.
  * <p>
- * Mornings come out warm and bright, nights darker and cooler with torchlight
- * kept warm, and the closer it is the colder and tighter the picture gets.
- * Rituals and red nights sink everything towards blood red. If the shader
+ * Daytime is left alone. Nights are a little colder, and the closer one of
+ * them is the more the colour drains out. Red nights and lunges go red. If the shader
  * cannot load on some driver it switches itself off for the session and the
  * game carries on exactly as before.
  * <p>
@@ -153,9 +152,8 @@ public final class SmileShader {
             }
             float[] u = uniforms(client, tickDelta);
             processor.setUniforms("Day", u[0]);
-            processor.setUniforms("Golden", u[1]);
-            processor.setUniforms("Dread", u[2]);
-            processor.setUniforms("Blood", u[3]);
+            processor.setUniforms("Dread", u[1]);
+            processor.setUniforms("Blood", u[2]);
             processor.setUniforms("Strength", MathHelper.clamp(SmileConfig.INSTANCE.shaderStrength, 0.0f, 1.0f));
 
             RenderSystem.disableBlend();
@@ -192,12 +190,11 @@ public final class SmileShader {
         }
     }
 
-    /** {day, golden, dread, blood}, smoothed so nothing ever snaps. */
+    /** {day, dread, blood}, smoothed so nothing ever snaps. */
     private static float[] uniforms(MinecraftClient client, float tickDelta) {
         float time = (float) (client.world.getTimeOfDay() % 24000L) + tickDelta;
         boolean sky = client.world.getDimension().hasSkyLight();
-        float day = sky ? SmileGrade.shaderDay(time) : 0.75f;
-        float golden = sky && SmileGrade.morning(time) ? SmileGrade.golden(time) : sky ? SmileGrade.golden(time) * 0.6f : 0.0f;
+        float day = sky ? SmileGrade.shaderDay(time) : 1.0f;
 
         int flags = SmileClientState.flags();
         float wantDread = SmileGrade.dread(SmileClientState.presence(), SmileClientState.stage(),
@@ -206,7 +203,7 @@ public final class SmileShader {
                 SmileCinematics.kind());
         dread += (wantDread - dread) * 0.03f;
         blood += (wantBlood - blood) * 0.02f;
-        return new float[]{day, golden, dread, blood};
+        return new float[]{day, dread, blood};
     }
 
     public static void close() {

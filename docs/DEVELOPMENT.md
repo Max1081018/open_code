@@ -12,24 +12,6 @@ Requirements for building are the same as for playing: Minecraft 1.21.1, Fabric 
 
 There's no AI model and no internet connection involved anywhere. It's ordinary game code, so it works offline and costs next to nothing per tick, which matters on phones.
 
-## Commands
-
-Operators only. Mostly useful for testing.
-
-```
-/smile status               day, stage, tension, and why nothing is happening
-/smile day <n>              set the days lived
-/smile encounter [name]     list encounters with their scores, or run one now
-/smile black                put Black Smile in front of you
-/smile white [phase]        same for White: spectral | turning | hostile
-/smile bedside              what waking up can bring
-/smile answer <text>        what they'd write back to that
-/smile traces [undo]        list, or put back, every change they made to the world
-/smile save | purge | reset
-```
-
-Both of them have spawn eggs in the creative tab.
-
 ## Config file
 
 `config/thesmile.json`: `enabled`, `invulnerable`, `intensity` (0.1 to 4), `graceSeconds`, `quietMinutesAfterEncounter`, `hudEffects`, `shader`, `shaderStrength` (0 to 1), `shaderOnMobile`, `redNights`, `welcomeSign`, `volume`, `debug`.
@@ -49,7 +31,11 @@ There are always a few minutes between things (more on the surface in daylight),
 
 `SmileTricks` holds the encounters that react while they happen: the footsteps that copy yours, the staring animals, and the chest lid. The animals get a temporary AI goal (an access widener opens `MobEntity.goalSelector` for this). The goal turns itself off after a few seconds and goals are never saved, so nothing sticks to the animal. The chest only gets its lid animation sent, its contents are never touched.
 
-Everything that changes blocks goes through `SmileTraces`, which records the original block and puts it back later.
+Everything that changes blocks goes through `SmileTraces`, which records the original block and puts it back later. Turning the mod off in the settings puts everything back within five seconds.
+
+## How it looks
+
+Red nights tint the game's own sky, fog and cloud colours through two small client mixins (`BackgroundRendererMixin`, `ClientWorldMixin`), so they look the same on phones. The night filter is one post-shader pass (`thesmile_grade.fsh`) that leaves daytime alone. When it's off or blocked, the dark edges use Minecraft's own vignette texture.
 
 ## Tests
 
@@ -73,7 +59,7 @@ Renders a set of scenes and saves screenshots to `run/screenshots/thesmile/`. Co
 
 - Icon: `tools/build_icon.py`
 - Skins: `tools/build_character_skins.py` (256x256). Black Smile's face was traced from the reference picture.
-- Sounds: `tools/fetch_sounds.py` downloads the CC0 recordings from Freesound and processes them. Sources and processing are listed in [SOUNDS.md](../SOUNDS.md).
+- Sounds: none are shipped. `sounds.json` points every event at Minecraft's own sound files with its own pitch and volume, see [SOUNDS.md](../SOUNDS.md).
 - Animation is procedural (`SmileBodyModel`), no extra libraries.
 
 ## Known limitations

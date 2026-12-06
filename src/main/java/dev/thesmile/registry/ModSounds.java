@@ -7,12 +7,11 @@ import net.minecraft.sound.SoundEvent;
 import net.minecraft.util.Identifier;
 
 /**
- * All of the mod's audio. Every file is cut from a real recording released as
- * CC0 on Freesound (footsteps, breathing, a fox screaming at night, wind in a
- * stairwell...) by {@code tools/fetch_sounds.py}, which also writes SOUNDS.md
- * crediting each one. Nothing is synthesised and nothing is AI-made. There are
- * no voices at all. Most events have several variants so no single sound
- * becomes recognisable through repetition.
+ * All of the mod's audio. The mod ships no sound files: every event in
+ * {@code sounds.json} plays Minecraft's own sounds (cave noises, the warden's
+ * heartbeat, the sculk shrieker, an enderman teleporting...) with its own pitch
+ * and volume, so everything sounds like it belongs in the game. SOUNDS.md lists
+ * what each event uses.
  */
 public final class ModSounds {
     // ---------------------------------------------------------- ambience
@@ -28,8 +27,6 @@ public final class ModSounds {
     public static final SoundEvent BLACK_WARN = register("black_warn");
     public static final SoundEvent BLACK_APPEAR = register("black_appear");
     public static final SoundEvent BLACK_VANISH = register("black_vanish");
-    public static final SoundEvent BLACK_SCRATCH = register("black_scratch");
-    public static final SoundEvent BLACK_DRAG = register("black_drag");
     public static final SoundEvent BLACK_KNOCK = register("black_knock");
 
     // ------------------------------------------------------- white smile
@@ -42,15 +39,12 @@ public final class ModSounds {
 
     // ------------------------------------------------------------- world
     public static final SoundEvent DOOR_CREAK = register("door_creak");
-    public static final SoundEvent OBJECT_MOVE = register("object_move");
-    public static final SoundEvent IMPACT_FAR = register("impact_far");
     public static final SoundEvent DIG_FAR = register("dig_far");
 
     // ------------------------------------------------------------ shared
     public static final SoundEvent STING = register("sting");
     public static final SoundEvent HEARTBEAT = register("heartbeat");
     public static final SoundEvent PRESENCE = register("presence");
-    public static final SoundEvent DAWN = register("dawn");
     public static final SoundEvent NIGHTFALL = register("nightfall");
 
     private ModSounds() {

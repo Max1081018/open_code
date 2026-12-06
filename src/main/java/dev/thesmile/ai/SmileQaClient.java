@@ -132,8 +132,6 @@ public final class SmileQaClient {
         // Effects.
         step("particles", 5, SmileQaClient::particles);
         step("shot particles", 12, (w, p) -> shot(p, "19_particles"));
-        step("static", 30, (w, p) -> SmileDirector.cinematic(p, "static", 40, 0.8f));
-        step("shot static", 8, (w, p) -> shot(p, "20_cinematic_static"));
 
         // Black with his AI running: steps out and warns.
         step("live warning", 40, SmileQaClient::liveWarning);

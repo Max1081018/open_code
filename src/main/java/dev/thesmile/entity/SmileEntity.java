@@ -17,6 +17,7 @@ import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.sound.BlockSoundGroup;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.util.math.BlockPos;
@@ -119,9 +120,11 @@ public class SmileEntity extends SmileBodyEntity {
     @Override
     protected void playStepSound(BlockPos pos, BlockState state) {
         if (this.getWorld() instanceof ServerWorld world && this.random.nextInt(2) == 0) {
-            world.playSound(null, this.getX(), this.getY(), this.getZ(), ModSounds.BLACK_STEP,
-                    SoundCategory.HOSTILE, 0.22f * SmileConfig.INSTANCE.volume,
-                    0.85f + this.random.nextFloat() * 0.2f);
+            // The block's own footstep, the way every mob sounds, only heavier.
+            BlockSoundGroup group = state.getSoundGroup();
+            world.playSound(null, this.getX(), this.getY(), this.getZ(), group.getStepSound(),
+                    SoundCategory.HOSTILE, group.getVolume() * 0.3f * SmileConfig.INSTANCE.volume,
+                    group.getPitch() * (0.72f + this.random.nextFloat() * 0.1f));
         }
     }
 

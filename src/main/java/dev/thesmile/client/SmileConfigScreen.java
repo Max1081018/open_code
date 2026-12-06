@@ -59,7 +59,7 @@ public final class SmileConfigScreen extends Screen {
                 "Some nights the moon goes red. Those nights are worse.",
                 v -> SmileConfig.INSTANCE.redNights = v));
         addDrawableChild(toggle(left, top + ROW * 3, "Screen effects", c.hudEffects,
-                "Dark edges and static when one of them is close.",
+                "The edges of the screen go dark when one of them is close.",
                 v -> SmileConfig.INSTANCE.hudEffects = v));
         addDrawableChild(toggle(left, top + ROW * 4, "Welcome sign", c.welcomeSign,
                 "The sign you get when you join a world.",
@@ -67,14 +67,14 @@ public final class SmileConfigScreen extends Screen {
 
         // ---- right: the look and the sound
         addDrawableChild(toggle(right, top, "Night filter", c.shader,
-                "Darker, grainier nights. Turn it off if your game lags.",
+                "Colder nights, and the colour drains out when one of them is close. Turn it off if your game lags.",
                 v -> SmileConfig.INSTANCE.shader = v));
         addDrawableChild(slider(right, top + ROW, c.shaderStrength,
                 v -> Text.literal("Filter strength: " + Math.round(v * 100) + "%"),
                 v -> SmileConfig.INSTANCE.shaderStrength = (float) v,
                 "How strong the night filter is."));
         addDrawableChild(toggle(right, top + ROW * 2, "Filter on phones", c.shaderOnMobile,
-                "Off by default because it crashes some phones. Nights still get darker without it.",
+                "Off by default because it crashes some phones. Red skies and dark edges still work without it.",
                 v -> SmileConfig.INSTANCE.shaderOnMobile = v));
         addDrawableChild(slider(right, top + ROW * 3, c.volume / 2.0,
                 v -> Text.literal("Sound volume: " + Math.round(v * 200) + "%"),

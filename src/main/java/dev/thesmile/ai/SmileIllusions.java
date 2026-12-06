@@ -103,7 +103,7 @@ public final class SmileIllusions {
         }
     }
 
-    /** Sounds scheduled but not yet played. Used by commands and tests. */
+    /** Sounds scheduled but not yet played. Used by the tests. */
     public static int pending(World world) {
         List<Queued> list = QUEUED.get(world);
         return list == null ? 0 : list.size();
@@ -158,9 +158,10 @@ public final class SmileIllusions {
         for (int i = 0; i < count; i++) {
             double distance = start - (start - 2.5) * i / Math.max(1, count - 1);
             Vec3d pos = SmileSenses.behind(player, distance, side, random);
-            queue(world, 4L + i * 11L + random.nextInt(4), pos, sound,
-                    (0.22f + 0.2f * i / Math.max(1, count - 1)) * volume,
-                    0.85f + random.nextFloat() * 0.1f, SoundCategory.HOSTILE);
+            // The ground's own step, like any mob walking there; the white one is lighter on its feet.
+            float pitch = (sound == ModSounds.WHITE_STEP ? 1.0f : 0.82f) + random.nextFloat() * 0.1f;
+            queue(world, 4L + i * 11L + random.nextInt(4), pos, SmileAudio.groundStep(world, pos, sound),
+                    (0.22f + 0.2f * i / Math.max(1, count - 1)) * volume, pitch, SoundCategory.HOSTILE);
         }
     }
 
@@ -183,7 +184,8 @@ public final class SmileIllusions {
                 (random.nextDouble() - 0.5) * 8.0, random);
         for (int i = 0; i < count; i++) {
             Vec3d jitter = origin.add((random.nextDouble() - 0.5) * 2.6, 0.0, (random.nextDouble() - 0.5) * 2.6);
-            queue(world, 5L + i * 9L + random.nextInt(5), jitter, ModSounds.BLACK_STEP,
+            queue(world, 5L + i * 9L + random.nextInt(5), jitter,
+                    SmileAudio.groundStep(world, jitter, ModSounds.BLACK_STEP),
                     0.30f * volume, 0.76f + random.nextFloat() * 0.08f, SoundCategory.AMBIENT);
         }
     }
@@ -291,7 +293,7 @@ public final class SmileIllusions {
         }
     }
 
-    /** Directly schedules one sound, used by commands and the QA harness. */
+    /** Directly schedules one sound, used by the tests. */
     public static void playAt(ServerWorld world, Vec3d pos, SoundEvent event, float volume, float pitch) {
         queue(world, 1L, pos, event, volume, pitch, SoundCategory.AMBIENT);
     }

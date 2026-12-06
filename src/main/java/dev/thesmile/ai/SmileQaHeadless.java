@@ -144,6 +144,9 @@ public final class SmileQaHeadless {
         if (player != null && !player.isRemoved()) {
             long start = System.nanoTime();
             SmileDirector.tickFor(player, world);
+            if (perfRunning && server.getTicks() % 5 == 0) {
+                SmileDirector.presenceWorkForTest(player, world);
+            }
             if (perfRunning) {
                 perfNanos += System.nanoTime() - start;
                 perfTicks++;
@@ -411,6 +414,41 @@ public final class SmileQaHeadless {
                 }
             }
             check(none, "no talking, whispering, humming or laughing sounds exist in the mod");
+            // Every sound is one of Minecraft's own, and every event has some.
+            int events = 0;
+            int files = 0;
+            boolean vanilla = true;
+            boolean covered = true;
+            try (java.io.InputStream in = TheSmile.class.getResourceAsStream("/assets/thesmile/sounds.json")) {
+                com.google.gson.JsonObject json = com.google.gson.JsonParser.parseReader(
+                        new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+                for (var event : json.entrySet()) {
+                    events++;
+                    for (var sound : event.getValue().getAsJsonObject().getAsJsonArray("sounds")) {
+                        files++;
+                        String name = sound.isJsonObject() ? sound.getAsJsonObject().get("name").getAsString()
+                                : sound.getAsString();
+                        if (!name.startsWith("minecraft:")) {
+                            vanilla = false;
+                            report("      not a Minecraft sound: " + event.getKey() + " -> " + name);
+                        }
+                    }
+                }
+                for (var id : Registries.SOUND_EVENT.getIds()) {
+                    if (id.getNamespace().equals(TheSmile.MOD_ID) && !json.has(id.getPath())) {
+                        covered = false;
+                        report("      no sounds for " + id);
+                    }
+                }
+            } catch (Exception exception) {
+                vanilla = false;
+                report("      could not read sounds.json: " + exception);
+            }
+            check(vanilla && files > 0, "all " + files + " sounds in " + events + " events are Minecraft's own");
+            check(covered, "and every sound the mod registers has some");
+            check(TheSmile.class.getResource("/assets/thesmile/sounds/") == null
+                    && TheSmile.class.getResource("/assets/thesmile/sounds/black/step_0.ogg") == null,
+                    "the mod ships no sound files of its own");
         });
 
         // ------------------------------------------------- the morning
@@ -761,6 +799,20 @@ public final class SmileQaHeadless {
             check(!world.getBlockState(door).get(DoorBlock.OPEN), "undoing the traces closes it again");
             world.setBlockState(door.up(), Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
             world.setBlockState(door, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+        });
+        step("switched off", 5, world -> {
+            BlockPos spot = center.add(4, 0, -3);
+            world.setBlockState(spot, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+            SmileConfig.INSTANCE.enabled = true;
+            SmileDirector.putThingsBack(world.getServer()); // the mod is on
+            boolean placed = SmileTraces.place(world, spot, Blocks.COBBLESTONE.getDefaultState(), 20L * 60 * 30);
+            SmileDirector.putThingsBack(world.getServer());
+            boolean stays = world.getBlockState(spot).isOf(Blocks.COBBLESTONE);
+            SmileConfig.INSTANCE.enabled = false; // switched off in the settings
+            SmileDirector.putThingsBack(world.getServer());
+            check(placed && stays, "a change due back in half an hour stays while the mod is on");
+            check(world.getBlockState(spot).isAir() && !SmileTraces.isTraced(world, spot),
+                    "switching the mod off puts it back at the next check");
         });
         step("home changed", 10, world -> {
             BlockPos home = center.add(-6, 0, -6);
@@ -1314,6 +1366,19 @@ public final class SmileQaHeadless {
             report("      tension " + round(story().tension) + ", stage " + at.stage() + ", last failure "
                     + EncounterDirector.lastFailure() + ", recent " + story().recentEncounters);
             check(ms < 1.0, "the director costs under a millisecond per tick");
+            // The whole server, the two of them walking about included: the last 100 ticks.
+            long[] times = world.getServer().getTickTimes();
+            long total = 0L;
+            long worst = 0L;
+            for (long t : times) {
+                total += t;
+                worst = Math.max(worst, t);
+            }
+            double avgTick = total / 1_000_000.0 / Math.max(1, times.length);
+            double worstTick = worst / 1_000_000.0;
+            report("      whole server: " + String.format(Locale.ROOT, "%.2f", avgTick) + " ms per tick on average, "
+                    + String.format(Locale.ROOT, "%.2f", worstTick) + " ms at worst (a tick may take 50)");
+            check(avgTick < 10.0 && worstTick < 50.0, "with both of them out, the server never falls behind");
             check(story().encounterCount >= 1, "and, left alone, it started something by itself");
             check(story().encounterCount <= 3, "but not a flood of things (" + story().encounterCount + " in 20 s)");
             SmileConfig.INSTANCE.enabled = false;

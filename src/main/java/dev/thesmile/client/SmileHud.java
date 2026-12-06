@@ -5,6 +5,7 @@ import dev.thesmile.entity.FaceState;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.render.RenderTickCounter;
+import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
@@ -12,12 +13,15 @@ import net.minecraft.util.math.MathHelper;
 import java.util.Random;
 
 /**
- * Screen effects. Everything here is deliberately small: a darkening at the edges,
- * a few frames of static, and very occasionally a face in the corner of your
- * screen for a handful of ticks. Nothing announces itself, nothing shakes the
- * camera, and nothing appears when the presence is low.
+ * Screen effects, kept to what Minecraft itself would draw. When one of them is
+ * close, the edges of the screen darken with the game's own vignette texture
+ * (on a PC the night filter does this instead), and very occasionally a face
+ * shows in the corner of your eye for a handful of ticks. Nothing at all
+ * otherwise: no tint over the HUD, no fake static.
  */
 public final class SmileHud {
+    private static final Identifier VIGNETTE = Identifier.ofVanilla("textures/misc/vignette.png");
+
     private SmileHud() {
     }
 
@@ -29,91 +33,34 @@ public final class SmileHud {
         if (client.player == null || client.options.hudHidden) {
             return;
         }
-
-        SmileCinematics.render(context, context.getScaledWindowWidth(), context.getScaledWindowHeight(),
-                tickCounter.getTickDelta(false));
-        float presence = SmileClientState.presence();
-        int glitch = SmileClientState.glitchTicks();
-        if (!SmileShader.drawn()) {
-            nightFallback(context, client, tickCounter.getTickDelta(false));
-        }
-        if (presence < 0.06f && glitch <= 0) {
-            return;
-        }
-
         int width = context.getScaledWindowWidth();
         int height = context.getScaledWindowHeight();
-
-        if (presence > 0.06f) {
+        SmileCinematics.render(context, width, height, tickCounter.getTickDelta(false));
+        float presence = SmileClientState.presence();
+        if (presence > 0.08f && !SmileShader.drawn()) {
             vignette(context, width, height, presence);
         }
-        if (presence > 0.45f) {
-            staticNoise(context, width, height, presence);
-        }
+        int glitch = SmileClientState.glitchTicks();
         if (glitch > 0) {
             faceFlash(context, width, height, glitch);
         }
     }
 
-    /**
-     * Where the colour grade cannot run (most phone GL drivers), nights still get
-     * some of its look from plain rectangles: a faint cold-blue dimming over
-     * everything and soft dark corners. Nothing at all by day.
-     */
-    private static void nightFallback(DrawContext context, MinecraftClient client, float tickDelta) {
-        if (client.world == null || !client.world.getDimension().hasSkyLight()) {
-            return;
-        }
-        float time = (float) (client.world.getTimeOfDay() % 24000L) + tickDelta;
-        float night = 1.0f - dev.thesmile.ai.SmileGrade.shaderDay(time);
-        if (night < 0.02f) {
-            return;
-        }
-        int width = context.getScaledWindowWidth();
-        int height = context.getScaledWindowHeight();
-        int tint = (int) (night * 58.0f);
-        context.fill(0, 0, width, height, (tint << 24) | 0x0A0E18);
-        int bands = 8;
-        int thickness = Math.max(2, Math.min(width, height) / 40);
-        for (int layer = 0; layer < bands; layer++) {
-            float f = 1.0f - layer / (float) bands;
-            int alpha = (int) (night * 30.0f * f * f);
-            if (alpha <= 0) {
-                continue;
-            }
-            int t = layer * thickness;
-            int colour = (alpha << 24) | 0x020306;
-            context.fill(0, t, width, t + thickness, colour);
-            context.fill(0, height - t - thickness, width, height - t, colour);
-            context.fill(t, t + thickness, t + thickness, height - t - thickness, colour);
-            context.fill(width - t - thickness, t + thickness, width - t, height - t - thickness, colour);
-        }
-    }
-
-    /** Five nested edge bands, so the darkening falls off instead of stopping. */
+    /** The vanilla vignette, drawn the way the game draws it, darker the closer it is. */
     private static void vignette(DrawContext context, int width, int height, float presence) {
-        int strength = (int) (MathHelper.clamp(presence, 0.0f, 1.0f) * 118.0f) + 6;
-        int thickness = 6;
-        for (int layer = 0; layer < 5; layer++) {
-            int alpha = (strength * (layer + 1) / 5) << 24;
-            int top = layer * thickness;
-            context.fill(0, top, width, top + thickness, alpha);
-            context.fill(0, height - top - thickness, width, height - top, alpha);
-            context.fill(top, 0, top + thickness, height, alpha);
-            context.fill(width - top - thickness, 0, width - top, height, alpha);
-        }
-    }
-
-    /** Thin horizontal lines that are only visible if you are already looking. */
-    private static void staticNoise(DrawContext context, int width, int height, float presence) {
-        Random random = new Random((long) (MathHelper.floor(presence * 1000.0f)) * 31L + 7L);
-        int lines = 1 + (int) (presence * 5.0f);
-        for (int i = 0; i < lines; i++) {
-            int y = random.nextInt(Math.max(1, height));
-            int h = 1 + random.nextInt(2);
-            int alpha = ((int) (presence * 40.0f) + 6) << 24;
-            context.fill(0, y, width, y + h, alpha);
-        }
+        float dark = MathHelper.clamp((presence - 0.08f) * 0.9f, 0.0f, 0.75f);
+        RenderSystem.disableDepthTest();
+        RenderSystem.depthMask(false);
+        RenderSystem.enableBlend();
+        RenderSystem.blendFuncSeparate(GlStateManager.SrcFactor.ZERO, GlStateManager.DstFactor.ONE_MINUS_SRC_COLOR,
+                GlStateManager.SrcFactor.ONE, GlStateManager.DstFactor.ZERO);
+        context.setShaderColor(dark, dark, dark, 1.0f);
+        context.drawTexture(VIGNETTE, 0, 0, -90, 0.0f, 0.0f, width, height, width, height);
+        RenderSystem.depthMask(true);
+        RenderSystem.enableDepthTest();
+        context.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.disableBlend();
     }
 
     /** A face, very large, out of the corner of your eye, for a moment. */

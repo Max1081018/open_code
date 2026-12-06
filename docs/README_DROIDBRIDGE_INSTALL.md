@@ -21,11 +21,9 @@ It's a normal Fabric mod jar for Minecraft Java 1.21.1. DroidBridge runs it like
 4. Optional: put `optional/modmenu-11.0.3.jar` in `mods` too. You get a Mods button on the title screen, and **Mods → THE SMILE → Configure** opens the settings. Without it the settings are in `config/thesmile.json`.
 5. Launch and join a world. A few seconds after you spawn there's a sign in front of you saying *welcome to the smile :)*. That means it's running.
 
-If you have cheats on, `/smile status` shows what day it thinks it is and what it's waiting for.
-
 ## Phones and the night filter
 
-The night filter (a post shader) is off by default on phones, because some phone graphics drivers crash on post shaders instead of just failing. Nights still get darker and colder without it, the mod draws a simpler version that's safe on any phone. Everything else works the same.
+The night filter (a post shader) is off by default on phones, because some phone graphics drivers crash on post shaders instead of just failing. Red nights still turn the sky red without it, and the edges of the screen still go dark when one of them is close, because neither uses the shader. Everything else works the same.
 
 To try the full filter anyway, set `"shaderOnMobile": true` in `config/thesmile.json`. If it makes the game close while starting, the mod notices on the next launch and turns it back off (it leaves a file called `config/thesmile_shader_guard`; delete it to try again).
 

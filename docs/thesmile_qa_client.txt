@@ -1,6 +1,6 @@
-travelled to 6402, 63, 6393
+travelled to 7042, 63, 7033
 travel ok
-stage at 6402, 63, 6393
+stage at 7042, 63, 7033
 stage ok
 shot 00_stage_dusk
 shot empty ok
@@ -60,9 +60,6 @@ shot pair ok
 particles ok
 shot 19_particles
 shot particles ok
-static ok
-shot 20_cinematic_static
-shot static ok
 live black mode WARN
 live warning ok
 shot 21_black_live_warning
@@ -83,7 +80,7 @@ raw night ok
 shot 27_no_grade_night
 shot raw night ok
 grade back on ok
-peek spot (6397.907386995643, 63.0, 6416.406139320976)
+peek spot (7041.9, 63.0, 7045.5)
 peek ok
 shot 28_peek_behind_tree
 shot peek ok
@@ -95,7 +92,7 @@ shot red night ok
 behind ok
 shot 30_right_behind_you
 shot behind ok
-welcome sign at 6402, 63, 6396
+welcome sign at 7042, 63, 7036
 welcome ok
 shot 31_welcome_sign
 shot welcome ok

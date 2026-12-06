@@ -3,15 +3,13 @@
   "id": "thesmile",
   "version": "${version}",
   "name": "THE SMILE",
-  "description": "There are two of them in your world now. The black one is trying to help you. The white one isn't. Gets worse every night.",
-  "authors": [
-    "THE SMILE"
-  ],
-  "contact": {},
   "license": "MIT",
   "icon": "assets/thesmile/icon.png",
   "environment": "*",
   "accessWidener": "thesmile.accesswidener",
+  "mixins": [
+    "thesmile.mixins.json"
+  ],
   "entrypoints": {
     "main": [
       "dev.thesmile.TheSmile"

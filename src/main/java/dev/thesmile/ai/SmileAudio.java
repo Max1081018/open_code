@@ -33,6 +33,22 @@ public final class SmileAudio {
     }
 
     /**
+     * The footstep of whatever is underfoot at this point (it looks a few blocks
+     * down for the floor), or the fallback over open air.
+     */
+    public static SoundEvent groundStep(ServerWorld world, Vec3d at, SoundEvent fallback) {
+        BlockPos.Mutable pos = BlockPos.ofFloored(at.x, at.y - 0.3, at.z).mutableCopy();
+        for (int i = 0; i < 4; i++) {
+            BlockState state = world.getBlockState(pos);
+            if (!state.isAir() && state.getFluidState().isEmpty()) {
+                return state.getSoundGroup().getStepSound();
+            }
+            pos.move(0, -1, 0);
+        }
+        return fallback;
+    }
+
+    /**
      * A short sequence of footsteps from a chosen direction, quiet enough that the
      * player has to stop and listen to be sure about it.
      */

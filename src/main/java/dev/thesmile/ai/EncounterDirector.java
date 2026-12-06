@@ -378,7 +378,7 @@ public final class EncounterDirector {
         return null;
     }
 
-    /** Forces one encounter, ignoring scores and cooldowns (commands and tests). */
+    /** Forces one encounter, ignoring scores and cooldowns (tests). */
     public static boolean force(Situation s, Encounter encounter) {
         boolean staged = stage(encounter, s);
         if (staged) {

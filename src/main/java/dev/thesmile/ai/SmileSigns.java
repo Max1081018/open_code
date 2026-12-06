@@ -138,7 +138,7 @@ public final class SmileSigns {
         return null;
     }
 
-    /** A sign with a chosen line exactly at a position, used by commands and tests. */
+    /** A sign with a chosen line exactly at a position, used by the tests. */
     public static boolean placeAt(ServerWorld world, BlockPos pos, String message) {
         return place(world, pos, Vec3d.ofCenter(pos.south(4)), message);
     }
@@ -223,7 +223,7 @@ public final class SmileSigns {
         return MathHelper.floor((lookYaw + 180.0f) * 16.0f / 360.0f + 0.5f) & 15;
     }
 
-    /** The text currently written on a sign, for tests and commands. */
+    /** The text currently written on a sign, for the tests. */
     @Nullable
     public static String read(ServerWorld world, BlockPos pos) {
         if (!(world.getBlockEntity(pos) instanceof SignBlockEntity sign)) {

@@ -28,9 +28,6 @@ import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 public class TheSmileClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
-        // The automatic grade: on for every world, no settings needed.
-        SmileAtmosphere.init();
-
         EntityModelLayerRegistry.registerModelLayer(SmileBodyModel.BLACK, () -> SmileBodyModel.texturedModelData(true));
         EntityModelLayerRegistry.registerModelLayer(SmileBodyModel.WHITE, () -> SmileBodyModel.texturedModelData(false));
         EntityRendererRegistry.register(ModEntities.SMILE, BlackSmileRenderer::new);
@@ -60,6 +57,7 @@ public class TheSmileClient implements ClientModInitializer {
             Safe.run("client state", SmileClientState::tick);
             Safe.run("cinematics", SmileCinematics::tick);
             Safe.run("ambience", () -> SmileAmbience.tick(client));
+            Safe.run("atmosphere", () -> SmileAtmosphere.tick(client));
             SmileQa.tick(client);
         });
 

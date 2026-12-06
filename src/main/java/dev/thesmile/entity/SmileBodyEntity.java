@@ -186,6 +186,10 @@ public abstract class SmileBodyEntity extends PathAwareEntity {
 
     // ------------------------------------------------------------ movement
 
+    /** Where the current path leads, so it is not worked out again for the same place. */
+    @Nullable
+    private Vec3d walkTarget;
+
     /** Stops dead, mid-step. */
     public void freeze() {
         this.getNavigation().stop();
@@ -194,7 +198,18 @@ public abstract class SmileBodyEntity extends PathAwareEntity {
         this.setSprinting(false);
     }
 
+    /**
+     * Walks towards a point. Finding a path is the expensive part of any mob's
+     * AI, so a new one is only worked out when the target has really moved or
+     * the old path has run out; otherwise it keeps walking the one it has.
+     */
     public void walkTo(Vec3d target, double speed) {
+        if (this.walkTarget != null && this.getNavigation().isFollowingPath()
+                && this.walkTarget.squaredDistanceTo(target) < 2.25) {
+            this.getNavigation().setSpeed(speed);
+            return;
+        }
+        this.walkTarget = target;
         this.getNavigation().startMovingTo(target.x, target.y, target.z, speed);
     }
 
