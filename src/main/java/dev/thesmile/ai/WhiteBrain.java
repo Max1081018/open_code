@@ -333,11 +333,18 @@ public final class WhiteBrain {
         }
     }
 
+    /** For the tests: the lunge, starting now. */
+    void lungeNow() {
+        this.reach = 8;
+    }
+
     /** The lunge at the last stage. It lands only if you are still there. */
     private void reachTick(ServerWorld world, ServerPlayerEntity player) {
         this.body.freeze();
         if (--this.reach == 0) {
-            if (this.body.distanceTo(player) < 3.0 && !player.isCreative() && !player.isSpectator()) {
+            // A door shut in its face, or a wall between them, and it misses.
+            if (this.body.distanceTo(player) < 3.0 && !player.isCreative() && !player.isSpectator()
+                    && this.body.canSee(player)) {
                 player.damage(world.getDamageSources().mobAttack(this.body), 5.0f);
                 Vec3d push = player.getPos().subtract(this.body.getPos()).normalize().multiply(0.6);
                 player.addVelocity(push.x, 0.25, push.z);

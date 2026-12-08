@@ -1288,6 +1288,38 @@ public final class SmileQaHeadless {
             SmileDirector.purge(player());
         });
 
+        step("lunge through a wall", 0, world -> {
+            SmileDirector.purge(player());
+            teleport(center, 0.0f);
+            look(0.0f, 0.0f);
+            player().setHealth(player().getMaxHealth());
+            world.setBlockState(center.north(), Blocks.STONE.getDefaultState(), Block.NOTIFY_ALL);
+            world.setBlockState(center.north().up(), Blocks.STONE.getDefaultState(), Block.NOTIFY_ALL);
+            white = EncounterDirector.spawnWhite(world, player(), center.north(2), WhitePhase.HOSTILE);
+            if (white != null) {
+                white.brain().lungeNow();
+            }
+        });
+        step("it misses", 15, world -> {
+            check(white != null && player().getHealth() >= player().getMaxHealth(),
+                    "White's lunge does nothing through a wall (health " + player().getHealth() + ")");
+            world.setBlockState(center.north(), Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+            world.setBlockState(center.north().up(), Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+            SmileDirector.purge(player());
+            teleport(center, 0.0f);
+            look(0.0f, 0.0f);
+            white = EncounterDirector.spawnWhite(world, player(), center.north(2), WhitePhase.HOSTILE);
+            if (white != null) {
+                white.brain().lungeNow();
+            }
+        });
+        step("it lands", 15, world -> {
+            check(player().getHealth() < player().getMaxHealth(),
+                    "with nothing between them it lands (health " + player().getHealth() + ")");
+            player().setHealth(player().getMaxHealth());
+            SmileDirector.purge(player());
+        });
+
         step("saved while leaving", 0, world -> {
             SmileEntity going = dev.thesmile.registry.ModEntities.SMILE.create(world);
             SmileEntity loaded = dev.thesmile.registry.ModEntities.SMILE.create(world);
