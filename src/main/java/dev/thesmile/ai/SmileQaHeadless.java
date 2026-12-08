@@ -1339,6 +1339,25 @@ public final class SmileQaHeadless {
                             + black.vanishTicksLeft()) + ")");
             SmileDirector.purge(player());
         });
+        step("summoned with nobody near", 60, world -> {
+            black = dev.thesmile.registry.ModEntities.SMILE.create(world);
+            if (black != null) {
+                black.refreshPositionAndAngles(center.getX() - 19.5, center.getY(), center.getZ() + 0.5, 0.0f, 0.0f);
+                world.spawnEntity(black);
+            }
+            // 52 blocks away: out of the 48 it looks for a player in.
+            teleport(world.getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, center.add(32, 0, 0)), 0.0f);
+        });
+        step("it waits", 5, world -> {
+            check(black != null && black.isAlive() && !black.isLeaving() && black.placedByHand(),
+                    "one summoned with no player in range stays where it was put");
+            teleport(center, 0.0f);
+        });
+        step("someone comes", 0, world -> {
+            check(black != null && black.isAlive() && player().getUuid().equals(black.focusId()),
+                    "and watches the first player who comes near");
+            SmileDirector.purge(player());
+        });
 
         step("lunge through a wall", 0, world -> {
             SmileDirector.purge(player());

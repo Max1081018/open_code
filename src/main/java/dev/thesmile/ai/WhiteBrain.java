@@ -84,11 +84,12 @@ public final class WhiteBrain {
         }
         UUID id = this.body.focusId();
         if (id == null) {
-            // Put there by hand (a spawn egg or /summon): it takes the nearest player.
+            // The mod always gives its own a player, so this one was put there by hand
+            // (a spawn egg or /summon): it takes the nearest player.
+            this.body.setPlacedByHand(true);
             ServerPlayerEntity nearest = SmileDirector.nearestPlayer(world, this.body, 48.0);
             if (nearest != null) {
                 this.setFocus(nearest);
-                this.body.setPlacedByHand(true);
             }
             return nearest;
         }
@@ -110,6 +111,15 @@ public final class WhiteBrain {
         ServerPlayerEntity player = this.focus(world);
         this.ticks++;
         if (player == null || !player.isAlive()) {
+            if (this.body.placedByHand()) {
+                // Its player died or went somewhere else: it stays where it was put
+                // and takes whoever comes near next.
+                this.body.freeze();
+                this.body.setStandingStill(true);
+                this.focusCache = null;
+                this.body.setFocusId(null);
+                return;
+            }
             if (this.ticks > 40) {
                 this.body.vanish();
             }

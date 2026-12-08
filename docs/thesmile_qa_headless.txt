@@ -41,7 +41,7 @@ PASS  no tension at all, but quiet for too long at night: something
 PASS  the gaps shrink as the days go by
 --- white arrives late
 PASS  on day 5, at night, it arrives
-PASS  far away, faint, standing still (30.33 blocks)
+PASS  far away, faint, standing still (29.09 blocks)
 PASS  barely there yet (0.45)
 --- it does not come closer
 --- it watches
@@ -54,11 +54,11 @@ PASS  and for now it only watches
 PASS  day 7: it starts coming closer
 PASS  day 9: it hunts
 --- chat is answered on signs
-      answered 86 of 200 with the gap cleared each time
-PASS  only sometimes (86/200)
+      answered 73 of 200 with the gap cleared each time
+PASS  only sometimes (73/200)
 PASS  thirty messages in a row get at most one answer (1)
 PASS  but it remembers what was said (16 lines)
-PASS  and never answers at once (in 56 s)
+PASS  and never answers at once (in 86 s)
 --- keyword answers
 PASS  hello -> DON'T ANSWER IT (black)
 PASS  hi -> hi steve (white)
@@ -67,7 +67,7 @@ PASS  help -> let me in
 PASS  anything else: its own words, back at you
 PASS  every answer fits on one sign
 --- the answer appears
-PASS  a sign, out of sight: "i heard you" at 8, 67, 9
+PASS  a sign, out of sight: "i heard you" at -4, 71, -6
 PASS  the white one writes on pale birch
 PASS  and the sign goes away again by itself later
 PASS  still nothing in chat (0 lines)
@@ -115,7 +115,7 @@ PASS  VANISHING_FOLLOWER ran and was recorded
 PASS  VANISHING_FOLLOWER is now on cooldown
 PASS  recent history holds them in order
 --- no repeats
-PASS  the director picks something when every cooldown has passed (BEHIND_YOU)
+PASS  the director picks something when every cooldown has passed (BLACK_WARNING)
 PASS  and never the one that just happened
 --- underground encounters
 PASS  TUNNEL_END works underground
@@ -146,7 +146,7 @@ PASS  something far off copies them
 --- walk at it 10
 --- walk at it 11
 --- mirror result
-PASS  walk towards it and it walks towards you (25.5 -> 10.9, you walked 9.6)
+PASS  walk towards it and it walks towards you (27.0 -> 11.9, you walked 9.6)
 --- red nights
 PASS  about one night in four is red, never two in a row (80 of 400)
 PASS  on night 3 the moon is wrong
@@ -221,7 +221,7 @@ PASS  coming back: welcome back, by name
 PASS  after the white one has come: welcome back... i waited
 PASS  every welcome fits on one sign
 PASS  and so does every way it can change
-PASS  on later visits it changes about one time in three (112/300)
+PASS  on later visits it changes about one time in three (106/300)
 PASS  it never writes on a sign that is not theirs
 PASS  and still nothing in chat
 --- echo steps
@@ -250,7 +250,7 @@ PASS  ECHO_STEPS ran
 PASS  a step behind them for each of theirs (10 blocks walked: 5 steps, one every 1.67 blocks like their own)
 PASS  the steps come from behind them
 PASS  on the ground they walk on, so it sounds like a person (minecraft:block.stone.step)
-PASS  a little closer with every step (9.1 -> 8.2 blocks)
+PASS  a little closer with every step (9.2 -> 8.3 blocks)
 --- they stop
 PASS  they stop walking; it takes one more step (5 -> 6)
 --- they turn round
@@ -307,6 +307,11 @@ PASS  ones put down by hand don't hold up the haunting (it went ahead)
 --- hit it
 --- it goes when hit
 PASS  hitting one that was put down by hand sends it away (struck 0->1, vanish in 25, in world true, by hand true; now alive false, vanish in 0)
+--- summoned with nobody near
+--- it waits
+PASS  one summoned with no player in range stays where it was put
+--- someone comes
+PASS  and watches the first player who comes near
 --- lunge through a wall
 --- it misses
 PASS  White's lunge does nothing through a wall (health 20.0)
@@ -332,8 +337,8 @@ PASS  it does not stand in a cobweb
 PASS  it does not stand in water
 --- digging towards you
 PASS  DIGGING ran
-PASS  it digs through what they were digging (deepslate: 22 hits, 4 blocks broken; 26 sounds)
-PASS  and each block it breaks is nearer to them (10.4 -> 7.4 blocks)
+PASS  it digs through what they were digging (deepslate: 17 hits, 3 blocks broken; 20 sounds)
+PASS  and each block it breaks is nearer to them (11.5 -> 9.5 blocks)
 --- no rest tonight
 PASS  day 4: the bed always lets them sleep
 PASS  day 8, the white one here: some nights it does not
@@ -386,11 +391,11 @@ PASS  four blocks from a torch, it backs out to the edge of the light (8.92 bloc
 PASS  every time you look away, it is closer (3.20 blocks)
 --- director timing
 --- timing result
-      director: 0.028 ms per tick over 401 ticks, 1 encounters ran by themselves
+      director: 0.026 ms per tick over 401 ticks, 1 encounters ran by themselves
       paused: ""
-      tension 0.51, stage ARRIVAL, last failure MIRROR: one of them is already here, recent [SIGN_AT_PLACE]
+      tension 0.51, stage ARRIVAL, last failure HOME_CHANGED: home is not loaded, recent [FOOTSTEPS_BEHIND]
 PASS  the director costs under a millisecond per tick
-      whole server: 0.36 ms per tick on average, 0.92 ms at worst (a tick may take 50)
+      whole server: 0.54 ms per tick on average, 0.93 ms at worst (a tick may take 50)
 PASS  with both of them out, the server never falls behind
 PASS  and, left alone, it started something by itself
 PASS  but not a flood of things (1 in 20 s)
@@ -404,4 +409,4 @@ PASS  no desktop-only Java (java.awt / ImageIO) in the client code: phone Java r
 PASS  once a world is unloaded, nothing of it is held on to (0 worlds still held)
 PASS  over the whole run, neither of them wrote a single line in chat ([])
 
-SUMMARY: 251/251 checks passed, 0 failed
+SUMMARY: 253/253 checks passed, 0 failed
