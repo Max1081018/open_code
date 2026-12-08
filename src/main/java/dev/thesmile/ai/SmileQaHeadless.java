@@ -229,6 +229,22 @@ public final class SmileQaHeadless {
         });
         step("black gone", 5, world -> check(black == null || black.isRemoved(),
                 "removed when the vanish finished"));
+        step("fire, leads and potions", 5, world -> {
+            black = EncounterDirector.spawnBlack(world, player(), center.add(0, 0, 12));
+            if (black == null) {
+                return;
+            }
+            black.setOnFireFor(5.0f);
+            check(!black.isOnFire(), "fire doesn't catch on it");
+            check(!black.canBeLeashed(), "a lead does nothing");
+            black.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
+                    net.minecraft.entity.effect.StatusEffects.GLOWING, 200));
+            black.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
+                    net.minecraft.entity.effect.StatusEffects.LEVITATION, 200));
+            check(black.getStatusEffects().isEmpty(), "a spectral arrow or a shulker doesn't make it glow or float");
+            check(!black.isPushedByFluids() && !black.canFreeze(), "running water and powder snow leave it alone");
+            SmileDirector.purge(player());
+        });
 
 
         // ------------------------------------------------- the days

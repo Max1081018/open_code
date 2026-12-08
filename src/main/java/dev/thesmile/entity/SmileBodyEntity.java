@@ -3,6 +3,7 @@ package dev.thesmile.entity;
 import dev.thesmile.SmileConfig;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
@@ -273,6 +274,34 @@ public abstract class SmileBodyEntity extends PathAwareEntity {
 
     @Override
     public boolean isPushable() {
+        return false;
+    }
+
+    /** A lead does nothing to it. */
+    @Override
+    public boolean canBeLeashed() {
+        return false;
+    }
+
+    /**
+     * Potions and arrows of glowing do nothing to it either (a glowing outline would
+     * show it through walls, levitation would lift it), unless the setting that makes
+     * it unkillable is off.
+     */
+    @Override
+    public boolean canHaveStatusEffect(StatusEffectInstance effect) {
+        return !SmileConfig.INSTANCE.invulnerable && super.canHaveStatusEffect(effect);
+    }
+
+    /** Running water doesn't carry it off. */
+    @Override
+    public boolean isPushedByFluids() {
+        return false;
+    }
+
+    /** Powder snow doesn't make it shiver. */
+    @Override
+    public boolean canFreeze() {
         return false;
     }
 

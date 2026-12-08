@@ -25,6 +25,7 @@ public final class ModEntities {
                     .eyeHeight(1.62f)
                     .maxTrackingRange(16)
                     .trackingTickInterval(2)
+                    .makeFireImmune()
                     .build("smile"));
 
     public static final Item SMILE_SPAWN_EGG = Registry.register(
@@ -45,6 +46,7 @@ public final class ModEntities {
                     .eyeHeight(1.62f)
                     .maxTrackingRange(16)
                     .trackingTickInterval(2)
+                    .makeFireImmune()
                     .build("white_smile"));
 
     public static final Item WHITE_SPAWN_EGG = Registry.register(
