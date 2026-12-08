@@ -1567,6 +1567,12 @@ public final class SmileQaHeadless {
                 awt = true;
             }
             check(!awt, "no desktop-only Java (java.awt / ImageIO) in the client code: phone Java runtimes lack it");
+            // Leaving a world: nothing it was waiting to do keeps the world in memory.
+            SmileIllusions.later(world, 400L, () -> { });
+            SmileIllusions.soundAt(world, player().getPos(), ModSounds.BLACK_STEP, 0.1f, 1.0f, 400);
+            SmileIllusions.clear(world);
+            check(SmileIllusions.worldsHeld() == 0, "once a world is unloaded, nothing of it is held on to ("
+                    + SmileIllusions.worldsHeld() + " worlds still held)");
             check(CHAT.isEmpty(), "over the whole run, neither of them wrote a single line in chat (" + CHAT + ")");
         });
     }

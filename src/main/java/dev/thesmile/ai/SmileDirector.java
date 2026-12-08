@@ -110,6 +110,14 @@ public final class SmileDirector {
             load(started);
         });
         ServerLifecycleEvents.SERVER_STOPPING.register(SmileDirector::save);
+        // Back on the title screen, nothing of the world just left stays in memory.
+        ServerLifecycleEvents.SERVER_STOPPED.register(stopped -> {
+            if (server == stopped) {
+                server = null;
+            }
+            SESSIONS.clear();
+            TEST_PLAYERS.clear();
+        });
         ServerTickEvents.END_SERVER_TICK.register(ticking -> Safe.run("director", () -> onServerTick(ticking)));
 
         ServerWorldEvents.UNLOAD.register((minecraftServer, world) -> SmileIllusions.clear(world));
