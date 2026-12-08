@@ -904,6 +904,23 @@ public final class SmileQaHeadless {
             world.setBlockState(wired, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
             world.setBlockState(wired.east(), Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
         });
+        step("a home at the edge of the loaded world", 0, world -> {
+            // The last loaded chunk out from the arena, on its far edge: the next chunk over is not loaded.
+            BlockPos edge = new BlockPos(((center.getX() >> 4) + 5) * 16 + 15, center.getY(), center.getZ());
+            int nextX = (edge.getX() >> 4) + 1;
+            int nextZ = edge.getZ() >> 4;
+            boolean setUp = world.isChunkLoaded(edge.getX() >> 4, nextZ) && !world.isChunkLoaded(nextX, nextZ);
+            report("      home at " + edge.toShortString() + ", its chunk loaded, the next one not: " + setUp);
+            check(!SmileSenses.areaLoaded(world, edge, 10), "a home with unloaded chunks around it counts as not loaded");
+            BlockPos savedHome = player().getSpawnPointPosition();
+            player().setSpawnPoint(world.getRegistryKey(), edge, 0.0f, true, false);
+            story().encounterLast.clear();
+            boolean ok = EncounterDirector.force(situation(world), EncounterDirector.Encounter.HOME_CHANGED);
+            check(!ok && !world.isChunkLoaded(nextX, nextZ),
+                    "HOME_CHANGED leaves it alone instead of loading chunks from disk on the spot ("
+                            + EncounterDirector.lastFailure() + ")");
+            player().setSpawnPoint(world.getRegistryKey(), savedHome, 0.0f, true, false);
+        });
         step("signs", 5, world -> {
             sign = center.add(-3, 0, 5);
             boolean placed = SmileSigns.placeAt(world, sign, "I WAS HERE");

@@ -167,6 +167,22 @@ public final class SmileSenses {
     }
 
     /**
+     * Is every chunk within this many blocks of a position loaded? Reading a block
+     * in a chunk that is not loaded makes the server load it from disk there and
+     * then, which is a stutter on a phone.
+     */
+    public static boolean areaLoaded(World world, BlockPos center, int radius) {
+        for (int cx = (center.getX() - radius) >> 4; cx <= (center.getX() + radius) >> 4; cx++) {
+            for (int cz = (center.getZ() - radius) >> 4; cz <= (center.getZ() + radius) >> 4; cz++) {
+                if (!world.isChunkLoaded(cx, cz)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
      * Room for a body with its feet in this block: something to stand on, open
      * at body and head height, no water or lava, and nothing that would burn it,
      * hold it or carry it off. A carpet or thin snow under its feet is fine.

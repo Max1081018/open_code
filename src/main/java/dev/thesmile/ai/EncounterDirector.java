@@ -519,6 +519,10 @@ public final class EncounterDirector {
             return false;
         }
         ServerWorld world = s.world();
+        if (!SmileSenses.areaLoaded(world, home, 10)) {
+            lastFailure = "AT_THE_DOOR: home is not loaded";
+            return false;
+        }
         BlockPos spot = null;
         for (BlockPos pos : BlockPos.iterateOutwards(home, 10, 4, 10)) {
             BlockState state = world.getBlockState(pos);
@@ -928,7 +932,7 @@ public final class EncounterDirector {
             return false;
         }
         ServerWorld world = s.world();
-        if (!world.isChunkLoaded(home.getX() >> 4, home.getZ() >> 4)) {
+        if (!SmileSenses.areaLoaded(world, home, 10)) {
             lastFailure = "HOME_CHANGED: home is not loaded";
             return false;
         }
