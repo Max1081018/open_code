@@ -2,7 +2,6 @@ package dev.thesmile.ai;
 
 import dev.thesmile.ai.SmileSigns.Voice;
 import dev.thesmile.story.SmileStory;
-import net.minecraft.block.entity.SignBlockEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
@@ -59,8 +58,7 @@ public final class SmileWelcome {
             return null;
         }
         BlockPos pos = new BlockPos(story.welcomeX, story.welcomeY, story.welcomeZ);
-        if (!world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4) || !SmileTraces.isTraced(world, pos)
-                || !(world.getBlockEntity(pos) instanceof SignBlockEntity)) {
+        if (!world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4) || !SmileSigns.theirs(world, pos)) {
             return null;
         }
         return pos;
@@ -117,7 +115,7 @@ public final class SmileWelcome {
             return false;
         }
         Vec3d at = Vec3d.ofCenter(watch.pos).add(0.0, 0.25, 0.0);
-        if (!SmileTraces.isTraced(world, watch.pos) || player.squaredDistanceTo(at) > 24.0 * 24.0) {
+        if (!SmileSigns.theirs(world, watch.pos) || player.squaredDistanceTo(at) > 24.0 * 24.0) {
             watch.done = true;
             return false;
         }

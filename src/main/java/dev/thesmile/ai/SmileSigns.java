@@ -54,7 +54,7 @@ public final class SmileSigns {
                 && clear(world.getBlockState(sign))
                 && world.getBlockState(sign.up()).isAir()
                 && world.getFluidState(sign).isEmpty()
-                && SmileTraces.hasRoom() && !SmileTraces.isTraced(world, sign);
+                && SmileTraces.hasRoom(world) && !SmileTraces.isTraced(world, sign);
     }
 
     /** Empty, or only grass or a thin layer of snow, which is put back when the sign goes. */
@@ -177,11 +177,20 @@ public final class SmileSigns {
     }
 
     /**
+     * Is the sign here one of theirs? Their signs are always waxed, so if the player
+     * took one down and put up their own in the same place, that one is left alone.
+     */
+    public static boolean theirs(ServerWorld world, BlockPos pos) {
+        return SmileTraces.isTraced(world, pos)
+                && world.getBlockEntity(pos) instanceof SignBlockEntity sign && sign.isWaxed();
+    }
+
+    /**
      * Writes new words on a sign one of them put up (and only on one of theirs:
      * a sign that is not in {@link SmileTraces} is never touched).
      */
     public static boolean rewrite(ServerWorld world, BlockPos pos, Voice voice, String message, boolean glowing) {
-        if (!SmileTraces.isTraced(world, pos) || !(world.getBlockEntity(pos) instanceof SignBlockEntity sign)) {
+        if (!theirs(world, pos) || !(world.getBlockEntity(pos) instanceof SignBlockEntity sign)) {
             return false;
         }
         sign.setText(new SignText(), true);

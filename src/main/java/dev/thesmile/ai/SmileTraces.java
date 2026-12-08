@@ -10,8 +10,11 @@ import net.minecraft.block.entity.SignBlockEntity;
 import net.minecraft.nbt.NbtHelper;
 import net.minecraft.nbt.StringNbtReader;
 import net.minecraft.registry.Registries;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryKeys;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.state.property.Properties;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 
 import java.util.ArrayList;
@@ -43,7 +46,14 @@ public final class SmileTraces {
         public long restoreAt;
     }
 
-    private static final int MAX_TRACES = 96;
+    /** Changes still waiting for their time: nothing more is changed while there are this many. */
+    private static final int MAX_WAITING = 96;
+    /**
+     * Changes whose time has come while their chunk wasn't loaded wait for the player
+     * to come back, which may be never. Past this many in all, the oldest of those is
+     * put back at once, loading its chunk to do it.
+     */
+    private static final int MAX_KEPT = 1024;
     private static final List<Trace> TRACES = new ArrayList<>();
 
     private SmileTraces() {
@@ -65,8 +75,34 @@ public final class SmileTraces {
     }
 
     /** Is there room to record one more change? Nothing is changed that could not be put back. */
-    public static boolean hasRoom() {
-        return TRACES.size() < MAX_TRACES;
+    public static boolean hasRoom(ServerWorld world) {
+        long now = world.getTime();
+        int waiting = 0;
+        for (Trace trace : TRACES) {
+            if (trace.restoreAt > now && ++waiting >= MAX_WAITING) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Keeps the whole list under {@link #MAX_KEPT} by putting the oldest overdue change back now. */
+    private static void makeRoom(ServerWorld world) {
+        long now = world.getTime();
+        Iterator<Trace> iterator = TRACES.iterator();
+        while (TRACES.size() >= MAX_KEPT && iterator.hasNext()) {
+            Trace trace = iterator.next();
+            if (trace.restoreAt > now) {
+                continue;
+            }
+            Identifier id = Identifier.tryParse(trace.dimension == null ? "" : trace.dimension);
+            ServerWorld home = id == null ? null
+                    : world.getServer().getWorld(RegistryKey.of(RegistryKeys.WORLD, id));
+            if (home != null) {
+                undo(home, new BlockPos(trace.x, trace.y, trace.z), trace);
+            }
+            iterator.remove();
+        }
     }
 
     /** May this block be changed at all? Containers, beds and other block entities may not. */
@@ -77,9 +113,10 @@ public final class SmileTraces {
 
     /** Replaces one block, remembering what was there. Returns false if it was refused. */
     public static boolean place(ServerWorld world, BlockPos pos, BlockState state, long duration) {
-        if (TRACES.size() >= MAX_TRACES || !editable(world, pos) || isTraced(world, pos)) {
+        if (!hasRoom(world) || !editable(world, pos) || isTraced(world, pos)) {
             return false;
         }
+        makeRoom(world);
         BlockState before = world.getBlockState(pos);
         if (!world.setBlockState(pos, state, Block.NOTIFY_ALL)) {
             return false;
@@ -97,9 +134,10 @@ public final class SmileTraces {
      * takes the sign away again at once).
      */
     public static boolean noteSign(ServerWorld world, BlockPos pos, BlockState original, long duration) {
-        if (!hasRoom()) {
+        if (!hasRoom(world)) {
             return false;
         }
+        makeRoom(world);
         Trace trace = trace(world, pos, "block", duration);
         trace.original = NbtHelper.fromBlockState(original).toString();
         trace.placed = NbtHelper.fromBlockState(world.getBlockState(pos)).toString();
@@ -111,9 +149,10 @@ public final class SmileTraces {
     public static boolean openDoor(ServerWorld world, BlockPos pos, long duration) {
         BlockState state = world.getBlockState(pos);
         if (!(state.getBlock() instanceof DoorBlock door) || door.isOpen(state)
-                || TRACES.size() >= MAX_TRACES || isTraced(world, pos)) {
+                || !hasRoom(world) || isTraced(world, pos)) {
             return false;
         }
+        makeRoom(world);
         door.setOpen(null, world, state, pos, true);
         TRACES.add(trace(world, pos, "door", duration));
         return true;
@@ -191,10 +230,20 @@ public final class SmileTraces {
             }
             BlockState original = NbtHelper.toBlockState(Registries.BLOCK.getReadOnlyWrapper(),
                     StringNbtReader.parse(trace.original));
-            if (world.getBlockEntity(pos) instanceof SignBlockEntity) {
+            if (world.getBlockEntity(pos) instanceof SignBlockEntity sign) {
+                if (!sign.isWaxed()) {
+                    return; // the player put up a sign of their own here; leave it alone
+                }
                 world.removeBlockEntity(pos);
             }
-            world.setBlockState(pos, original, Block.NOTIFY_ALL);
+            if (original.canPlaceAt(world, pos)) {
+                world.setBlockState(pos, original, Block.NOTIFY_ALL);
+            } else {
+                // What it hung on or stood on is gone (a torch on a wall the player took down):
+                // it drops, the way it would have if it had been there.
+                world.setBlockState(pos, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+                Block.dropStacks(original, world, pos);
+            }
         } catch (Exception exception) {
             TheSmile.LOGGER.warn("[THE SMILE] could not undo a change at {}", pos, exception);
         }

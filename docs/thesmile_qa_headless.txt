@@ -41,7 +41,7 @@ PASS  no tension at all, but quiet for too long at night: something
 PASS  the gaps shrink as the days go by
 --- white arrives late
 PASS  on day 5, at night, it arrives
-PASS  far away, faint, standing still (29.09 blocks)
+PASS  far away, faint, standing still (34.25 blocks)
 PASS  barely there yet (0.45)
 --- it does not come closer
 --- it watches
@@ -54,11 +54,11 @@ PASS  and for now it only watches
 PASS  day 7: it starts coming closer
 PASS  day 9: it hunts
 --- chat is answered on signs
-      answered 73 of 200 with the gap cleared each time
-PASS  only sometimes (73/200)
+      answered 59 of 200 with the gap cleared each time
+PASS  only sometimes (59/200)
 PASS  thirty messages in a row get at most one answer (1)
 PASS  but it remembers what was said (16 lines)
-PASS  and never answers at once (in 86 s)
+PASS  and never answers at once (in 65 s)
 --- keyword answers
 PASS  hello -> DON'T ANSWER IT (black)
 PASS  hi -> hi steve (white)
@@ -67,7 +67,7 @@ PASS  help -> let me in
 PASS  anything else: its own words, back at you
 PASS  every answer fits on one sign
 --- the answer appears
-PASS  a sign, out of sight: "i heard you" at -4, 71, -6
+PASS  a sign, out of sight: "i heard you" at 5, 71, -3
 PASS  the white one writes on pale birch
 PASS  and the sign goes away again by itself later
 PASS  still nothing in chat (0 lines)
@@ -115,14 +115,14 @@ PASS  VANISHING_FOLLOWER ran and was recorded
 PASS  VANISHING_FOLLOWER is now on cooldown
 PASS  recent history holds them in order
 --- no repeats
-PASS  the director picks something when every cooldown has passed (BLACK_WARNING)
+PASS  the director picks something when every cooldown has passed (BEHIND_YOU)
 PASS  and never the one that just happened
 --- underground encounters
 PASS  TUNNEL_END works underground
 PASS  CAVE_WATCHER works underground
 PASS  the test room counts as underground
 --- peek
-PASS  PEEK finds the trunk to hide behind ((1.1, 71.0, 13.5))
+PASS  PEEK finds the trunk to hide behind ((-0.09999999999999998, 71.0, 13.5))
 PASS  and stands behind it, leaning out past the edge
 PASS  and behind a tall trunk 11 blocks ahead ((1.1, 71.0, 12.5))
 PASS  PEEK ran
@@ -146,7 +146,7 @@ PASS  something far off copies them
 --- walk at it 10
 --- walk at it 11
 --- mirror result
-PASS  walk towards it and it walks towards you (27.0 -> 11.9, you walked 9.6)
+PASS  walk towards it and it walks towards you (27.5 -> 13.9, you walked 9.6)
 --- red nights
 PASS  about one night in four is red, never two in a row (80 of 400)
 PASS  on night 3 the moon is wrong
@@ -200,6 +200,11 @@ PASS  and where there is grass
 PASS  and the grass comes back
 PASS  but never over a flower someone may have planted
 PASS  with 96 changes waiting to be put back, no sign goes up that could stay for good
+PASS  with 200 overdue changes in places the player has left, signs still go up
+PASS  with 1024 changes kept, a new one first puts the oldest back (sign true, web gone true, 1024 kept)
+PASS  a sign the player put up where one of theirs was isn't written on
+PASS  or taken down when theirs would have gone
+PASS  a torch that went out on a wall that's gone since drops as an item (dropped 1)
 --- welcome sign
 PASS  when they join, a sign goes up in front of them at 0, 71, 3
 PASS  right where they are looking (3.0 blocks, facing 0)
@@ -221,7 +226,7 @@ PASS  coming back: welcome back, by name
 PASS  after the white one has come: welcome back... i waited
 PASS  every welcome fits on one sign
 PASS  and so does every way it can change
-PASS  on later visits it changes about one time in three (106/300)
+PASS  on later visits it changes about one time in three (96/300)
 PASS  it never writes on a sign that is not theirs
 PASS  and still nothing in chat
 --- echo steps
@@ -250,7 +255,7 @@ PASS  ECHO_STEPS ran
 PASS  a step behind them for each of theirs (10 blocks walked: 5 steps, one every 1.67 blocks like their own)
 PASS  the steps come from behind them
 PASS  on the ground they walk on, so it sounds like a person (minecraft:block.stone.step)
-PASS  a little closer with every step (9.2 -> 8.3 blocks)
+PASS  a little closer with every step (8.3 -> 7.4 blocks)
 --- they stop
 PASS  they stop walking; it takes one more step (5 -> 6)
 --- they turn round
@@ -337,8 +342,8 @@ PASS  it does not stand in a cobweb
 PASS  it does not stand in water
 --- digging towards you
 PASS  DIGGING ran
-PASS  it digs through what they were digging (deepslate: 17 hits, 3 blocks broken; 20 sounds)
-PASS  and each block it breaks is nearer to them (11.5 -> 9.5 blocks)
+PASS  it digs through what they were digging (deepslate: 20 hits, 4 blocks broken; 24 sounds)
+PASS  and each block it breaks is nearer to them (10.7 -> 7.7 blocks)
 --- no rest tonight
 PASS  day 4: the bed always lets them sleep
 PASS  day 8, the white one here: some nights it does not
@@ -391,11 +396,11 @@ PASS  four blocks from a torch, it backs out to the edge of the light (8.92 bloc
 PASS  every time you look away, it is closer (3.20 blocks)
 --- director timing
 --- timing result
-      director: 0.026 ms per tick over 401 ticks, 1 encounters ran by themselves
+      director: 0.027 ms per tick over 401 ticks, 1 encounters ran by themselves
       paused: ""
-      tension 0.51, stage ARRIVAL, last failure HOME_CHANGED: home is not loaded, recent [FOOTSTEPS_BEHIND]
+      tension 0.51, stage ARRIVAL, last failure HOME_CHANGED: home is not loaded, recent [SIGN_AT_PLACE]
 PASS  the director costs under a millisecond per tick
-      whole server: 0.54 ms per tick on average, 0.93 ms at worst (a tick may take 50)
+      whole server: 0.63 ms per tick on average, 2.32 ms at worst (a tick may take 50)
 PASS  with both of them out, the server never falls behind
 PASS  and, left alone, it started something by itself
 PASS  but not a flood of things (1 in 20 s)
@@ -409,4 +414,4 @@ PASS  no desktop-only Java (java.awt / ImageIO) in the client code: phone Java r
 PASS  once a world is unloaded, nothing of it is held on to (0 worlds still held)
 PASS  over the whole run, neither of them wrote a single line in chat ([])
 
-SUMMARY: 253/253 checks passed, 0 failed
+SUMMARY: 258/258 checks passed, 0 failed

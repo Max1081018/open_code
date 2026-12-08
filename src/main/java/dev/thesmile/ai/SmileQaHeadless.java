@@ -963,6 +963,60 @@ public final class SmileQaHeadless {
             boolean placedWhileFull = SmileSigns.placeAt(world, sign, "FULL");
             check(!placedWhileFull && world.getBlockState(sign).isAir(),
                     "with " + SmileTraces.size() + " changes waiting to be put back, no sign goes up that could stay for good");
+
+            // Changes whose time has come but whose chunk isn't loaded (the player moved on)
+            // wait for the player to come back, and don't stop anything meanwhile.
+            List<SmileTraces.Trace> away = new ArrayList<>(kept);
+            for (int i = 0; i < 200; i++) {
+                away.add(dummyTrace(i, 0L));
+            }
+            SmileTraces.load(away);
+            check(SmileSigns.placeAt(world, sign, "AWAY"),
+                    "with 200 overdue changes in places the player has left, signs still go up");
+            SmileTraces.undoNow(world, sign);
+
+            // Past 1024 in all, the oldest overdue one is put back at once.
+            SmileTraces.load(new ArrayList<>());
+            BlockPos web = sign.east(2);
+            boolean webbed = SmileTraces.place(world, web, Blocks.COBWEB.getDefaultState(), 20L);
+            SmileTraces.all().get(0).restoreAt = 0L;
+            for (int i = 0; SmileTraces.size() < 1024; i++) {
+                SmileTraces.all().add(dummyTrace(i, 0L));
+            }
+            boolean placedAtCap = SmileSigns.placeAt(world, sign, "OLDEST");
+            check(webbed && placedAtCap && world.getBlockState(web).isAir() && SmileTraces.size() == 1024,
+                    "with 1024 changes kept, a new one first puts the oldest back (sign " + placedAtCap
+                            + ", web gone " + world.getBlockState(web).isAir() + ", " + SmileTraces.size() + " kept)");
+            SmileTraces.undoNow(world, sign);
+            world.setBlockState(web, Blocks.AIR.getDefaultState(), Block.NOTIFY_LISTENERS);
+            SmileTraces.load(kept);
+
+            // The player breaks one of their signs and puts up their own, of the same wood, in its place.
+            boolean up = SmileSigns.placeAt(world, sign, "MINE");
+            net.minecraft.block.BlockState same = world.getBlockState(sign);
+            world.setBlockState(sign, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+            world.setBlockState(sign, same, Block.NOTIFY_ALL);
+            check(up && !SmileSigns.rewrite(world, sign, SmileSigns.Voice.BLACK, "NOT YOURS", false),
+                    "a sign the player put up where one of theirs was isn't written on");
+            SmileTraces.undoNow(world, sign);
+            check(up && world.getBlockState(sign).isOf(same.getBlock()), "or taken down when theirs would have gone");
+            world.setBlockState(sign, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+            SmileTraces.load(kept);
+
+            // A torch that went out, on a wall the player has taken down since: it drops instead of floating.
+            BlockPos wall = sign.east(3);
+            BlockPos torch = wall.south();
+            world.setBlockState(wall, Blocks.STONE.getDefaultState(), Block.NOTIFY_ALL);
+            world.setBlockState(torch, Blocks.WALL_TORCH.getDefaultState()
+                    .with(net.minecraft.block.WallTorchBlock.FACING, net.minecraft.util.math.Direction.SOUTH), Block.NOTIFY_ALL);
+            boolean out = SmileTraces.place(world, torch, Blocks.AIR.getDefaultState(), 20L);
+            world.setBlockState(wall, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+            SmileTraces.undoNow(world, torch);
+            List<net.minecraft.entity.ItemEntity> dropped = world.getEntitiesByClass(net.minecraft.entity.ItemEntity.class,
+                    new net.minecraft.util.math.Box(torch).expand(1.5), item -> item.getStack().isOf(net.minecraft.item.Items.TORCH));
+            check(out && world.getBlockState(torch).isAir() && !dropped.isEmpty(),
+                    "a torch that went out on a wall that's gone since drops as an item (dropped " + dropped.size() + ")");
+            dropped.forEach(net.minecraft.entity.Entity::discard);
             SmileTraces.load(kept);
         });
 
@@ -1860,6 +1914,16 @@ public final class SmileQaHeadless {
 
     private static EncounterDirector.Situation situation(ServerWorld world) {
         return EncounterDirector.read(world, player(), story());
+    }
+
+    /** A door change far off in the End, in a chunk nothing loads. */
+    private static SmileTraces.Trace dummyTrace(int i, long restoreAt) {
+        SmileTraces.Trace dummy = new SmileTraces.Trace();
+        dummy.dimension = "minecraft:the_end";
+        dummy.x = 100000 + i;
+        dummy.kind = "door";
+        dummy.restoreAt = restoreAt;
+        return dummy;
     }
 
     private static void teleport(BlockPos pos, float yaw) {
