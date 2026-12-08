@@ -110,6 +110,18 @@ public final class SmileDirector {
             load(started);
         });
         ServerLifecycleEvents.SERVER_STOPPING.register(SmileDirector::save);
+        // Save whenever the world is saved (autosave, pausing, /save-all). If the game is
+        // killed afterwards, as phones do to apps in the background, a block changed in the
+        // saved world is still on the list of things to put back.
+        try {
+            ServerLifecycleEvents.BEFORE_SAVE.register((saving, flush, force) -> {
+                if (saving == server) {
+                    save(saving, !flush);
+                }
+            });
+        } catch (LinkageError olderFabricApi) {
+            TheSmile.LOGGER.info("[THE SMILE] This Fabric API has no save event; saving once a minute only.");
+        }
         // Back on the title screen, nothing of the world just left stays in memory.
         ServerLifecycleEvents.SERVER_STOPPED.register(stopped -> {
             if (server == stopped) {

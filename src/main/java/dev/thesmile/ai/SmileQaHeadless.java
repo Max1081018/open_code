@@ -1586,6 +1586,20 @@ public final class SmileQaHeadless {
             SmileDirector.purge(player());
         });
 
+        step("saved with the world", 5, world -> {
+            MinecraftServer server = server(world);
+            java.nio.file.Path state = server.getSavePath(net.minecraft.util.WorldSavePath.ROOT)
+                    .resolve("thesmile_state.json");
+            try {
+                java.nio.file.Files.deleteIfExists(state);
+            } catch (java.io.IOException e) {
+                report("      could not delete the state file: " + e);
+            }
+            server.saveAll(true, true, false);
+            check(java.nio.file.Files.exists(state),
+                    "when the world is saved, the list of changed blocks to put back is saved with it");
+        });
+
         // ---------------------------------------------- launch safety
         step("launch safety", 5, world -> {
             check(dev.thesmile.Safe.failures("director") == 0,
