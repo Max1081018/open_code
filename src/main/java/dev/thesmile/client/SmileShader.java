@@ -57,20 +57,22 @@ public final class SmileShader {
     private SmileShader() {
     }
 
-    /** Why the grade is off before it ever tried, or null. */
-    @Nullable
-    private static String blocked;
+    /** The grade crashed the game last time it started, so it stays off. */
+    private static boolean blocked;
+    /** A phone launcher or mobile GL driver: the grade runs only with "Filter on phones" on. */
+    private static boolean phone;
+    private static boolean rendererChecked;
     private static int cleanFrames;
 
     public static void init() {
         if (Files.exists(GUARD)) {
-            blocked = "the game closed while the colour grade was starting last time";
+            blocked = true;
             TheSmile.LOGGER.warn("[THE SMILE] The game closed while the colour grade was starting last time; "
                     + "the grade stays off. Delete config/thesmile_shader_guard to try it again.");
-        } else if (mobileLauncher() && !SmileConfig.INSTANCE.shaderOnMobile) {
-            blocked = "phone launcher";
-            TheSmile.LOGGER.info("[THE SMILE] Phone launcher detected: the night filter is off "
-                    + "(set shaderOnMobile in config/thesmile.json to try it).");
+        } else if (mobileLauncher()) {
+            phone = true;
+            TheSmile.LOGGER.info("[THE SMILE] Phone launcher detected: the night filter is off unless "
+                    + "\"Filter on phones\" is turned on in the settings.");
         }
         WorldRenderEvents.LAST.register(context -> render(context.tickCounter().getTickDelta(false)));
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
@@ -100,16 +102,29 @@ public final class SmileShader {
                 || r.contains("vulkan zink") && r.contains("turnip");
     }
 
-    @Nullable
-    public static String blocked() {
-        return blocked;
-    }
-
     /** True once the grade has actually been drawn this session (for the QA report). */
     private static boolean drawn;
+    /** The grade was drawn over the last frame of the world. */
+    private static boolean active;
+    /** Frames drawn with the grade so far (for the tests). */
+    private static int framesDrawn;
 
     public static boolean drawn() {
         return drawn;
+    }
+
+    public static int framesDrawn() {
+        return framesDrawn;
+    }
+
+    /** For the screenshot test, which never runs on a phone. */
+    public static void pretendPhone(boolean on) {
+        phone = on;
+    }
+
+    /** Whether the grade is on screen now; when it is not, the HUD darkens the edges instead. */
+    public static boolean active() {
+        return active;
     }
 
     public static boolean failed() {
@@ -126,20 +141,27 @@ public final class SmileShader {
                     client.world != null, SmileConfig.INSTANCE.enabled, SmileConfig.INSTANCE.shader,
                     SmileConfig.INSTANCE.shaderStrength, failed);
         }
-        if (failed || blocked != null || client.world == null || !SmileConfig.INSTANCE.shader
+        active = false;
+        if (failed || blocked || client.world == null || !SmileConfig.INSTANCE.shader
                 || SmileConfig.INSTANCE.shaderStrength <= 0.0f || SmileClientState.off()) {
+            return;
+        }
+        if (!rendererChecked) {
+            rendererChecked = true;
+            String renderer = GlDebugInfo.getRenderer();
+            if (!phone && renderer != null && mobileRenderer(renderer)) {
+                phone = true;
+                TheSmile.LOGGER.info("[THE SMILE] Mobile GL driver {}: the night filter is off unless "
+                        + "\"Filter on phones\" is turned on in the settings.", renderer);
+            }
+        }
+        // Checked every frame, so the switch in the settings works without a restart.
+        if (phone && !SmileConfig.INSTANCE.shaderOnMobile) {
             return;
         }
         Framebuffer main = client.getFramebuffer();
         try {
             if (processor == null) {
-                String renderer = GlDebugInfo.getRenderer();
-                if (renderer != null && mobileRenderer(renderer) && !SmileConfig.INSTANCE.shaderOnMobile) {
-                    blocked = "mobile GL driver (" + renderer + ")";
-                    TheSmile.LOGGER.info("[THE SMILE] Mobile GL driver {}: the night filter is off "
-                            + "(set shaderOnMobile in config/thesmile.json to try it).", renderer);
-                    return;
-                }
                 guard(true);
                 cleanFrames = 0;
                 processor = new PostEffectProcessor(client.getTextureManager(), client.getResourceManager(), main, GRADE);
@@ -165,6 +187,8 @@ public final class SmileShader {
             main.beginWrite(true);
             RenderSystem.enableDepthTest();
             drawn = true;
+            active = true;
+            framesDrawn++;
             if (cleanFrames < SAFE_FRAMES && ++cleanFrames == SAFE_FRAMES) {
                 guard(false);
             }

@@ -28,3 +28,7 @@ underneath, so they sound like grass on grass, stone in a cave, wood on your flo
 | `nightfall` | a wolf howling far away when night starts |
 
 The chest, doors, trapdoors, torches and so on just play their normal sounds.
+
+The `amb_` sounds play 6 to 16 blocks away from you, so they come from a direction. Minecraft
+normally fades a sound to nothing at 16 blocks, so they carry 32 blocks instead (64 for
+`nightfall`, which plays 40 blocks away).

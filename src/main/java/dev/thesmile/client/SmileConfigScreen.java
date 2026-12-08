@@ -9,7 +9,6 @@ import net.minecraft.client.gui.widget.CyclingButtonWidget;
 import net.minecraft.client.gui.widget.SliderWidget;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
 import org.jetbrains.annotations.Nullable;
@@ -127,8 +126,6 @@ public final class SmileConfigScreen extends Screen {
         int x = this.width / 2 - (titleWidth + 26) / 2;
         context.drawTexture(ICON, x, iconY, 20, 20, 0.0f, 0.0f, 352, 352, 352, 352);
         context.drawTextWithShadow(this.textRenderer, this.title, x + 26, iconY + 6, 0xFFE8E8E8);
-        Text line = Text.literal("they are already here").formatted(Formatting.DARK_GRAY, Formatting.ITALIC);
-        context.drawCenteredTextWithShadow(this.textRenderer, line, this.width / 2, iconY + 24, 0xFF707070);
     }
 
     @Override

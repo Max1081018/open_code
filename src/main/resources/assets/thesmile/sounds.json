@@ -5,42 +5,50 @@
       {
         "name": "minecraft:ambient/nether/soulsand_valley/mood1",
         "pitch": 0.75,
-        "volume": 0.7
+        "volume": 0.7,
+        "attenuation_distance": 32
       },
       {
         "name": "minecraft:ambient/nether/soulsand_valley/mood2",
         "pitch": 0.75,
-        "volume": 0.7
+        "volume": 0.7,
+        "attenuation_distance": 32
       },
       {
         "name": "minecraft:ambient/nether/soulsand_valley/mood3",
         "pitch": 0.75,
-        "volume": 0.7
+        "volume": 0.7,
+        "attenuation_distance": 32
       },
       {
         "name": "minecraft:ambient/nether/soulsand_valley/mood4",
         "pitch": 0.75,
-        "volume": 0.7
+        "volume": 0.7,
+        "attenuation_distance": 32
       },
       {
         "name": "minecraft:ambient/nether/warped_forest/mood1",
         "pitch": 0.7,
-        "volume": 0.6
+        "volume": 0.6,
+        "attenuation_distance": 32
       },
       {
         "name": "minecraft:ambient/nether/warped_forest/mood2",
         "pitch": 0.7,
-        "volume": 0.6
+        "volume": 0.6,
+        "attenuation_distance": 32
       },
       {
         "name": "minecraft:ambient/nether/warped_forest/mood3",
         "pitch": 0.7,
-        "volume": 0.6
+        "volume": 0.6,
+        "attenuation_distance": 32
       },
       {
         "name": "minecraft:ambient/nether/warped_forest/mood4",
         "pitch": 0.7,
-        "volume": 0.6
+        "volume": 0.6,
+        "attenuation_distance": 32
       }
     ]
   },
@@ -48,73 +56,96 @@
     "subtitle": "subtitles.thesmile.amb_cave",
     "sounds": [
       {
-        "name": "minecraft:ambient/cave/cave1"
+        "name": "minecraft:ambient/cave/cave1",
+        "attenuation_distance": 32
       },
       {
-        "name": "minecraft:ambient/cave/cave2"
+        "name": "minecraft:ambient/cave/cave2",
+        "attenuation_distance": 32
       },
       {
-        "name": "minecraft:ambient/cave/cave3"
+        "name": "minecraft:ambient/cave/cave3",
+        "attenuation_distance": 32
       },
       {
-        "name": "minecraft:ambient/cave/cave4"
+        "name": "minecraft:ambient/cave/cave4",
+        "attenuation_distance": 32
       },
       {
-        "name": "minecraft:ambient/cave/cave5"
+        "name": "minecraft:ambient/cave/cave5",
+        "attenuation_distance": 32
       },
       {
-        "name": "minecraft:ambient/cave/cave6"
+        "name": "minecraft:ambient/cave/cave6",
+        "attenuation_distance": 32
       },
       {
-        "name": "minecraft:ambient/cave/cave7"
+        "name": "minecraft:ambient/cave/cave7",
+        "attenuation_distance": 32
       },
       {
-        "name": "minecraft:ambient/cave/cave8"
+        "name": "minecraft:ambient/cave/cave8",
+        "attenuation_distance": 32
       },
       {
-        "name": "minecraft:ambient/cave/cave9"
+        "name": "minecraft:ambient/cave/cave9",
+        "attenuation_distance": 32
       },
       {
-        "name": "minecraft:ambient/cave/cave10"
+        "name": "minecraft:ambient/cave/cave10",
+        "attenuation_distance": 32
       },
       {
-        "name": "minecraft:ambient/cave/cave11"
+        "name": "minecraft:ambient/cave/cave11",
+        "attenuation_distance": 32
       },
       {
-        "name": "minecraft:ambient/cave/cave12"
+        "name": "minecraft:ambient/cave/cave12",
+        "attenuation_distance": 32
       },
       {
-        "name": "minecraft:ambient/cave/cave13"
+        "name": "minecraft:ambient/cave/cave13",
+        "attenuation_distance": 32
       },
       {
-        "name": "minecraft:ambient/cave/cave14"
+        "name": "minecraft:ambient/cave/cave14",
+        "attenuation_distance": 32
       },
       {
-        "name": "minecraft:ambient/cave/cave15"
+        "name": "minecraft:ambient/cave/cave15",
+        "attenuation_distance": 32
       },
       {
-        "name": "minecraft:ambient/cave/cave16"
+        "name": "minecraft:ambient/cave/cave16",
+        "attenuation_distance": 32
       },
       {
-        "name": "minecraft:ambient/cave/cave17"
+        "name": "minecraft:ambient/cave/cave17",
+        "attenuation_distance": 32
       },
       {
-        "name": "minecraft:ambient/cave/cave18"
+        "name": "minecraft:ambient/cave/cave18",
+        "attenuation_distance": 32
       },
       {
-        "name": "minecraft:ambient/cave/cave19"
+        "name": "minecraft:ambient/cave/cave19",
+        "attenuation_distance": 32
       },
       {
-        "name": "minecraft:ambient/cave/cave20"
+        "name": "minecraft:ambient/cave/cave20",
+        "attenuation_distance": 32
       },
       {
-        "name": "minecraft:ambient/cave/cave21"
+        "name": "minecraft:ambient/cave/cave21",
+        "attenuation_distance": 32
       },
       {
-        "name": "minecraft:ambient/cave/cave22"
+        "name": "minecraft:ambient/cave/cave22",
+        "attenuation_distance": 32
       },
       {
-        "name": "minecraft:ambient/cave/cave23"
+        "name": "minecraft:ambient/cave/cave23",
+        "attenuation_distance": 32
       }
     ]
   },
@@ -124,47 +155,56 @@
       {
         "name": "minecraft:ambient/nether/crimson_forest/mood1",
         "pitch": 0.6,
-        "volume": 0.8
+        "volume": 0.8,
+        "attenuation_distance": 32
       },
       {
         "name": "minecraft:ambient/nether/crimson_forest/mood2",
         "pitch": 0.6,
-        "volume": 0.8
+        "volume": 0.8,
+        "attenuation_distance": 32
       },
       {
         "name": "minecraft:ambient/nether/crimson_forest/mood3",
         "pitch": 0.6,
-        "volume": 0.8
+        "volume": 0.8,
+        "attenuation_distance": 32
       },
       {
         "name": "minecraft:ambient/nether/crimson_forest/mood4",
         "pitch": 0.6,
-        "volume": 0.8
+        "volume": 0.8,
+        "attenuation_distance": 32
       },
       {
         "name": "minecraft:ambient/nether/nether_wastes/mood1",
         "pitch": 0.6,
-        "volume": 0.8
+        "volume": 0.8,
+        "attenuation_distance": 32
       },
       {
         "name": "minecraft:ambient/nether/nether_wastes/mood2",
         "pitch": 0.6,
-        "volume": 0.8
+        "volume": 0.8,
+        "attenuation_distance": 32
       },
       {
         "name": "minecraft:ambient/nether/nether_wastes/mood3",
         "pitch": 0.6,
-        "volume": 0.8
+        "volume": 0.8,
+        "attenuation_distance": 32
       },
       {
         "name": "minecraft:ambient/nether/nether_wastes/mood4",
         "pitch": 0.6,
-        "volume": 0.8
+        "volume": 0.8,
+        "attenuation_distance": 32
       },
       {
         "name": "minecraft:ambient/nether/nether_wastes/mood5",
         "pitch": 0.6,
-        "volume": 0.8
+        "volume": 0.8,
+        "attenuation_distance": 32
       }
     ]
   },
@@ -174,27 +214,32 @@
       {
         "name": "minecraft:ambient/underwater/additions/dark1",
         "pitch": 0.8,
-        "weight": 2
+        "weight": 2,
+        "attenuation_distance": 32
       },
       {
         "name": "minecraft:ambient/underwater/additions/dark2",
         "pitch": 0.8,
-        "weight": 2
+        "weight": 2,
+        "attenuation_distance": 32
       },
       {
         "name": "minecraft:ambient/underwater/additions/dark3",
         "pitch": 0.8,
-        "weight": 2
+        "weight": 2,
+        "attenuation_distance": 32
       },
       {
         "name": "minecraft:ambient/underwater/additions/dark4",
         "pitch": 0.8,
-        "weight": 2
+        "weight": 2,
+        "attenuation_distance": 32
       },
       {
         "name": "minecraft:ambient/underwater/additions/animal2",
         "pitch": 0.7,
-        "volume": 0.9
+        "volume": 0.9,
+        "attenuation_distance": 32
       }
     ]
   },

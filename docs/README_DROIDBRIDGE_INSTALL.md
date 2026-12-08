@@ -25,7 +25,7 @@ It's a normal Fabric mod jar for Minecraft Java 1.21.1. DroidBridge runs it like
 
 The night filter (a post shader) is off by default on phones, because some phone graphics drivers crash on post shaders instead of just failing. Red nights still turn the sky red without it, and the edges of the screen still go dark when one of them is close, because neither uses the shader. Everything else works the same.
 
-To try the full filter anyway, set `"shaderOnMobile": true` in `config/thesmile.json`. If it makes the game close while starting, the mod notices on the next launch and turns it back off (it leaves a file called `config/thesmile_shader_guard`; delete it to try again).
+To try the full filter anyway, turn on **Filter on phones** in the mod's settings (needs Mod Menu), or set `"shaderOnMobile": true` in `config/thesmile.json`. The switch works straight away, without a restart. If it makes the game close while starting, the mod notices on the next launch and turns it back off (it leaves a file called `config/thesmile_shader_guard`; delete it to try again).
 
 ## If the game closes back to the launcher
 

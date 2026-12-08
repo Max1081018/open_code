@@ -63,7 +63,7 @@ With Mod Menu: **Mods → THE SMILE → Configure**. Without it, the same settin
 
 You can turn the whole thing off, make it go faster or slower, and turn off red nights, the screen effects, the night filter or the welcome sign. There's also a volume slider.
 
-On phones the night filter is off by default because it crashes some phones. Red skies and the dark edges still work without it. If you want to try it anyway, set `"shaderOnMobile": true`.
+On phones the night filter is off by default because it crashes some phones. Red skies and the dark edges still work without it. If you want to try it anyway, turn on **Filter on phones** in the settings (or set `"shaderOnMobile": true`). It takes effect straight away.
 
 ## If the game crashes
 

@@ -46,6 +46,7 @@ public final class SmileQaClient {
     private static int wait;
     private static BlockPos origin = BlockPos.ORIGIN;
     private static BlockPos welcomeAt;
+    private static int phoneFrames;
     private static final List<Entity> cast = new ArrayList<>();
 
     private record Step(String label, int delay, BiConsumer<ServerWorld, ServerPlayerEntity> action) {
@@ -317,6 +318,25 @@ public final class SmileQaClient {
         step("unchest", 70, (w, p) -> {
             SmileTricks.forget(p.getUuid());
             w.setBlockState(origin.add(0, 0, 4), Blocks.AIR.getDefaultState());
+        });
+        // On a phone the filter waits for "Filter on phones", and comes on as soon as it is switched on.
+        step("phone", 5, (w, p) -> {
+            w.setTimeOfDay(18000);
+            SmileConfig.INSTANCE.shader = true;
+            SmileConfig.INSTANCE.shaderOnMobile = false;
+            dev.thesmile.client.SmileShader.pretendPhone(true);
+        });
+        step("phone settles", 40, (w, p) -> phoneFrames = dev.thesmile.client.SmileShader.framesDrawn());
+        step("phone switch on", 60, (w, p) -> {
+            report("phone, switch off: frames drawn with the filter " + (dev.thesmile.client.SmileShader.framesDrawn() - phoneFrames));
+            SmileConfig.INSTANCE.shaderOnMobile = true;
+            phoneFrames = dev.thesmile.client.SmileShader.framesDrawn();
+        });
+        step("phone filter on", 60, (w, p) -> report("phone, switch on: frames drawn with the filter "
+                + (dev.thesmile.client.SmileShader.framesDrawn() - phoneFrames)));
+        step("not a phone", 5, (w, p) -> {
+            SmileConfig.INSTANCE.shaderOnMobile = false;
+            dev.thesmile.client.SmileShader.pretendPhone(false);
         });
         // The mod in Mod Menu's list, and its settings screen.
         step("mods screen", 10, (w, p) -> shot(p, "screen:mods"));

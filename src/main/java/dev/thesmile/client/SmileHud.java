@@ -37,7 +37,7 @@ public final class SmileHud {
         int height = context.getScaledWindowHeight();
         SmileCinematics.render(context, width, height, tickCounter.getTickDelta(false));
         float presence = SmileClientState.presence();
-        if (presence > 0.08f && !SmileShader.drawn()) {
+        if (presence > 0.08f && !SmileShader.active()) {
             vignette(context, width, height, presence);
         }
         int glitch = SmileClientState.glitchTicks();
