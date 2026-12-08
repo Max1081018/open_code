@@ -88,6 +88,7 @@ public final class WhiteBrain {
             ServerPlayerEntity nearest = SmileDirector.nearestPlayer(world, this.body, 48.0);
             if (nearest != null) {
                 this.setFocus(nearest);
+                this.body.setPlacedByHand(true);
             }
             return nearest;
         }
@@ -152,6 +153,15 @@ public final class WhiteBrain {
 
         if (observed) {
             story.white.sightings += this.observedTicks == 1 ? 1 : 0;
+        }
+        if (this.body.placedByHand()) {
+            // Put down by hand: it stays and watches until it is hit.
+            this.body.freeze();
+            this.body.setStandingStill(true);
+            if (observed && this.observedTicks == 50) {
+                this.body.gesture(Gesture.HEAD_TILT);
+            }
+            return;
         }
         if (this.visitor || this.bedside) {
             this.visit(world, player, observed, distance);

@@ -42,6 +42,8 @@ public abstract class SmileBodyEntity extends PathAwareEntity {
     private int vanishIn = -1;
     private int removeIn = -1;
     private boolean leaving;
+    /** Put down with a spawn egg or /summon, not by the mod: it stays where it was put. */
+    private boolean byHand;
 
     protected SmileBodyEntity(EntityType<? extends SmileBodyEntity> type, World world) {
         super(type, world);
@@ -143,6 +145,14 @@ public abstract class SmileBodyEntity extends PathAwareEntity {
 
     public boolean isLeaving() {
         return this.leaving;
+    }
+
+    public boolean placedByHand() {
+        return this.byHand;
+    }
+
+    public void setPlacedByHand(boolean byHand) {
+        this.byHand = byHand;
     }
 
     @Override
@@ -314,6 +324,9 @@ public abstract class SmileBodyEntity extends PathAwareEntity {
         if (this.leaving) {
             nbt.putBoolean("Leaving", true);
         }
+        if (this.byHand) {
+            nbt.putBoolean("ByHand", true);
+        }
     }
 
     @Override
@@ -325,6 +338,7 @@ public abstract class SmileBodyEntity extends PathAwareEntity {
         // A short-lived appearance that was saved mid-way leaves on load rather
         // than standing there forever.
         this.vanishIn = nbt.contains("VanishIn") ? nbt.getInt("VanishIn") : -1;
+        this.byHand = nbt.getBoolean("ByHand");
         // Saved while it was disappearing (the world was saved, or the player quit,
         // in that second): it is gone as soon as it loads.
         if (nbt.getBoolean("Leaving")) {

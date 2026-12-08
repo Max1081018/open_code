@@ -38,6 +38,7 @@ On Android (DroidBridge and similar launchers) it's the same jar. There's a step
 - Some nights the moon goes red. Stay inside on those.
 - Carry a torch.
 - It notices what makes you jump. You'll get more of that.
+- One you put down with a spawn egg or `/summon` stays where you put it and watches. Hit it and it goes.
 
 <details>
 <summary>What happens, day by day (spoilers)</summary>

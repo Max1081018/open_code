@@ -87,6 +87,7 @@ public final class SmileQaHeadless {
     private static long timeBefore;
     @Nullable
     private static SmileEntity black;
+    private static String hitNote = "not hit";
     private static BlockPos pillar = BlockPos.ORIGIN;
     private static double mirrorStart;
     private static long redDay;
@@ -1285,6 +1286,57 @@ public final class SmileQaHeadless {
                             + ", mode " + black.brain().mode() + ", watching "
                             + (player().getUuid().equals(black.focusId()) ? "them" : String.valueOf(black.focusId())))
                             + ")");
+            SmileDirector.purge(player());
+        });
+
+        step("put down close", 200, world -> {
+            SmileDirector.purge(player());
+            teleport(center, 0.0f);
+            look(0.0f, 0.0f);
+            black = dev.thesmile.registry.ModEntities.SMILE.create(world);
+            white = dev.thesmile.registry.ModEntities.WHITE_SMILE.create(world);
+            if (black != null && white != null) {
+                // Where a spawn egg usually puts them: a few blocks in front, in plain view.
+                black.refreshPositionAndAngles(center.getX() + 0.5, center.getY(), center.getZ() + 3.5, 180.0f, 0.0f);
+                white.refreshPositionAndAngles(center.getX() + 3.5, center.getY(), center.getZ() + 3.5, 180.0f, 0.0f);
+                world.spawnEntity(black);
+                world.spawnEntity(white);
+            }
+        });
+        step("they stay put", 20, world -> {
+            check(black != null && black.isAlive() && !black.isLeaving(),
+                    "a Black Smile from a spawn egg, three blocks away and stared at, is still there ten seconds later");
+            check(white != null && white.isAlive() && !white.isLeaving(),
+                    "and so is a White Smile");
+            boolean staged = EncounterDirector.force(situation(world), EncounterDirector.Encounter.BEHIND_YOU);
+            check(staged || !EncounterDirector.lastFailure().contains("already here"),
+                    "ones put down by hand don't hold up the haunting (" + (staged ? "it went ahead"
+                            : EncounterDirector.lastFailure()) + ")");
+            SmileDirector.purge(player());
+            black = dev.thesmile.registry.ModEntities.SMILE.create(world);
+            if (black != null) {
+                black.refreshPositionAndAngles(center.getX() + 0.5, center.getY(), center.getZ() + 3.5, 180.0f, 0.0f);
+                world.spawnEntity(black);
+            }
+        });
+        step("hit it", 40, world -> {
+            SmileStory story = SmileDirector.story(player());
+            int struck = story.black.struck;
+            float trust = story.black.trust;
+            if (black != null) {
+                black.damage(world.getDamageSources().playerAttack(player()), 1.0f);
+                hitNote = "struck " + struck + "->" + story.black.struck + ", vanish in "
+                        + black.vanishTicksLeft() + ", in world " + (world.getEntity(black.getUuid()) != null)
+                        + ", by hand " + black.placedByHand();
+            }
+            story.black.struck = struck;
+            story.black.trust = trust;
+        });
+        step("it goes when hit", 0, world -> {
+            check(black != null && (black.isRemoved() || black.isLeaving()),
+                    "hitting one that was put down by hand sends it away (" + hitNote
+                            + (black == null ? "" : "; now alive " + black.isAlive() + ", vanish in "
+                            + black.vanishTicksLeft()) + ")");
             SmileDirector.purge(player());
         });
 

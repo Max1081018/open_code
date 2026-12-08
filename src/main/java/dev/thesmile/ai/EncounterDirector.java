@@ -686,7 +686,7 @@ public final class EncounterDirector {
 
     private static boolean bodyNearby(Situation s) {
         return !s.world().getEntitiesByClass(SmileBodyEntity.class, s.player().getBoundingBox().expand(64.0),
-                entity -> entity.isAlive() && !entity.isLeaving()
+                entity -> entity.isAlive() && !entity.isLeaving() && !entity.placedByHand()
                         && !(entity instanceof WhiteSmileEntity white && !white.brain().isVisitor()
                         && white.phase().stage() < WhitePhase.TURNING.stage())).isEmpty();
     }

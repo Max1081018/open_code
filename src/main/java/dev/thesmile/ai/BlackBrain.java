@@ -125,6 +125,7 @@ public final class BlackBrain {
             ServerPlayerEntity nearest = SmileDirector.nearestPlayer(world, this.body, 48.0);
             if (nearest != null) {
                 this.setFocus(nearest);
+                this.body.setPlacedByHand(true);
             }
             return nearest;
         }
@@ -238,6 +239,9 @@ public final class BlackBrain {
         this.body.setStandingStill(true);
         if (observed && this.observedTicks == 30) {
             this.body.gesture(Gesture.HEAD_TILT);
+        }
+        if (this.body.placedByHand()) {
+            return; // put down by hand: it stays and watches until it is hit
         }
         // Rushing it is how you find out it can move.
         if (distance < 6.0 && this.feintAllowed && HorrorStage.of(story).ordinal() <= HorrorStage.WARNINGS.ordinal()) {
