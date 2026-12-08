@@ -13,7 +13,6 @@ underneath, so they sound like grass on grass, stone in a cave, wood on your flo
 | `amb_wind` | soul sand valley and warped forest mood, pitched down |
 | `amb_drone` | crimson forest and nether wastes mood, pitched down |
 | `amb_distortion` | the rare dark underwater sounds |
-| `amb_distant` | fox screech, enderman scream and ghast moans, pitched down, far away |
 | `black_step`, `white_step` | only used when there's no block to take a step sound from (stone, wool) |
 | `black_breath`, `white_breath` | horse breathing and warden sniffing, pitched down |
 | `black_warn` | a zombie banging on a wooden door, pitched down |

@@ -18,7 +18,6 @@ public final class ModSounds {
     public static final SoundEvent AMB_WIND = register("amb_wind");
     public static final SoundEvent AMB_CAVE = register("amb_cave");
     public static final SoundEvent AMB_DRONE = register("amb_drone");
-    public static final SoundEvent AMB_DISTANT = register("amb_distant");
     public static final SoundEvent AMB_DISTORTION = register("amb_distortion");
 
     // ------------------------------------------------------- black smile
