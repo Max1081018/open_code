@@ -1,6 +1,6 @@
-travelled to 7042, 63, 7033
+travelled to 7362, 80, 7353
 travel ok
-stage at 7042, 63, 7033
+stage at 7362, 80, 7353
 stage ok
 shot 00_stage_dusk
 shot empty ok
@@ -80,7 +80,7 @@ raw night ok
 shot 27_no_grade_night
 shot raw night ok
 grade back on ok
-peek spot (7041.9, 63.0, 7045.5)
+peek spot (7354.951872725414, 80.0, 7368.255958014154)
 peek ok
 shot 28_peek_behind_tree
 shot peek ok
@@ -92,7 +92,7 @@ shot red night ok
 behind ok
 shot 30_right_behind_you
 shot behind ok
-welcome sign at 7042, 63, 7036
+welcome sign at 7362, 80, 7356
 welcome ok
 shot 31_welcome_sign
 shot welcome ok

@@ -59,7 +59,7 @@ The days only count if you've also played long enough (15 minutes for day 1, abo
 
 ## Settings
 
-With Mod Menu: **Mods → THE SMILE → Configure**. Without it, the same settings are in `config/thesmile.json`.
+With Mod Menu: **Mods → THE SMILE → Configure**. Without it, the same settings are in `config/thesmile.json`. If you make a mistake editing that file, the game still starts with the default settings, and your version is kept as `thesmile.json.broken` so you can fix it.
 
 You can turn the whole thing off, make it go faster or slower, and turn off red nights, the screen effects, the night filter or the welcome sign. There's also a volume slider.
 

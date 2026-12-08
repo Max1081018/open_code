@@ -32,11 +32,12 @@ public final class SmileConfig {
     public int graceSeconds = 90;
     /** Scales how fast encounters build. 0.5 is patient, 2.0 is relentless. */
     public float intensity = 1.0f;
-    /** Subtle screen effects (vignette, rare face flash, static). */
+    /** Screen effects: dark edges when one of them is close, the rare face flash. */
     public boolean hudEffects = true;
     /**
-     * The mod's own colour grade: warm, bright mornings and darker, cooler
-     * nights (torchlight stays warm). One cheap full-screen pass.
+     * The night filter: day is left as the game draws it, nights a little colder
+     * (torchlight stays warm), and the colour drains when one of them is close.
+     * One cheap full-screen pass.
      */
     public boolean shader = true;
     /** 0 = off, 1 = full. */
@@ -74,7 +75,15 @@ public final class SmileConfig {
                 Files.writeString(FILE, GSON.toJson(INSTANCE));
             }
         } catch (Exception e) {
-            TheSmile.LOGGER.warn("[THE SMILE] Could not read {} - using defaults.", FILE, e);
+            // Keep what they wrote (one typo should not cost them every setting), then use defaults.
+            Path kept = FILE.resolveSibling("thesmile.json.broken");
+            try {
+                Files.copy(FILE, kept, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            } catch (Exception ignored) {
+                kept = null;
+            }
+            TheSmile.LOGGER.warn("[THE SMILE] Could not read {} - using defaults{}.", FILE,
+                    kept == null ? "" : " (your file is kept as " + kept.getFileName() + ")", e);
         }
         INSTANCE.clamp();
         // Write it back so settings added in a newer version show up in the file.
