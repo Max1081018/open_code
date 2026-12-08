@@ -3,6 +3,7 @@ package dev.thesmile.ai;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.SnowBlock;
 import net.minecraft.block.entity.SignBlockEntity;
 import net.minecraft.block.entity.SignText;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -21,10 +22,11 @@ import java.util.List;
 /**
  * Writing that was not there before.
  * <p>
- * Signs are only ever placed on empty air over solid floor, facing where the
- * player will come from, and every one of them is recorded in
- * {@link SmileTraces} and removed again after a while. What they say is
- * chosen by {@link SmileWriting}.
+ * Signs are only ever placed over solid floor, in empty air or where there was
+ * nothing but a tuft of grass or a thin layer of snow, facing where the player
+ * will come from. Every one of them is recorded in {@link SmileTraces} and
+ * removed again after a while, and whatever was there comes back. What they
+ * say is chosen by {@link SmileWriting}.
  */
 public final class SmileSigns {
     /** Who wrote it. Black Smile: red, glowing capitals on dark wood. White Smile: small letters on birch. */
@@ -44,14 +46,21 @@ public final class SmileSigns {
         return diagnostics;
     }
 
-    /** Can a free-standing sign go exactly here? */
+    /** Can a free-standing sign go exactly here (and be taken away again later)? */
     public static boolean fits(ServerWorld world, BlockPos sign) {
         BlockPos floor = sign.down();
         return world.isChunkLoaded(sign.getX() >> 4, sign.getZ() >> 4)
                 && world.getBlockState(floor).isSolidBlock(world, floor)
-                && world.getBlockState(sign).isAir()
+                && clear(world.getBlockState(sign))
                 && world.getBlockState(sign.up()).isAir()
-                && world.getFluidState(sign).isEmpty();
+                && world.getFluidState(sign).isEmpty()
+                && SmileTraces.hasRoom() && !SmileTraces.isTraced(world, sign);
+    }
+
+    /** Empty, or only grass or a thin layer of snow, which is put back when the sign goes. */
+    private static boolean clear(BlockState state) {
+        return state.isAir() || state.isOf(Blocks.SHORT_GRASS) || state.isOf(Blocks.FERN)
+                || state.isOf(Blocks.SNOW) && state.get(SnowBlock.LAYERS) <= 2;
     }
 
     /** Places one of Black Smile's signs facing a point. It is removed again after a day. */
@@ -77,11 +86,11 @@ public final class SmileSigns {
         BlockState state = (voice == Voice.BLACK ? Blocks.DARK_OAK_SIGN : Blocks.BIRCH_SIGN).getDefaultState()
                 .with(Properties.ROTATION, rotationToward(sign, facing));
         world.setBlockState(sign, state, Block.NOTIFY_ALL);
-        if (!write(world, sign, voice, message, glowing)) {
+        if (!write(world, sign, voice, message, glowing) || !SmileTraces.noteSign(world, sign, before, lifetime)) {
+            world.removeBlockEntity(sign);
             world.setBlockState(sign, before, Block.NOTIFY_ALL);
             return false;
         }
-        SmileTraces.noteSign(world, sign, before, lifetime);
         // No sound: you only find it.
         diagnostics = "placed at " + sign.toShortString();
         return true;

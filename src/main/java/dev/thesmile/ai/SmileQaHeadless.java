@@ -455,6 +455,10 @@ public final class SmileQaHeadless {
         // ------------------------------------------------- the morning
         step("bedside", 10, world -> {
             SmileDirector.purge(player());
+            // A carpeted bedroom: it stands on the carpet like anyone would.
+            for (BlockPos pos : BlockPos.iterate(center.add(-3, 0, -3), center.add(3, 0, 3))) {
+                world.setBlockState(pos, Blocks.GRAY_CARPET.getDefaultState(), Block.NOTIFY_LISTENERS);
+            }
             teleport(center, 0.0f);
             SmileDirector.setDay(player(), 3);
             story().whiteArrived = false;
@@ -476,6 +480,8 @@ public final class SmileQaHeadless {
                             && !SmileSenses.inViewCone(player(), black.getPos(), 0.3),
                     "waking up, Black Smile is standing by the bed, just out of sight (other mornings: "
                             + signs + " signs instead)");
+            check(black != null && Math.abs(black.getY() - (center.getY() + 0.0625)) < 0.01,
+                    "on top of the carpet, not sunk into it (" + (black == null ? "none" : round(black.getY() - center.getY())) + ")");
         });
         step("bedside is gone", 60, world -> {
             if (black != null && !black.isRemoved()) {
@@ -486,6 +492,9 @@ public final class SmileQaHeadless {
             check(black == null || black.isRemoved() || black.isLeaving(), "looked at, it is gone");
             SmileDirector.purge(player());
             SmileTraces.tick(world, true);
+            for (BlockPos pos : BlockPos.iterate(center.add(-3, 0, -3), center.add(3, 0, 3))) {
+                world.setBlockState(pos, Blocks.AIR.getDefaultState(), Block.NOTIFY_LISTENERS);
+            }
         });
 
         // ------------------------------------------------- new scares
@@ -864,17 +873,36 @@ public final class SmileQaHeadless {
             player().setSpawnPoint(world.getRegistryKey(), home, 0.0f, true, false);
             torch = home.add(1, 0, 0);
             world.setBlockState(torch, Blocks.TORCH.getDefaultState(), Block.NOTIFY_ALL);
+            // A second torch right next to a redstone lamp: a red torch there would switch it on.
+            BlockPos wired = home.add(-3, 0, 0);
+            world.setBlockState(wired.east(), Blocks.REDSTONE_LAMP.getDefaultState(), Block.NOTIFY_ALL);
+            world.setBlockState(wired, Blocks.TORCH.getDefaultState(), Block.NOTIFY_ALL);
             story().encounterLast.clear();
             SmileDirector.setDay(player(), 2);
             boolean ok = EncounterDirector.force(situation(world), EncounterDirector.Encounter.HOME_CHANGED);
             check(ok, "HOME_CHANGED ran" + (ok ? "" : " (" + EncounterDirector.lastFailure() + ")"));
             check(world.getBlockState(torch).isOf(Blocks.REDSTONE_TORCH), "the torch by the bed burns red now");
+            check(world.getBlockState(wired).isOf(Blocks.TORCH)
+                            && !world.getBlockState(wired.east()).get(net.minecraft.block.RedstoneLampBlock.LIT),
+                    "but not the one next to a redstone lamp: it would have switched the lamp on");
+            // The same goes for a piston one block lower (it reacts to power above it) and for TNT.
+            BlockPos lone = center.add(12, 0, 12);
+            check(EncounterDirector.redstoneQuiet(world, lone), "a torch with nothing around it can go red");
+            world.setBlockState(lone.east().down(), Blocks.PISTON.getDefaultState(), Block.NOTIFY_LISTENERS);
+            check(!EncounterDirector.redstoneQuiet(world, lone), "not with a piston diagonally below it");
+            world.setBlockState(lone.east().down(), Blocks.STONE.getDefaultState(), Block.NOTIFY_LISTENERS);
+            world.setBlockState(lone.up().north(), Blocks.TNT.getDefaultState(), Block.NOTIFY_LISTENERS);
+            check(!EncounterDirector.redstoneQuiet(world, lone), "and not with TNT beside the block above it");
+            world.setBlockState(lone.up().north(), Blocks.AIR.getDefaultState(), Block.NOTIFY_LISTENERS);
         });
         step("home restored", 5, world -> {
             SmileTraces.tick(world, true);
             check(world.getBlockState(torch).isOf(Blocks.TORCH), "undoing it gives the real torch back");
             check(SmileTraces.size() == 0, "no traces left (" + SmileTraces.size() + ")");
             world.setBlockState(torch, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+            BlockPos wired = center.add(-6, 0, -6).add(-3, 0, 0);
+            world.setBlockState(wired, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+            world.setBlockState(wired.east(), Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
         });
         step("signs", 5, world -> {
             sign = center.add(-3, 0, 5);
@@ -884,6 +912,40 @@ public final class SmileQaHeadless {
             check(SmileTraces.isTraced(world, sign), "the sign is traced");
             SmileTraces.tick(world, true);
             check(world.getBlockState(sign).isAir(), "and removed again by the undo");
+
+            // In a snowy biome the ground is covered in a thin layer of snow, and in plains in grass.
+            world.setBlockState(sign, Blocks.SNOW.getDefaultState(), Block.NOTIFY_LISTENERS);
+            check(SmileSigns.placeAt(world, sign, "SNOW"), "a sign can go up where there is a thin layer of snow");
+            SmileTraces.tick(world, true);
+            check(world.getBlockState(sign).isOf(Blocks.SNOW), "and when it goes, the snow is back");
+            world.setBlockState(sign.down(), Blocks.GRASS_BLOCK.getDefaultState(), Block.NOTIFY_LISTENERS);
+            world.setBlockState(sign, Blocks.SHORT_GRASS.getDefaultState(), Block.NOTIFY_LISTENERS);
+            check(SmileSigns.placeAt(world, sign, "GRASS"), "and where there is grass");
+            SmileTraces.tick(world, true);
+            check(world.getBlockState(sign).isOf(Blocks.SHORT_GRASS), "and the grass comes back");
+            world.setBlockState(sign, Blocks.AIR.getDefaultState(), Block.NOTIFY_LISTENERS);
+            world.setBlockState(sign.down(), Blocks.STONE.getDefaultState(), Block.NOTIFY_LISTENERS);
+            world.setBlockState(sign, Blocks.POPPY.getDefaultState(), Block.NOTIFY_LISTENERS);
+            check(!SmileSigns.placeAt(world, sign, "FLOWER"), "but never over a flower someone may have planted");
+            world.setBlockState(sign, Blocks.AIR.getDefaultState(), Block.NOTIFY_LISTENERS);
+
+            // With the list of things to put back full, nothing more is changed.
+            List<SmileTraces.Trace> kept = new ArrayList<>(SmileTraces.all());
+            List<SmileTraces.Trace> full = new ArrayList<>();
+            for (int i = 0; full.size() + kept.size() < 96; i++) {
+                SmileTraces.Trace dummy = new SmileTraces.Trace();
+                dummy.dimension = "minecraft:the_end";
+                dummy.x = 100000 + i;
+                dummy.kind = "door";
+                dummy.restoreAt = Long.MAX_VALUE;
+                full.add(dummy);
+            }
+            full.addAll(kept);
+            SmileTraces.load(full);
+            boolean placedWhileFull = SmileSigns.placeAt(world, sign, "FULL");
+            check(!placedWhileFull && world.getBlockState(sign).isAir(),
+                    "with " + SmileTraces.size() + " changes waiting to be put back, no sign goes up that could stay for good");
+            SmileTraces.load(kept);
         });
 
         step("welcome sign", 5, world -> {
@@ -1148,6 +1210,8 @@ public final class SmileQaHeadless {
             BlockState lower = Blocks.OAK_DOOR.getDefaultState().with(DoorBlock.FACING, Direction.NORTH);
             world.setBlockState(door, lower.with(DoorBlock.HALF, DoubleBlockHalf.LOWER), Block.NOTIFY_ALL);
             world.setBlockState(door.up(), lower.with(DoorBlock.HALF, DoubleBlockHalf.UPPER), Block.NOTIFY_ALL);
+            // A dusting of snow on the doorstep, like most doors in a snowy biome.
+            world.setBlockState(door.north(), Blocks.SNOW.getDefaultState(), Block.NOTIFY_LISTENERS);
             player().setSpawnPoint(world.getRegistryKey(), door.add(1, 0, 2), 0.0f, true, false);
             teleport(center.add(0, 0, -14), 0.0f);
         });
@@ -1179,8 +1243,43 @@ public final class SmileQaHeadless {
             SmileDirector.purge(player());
             world.setBlockState(door.up(), Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
             world.setBlockState(door, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+            world.setBlockState(door.north(), Blocks.AIR.getDefaultState(), Block.NOTIFY_LISTENERS);
             player().setSpawnPoint(world.getRegistryKey(), savedSpawn, 0.0f, true, false);
             teleport(center, 0.0f);
+        });
+
+        step("where they can stand", 0, world -> {
+            BlockPos base = center.add(-20, 0, -20);
+            Object[][] cases = {
+                    {"on a dirt path", Blocks.DIRT_PATH.getDefaultState(), null, true},
+                    {"on farmland", Blocks.FARMLAND.getDefaultState(), null, true},
+                    {"on a slab", Blocks.OAK_SLAB.getDefaultState(), null, true},
+                    {"on stairs", Blocks.STONE_STAIRS.getDefaultState(), null, true},
+                    {"on glass", Blocks.GLASS.getDefaultState(), null, true},
+                    {"in the grass", Blocks.GRASS_BLOCK.getDefaultState(), Blocks.SHORT_GRASS.getDefaultState(), true},
+                    {"on a carpet", Blocks.STONE.getDefaultState(), Blocks.RED_CARPET.getDefaultState(), true},
+                    {"on leaves", Blocks.OAK_LEAVES.getDefaultState().with(net.minecraft.block.LeavesBlock.PERSISTENT, true),
+                            null, false},
+                    {"on a fence", Blocks.OAK_FENCE.getDefaultState(), null, false},
+                    {"on a glass pane", Blocks.GLASS_PANE.getDefaultState(), null, false},
+                    {"in a cobweb", Blocks.STONE.getDefaultState(), Blocks.COBWEB.getDefaultState(), false},
+                    {"in water", Blocks.STONE.getDefaultState(), Blocks.WATER.getDefaultState(), false},
+            };
+            for (int i = 0; i < cases.length; i++) {
+                BlockPos feet = base.add(i * 2, 0, 0);
+                world.setBlockState(feet.down(), (BlockState) cases[i][1], Block.NOTIFY_LISTENERS);
+                world.setBlockState(feet, cases[i][2] == null ? Blocks.AIR.getDefaultState() : (BlockState) cases[i][2],
+                        Block.NOTIFY_LISTENERS);
+                boolean expected = (Boolean) cases[i][3];
+                check(SmileSenses.isStandable(world, feet) == expected,
+                        (expected ? "it can stand " : "it does not stand ") + cases[i][0]);
+                if (cases[i][0].equals("on a carpet")) {
+                    check(Math.abs(SmileSenses.standingY(world, feet) - (feet.getY() + 0.0625)) < 1.0e-6,
+                            "and stands on top of the carpet");
+                }
+                world.setBlockState(feet, Blocks.AIR.getDefaultState(), Block.NOTIFY_LISTENERS);
+                world.setBlockState(feet.down(), Blocks.STONE.getDefaultState(), Block.NOTIFY_LISTENERS);
+            }
         });
 
         step("digging towards you", 5, world -> {

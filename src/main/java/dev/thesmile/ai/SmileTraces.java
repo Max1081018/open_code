@@ -64,6 +64,11 @@ public final class SmileTraces {
         return TRACES.size();
     }
 
+    /** Is there room to record one more change? Nothing is changed that could not be put back. */
+    public static boolean hasRoom() {
+        return TRACES.size() < MAX_TRACES;
+    }
+
     /** May this block be changed at all? Containers, beds and other block entities may not. */
     public static boolean editable(ServerWorld world, BlockPos pos) {
         BlockEntity entity = world.getBlockEntity(pos);
@@ -86,15 +91,20 @@ public final class SmileTraces {
         return true;
     }
 
-    /** Records a sign that was just placed by {@link SmileSigns}, so it is removed later. */
-    public static void noteSign(ServerWorld world, BlockPos pos, BlockState original, long duration) {
-        if (TRACES.size() >= MAX_TRACES) {
-            return;
+    /**
+     * Records a sign that was just placed by {@link SmileSigns}, so it is removed
+     * later. Returns false if there was no room to record it (the caller then
+     * takes the sign away again at once).
+     */
+    public static boolean noteSign(ServerWorld world, BlockPos pos, BlockState original, long duration) {
+        if (!hasRoom()) {
+            return false;
         }
         Trace trace = trace(world, pos, "block", duration);
         trace.original = NbtHelper.fromBlockState(original).toString();
         trace.placed = NbtHelper.fromBlockState(world.getBlockState(pos)).toString();
         TRACES.add(trace);
+        return true;
     }
 
     /** Opens a closed door and closes it again later, if nobody else has. */

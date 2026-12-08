@@ -31,7 +31,7 @@ There are always a few minutes between things (more on the surface in daylight),
 
 `SmileTricks` holds the encounters that react while they happen: the footsteps that copy yours, the staring animals, and the chest lid. The animals get a temporary AI goal (an access widener opens `MobEntity.goalSelector` for this). The goal turns itself off after a few seconds and goals are never saved, so nothing sticks to the animal. The chest only gets its lid animation sent, its contents are never touched.
 
-Everything that changes blocks goes through `SmileTraces`, which records the original block and puts it back later. Turning the mod off in the settings puts everything back within five seconds.
+Everything that changes blocks goes through `SmileTraces`, which records the original block and puts it back later. If 96 changes are already waiting to be put back, nothing else is changed until some of them are. A torch is only swapped for a red one when nothing around it reacts to redstone (doors, pistons, TNT, lamps, rails, dust or anything with a block entity), because a lit redstone torch powers what's next to it. Turning the mod off in the settings puts everything back within five seconds.
 
 ## How it looks
 

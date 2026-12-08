@@ -1,14 +1,19 @@
 package dev.thesmile.ai;
 
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
 import net.minecraft.entity.Entity;
+import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.LightType;
+import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
@@ -133,11 +138,6 @@ public final class SmileSenses {
         return world.getLightLevel(LightType.BLOCK, pos) < 10;
     }
 
-    /** Night, or underground. Daylight is still a place it does not like. */
-    public static boolean isNightOrDeep(World world, BlockPos pos) {
-        return !world.isDay() || pos.getY() < 52;
-    }
-
     /** How much noise the player is making right now, 0..1. */
     public static float noise(ServerPlayerEntity player) {
         Vec3d velocity = player.getVelocity();
@@ -166,19 +166,65 @@ public final class SmileSenses {
         return true;
     }
 
+    /**
+     * Room for a body with its feet in this block: something to stand on, open
+     * at body and head height, no water or lava, and nothing that would burn it,
+     * hold it or carry it off. A carpet or thin snow under its feet is fine.
+     */
     public static boolean isStandable(World world, BlockPos pos) {
         if (pos.getY() < world.getBottomY() + 2 || pos.getY() > world.getTopY() - 2) {
             return false;
         }
-        BlockPos below = pos.down();
-        if (!world.getBlockState(below).isSolidBlock(world, below)) {
+        if (!isOpen(world, pos.up())) {
             return false;
         }
-        if (!world.getFluidState(pos).isEmpty() || !world.getFluidState(pos.up()).isEmpty()) {
+        BlockState feet = world.getBlockState(pos);
+        if (isThinCover(world, pos, feet)) {
+            return true;
+        }
+        return isOpen(world, pos) && isFloor(world, pos.down());
+    }
+
+    /** Nothing solid here, no fluid, and nothing a body should not stand in. */
+    public static boolean isOpen(World world, BlockPos pos) {
+        BlockState state = world.getBlockState(pos);
+        return state.getCollisionShape(world, pos).isEmpty() && state.getFluidState().isEmpty()
+                && !state.isIn(BlockTags.FIRE) && !state.isIn(BlockTags.PORTALS)
+                && !state.isOf(Blocks.COBWEB) && !state.isOf(Blocks.SWEET_BERRY_BUSH)
+                && !state.isOf(Blocks.POWDER_SNOW) && !state.isOf(Blocks.WITHER_ROSE);
+    }
+
+    /**
+     * Something to stand on top of: a full block, or the top of a path, farmland,
+     * a slab or a stair. Leaves, fences, panes and the like do not count.
+     */
+    public static boolean isFloor(World world, BlockPos pos) {
+        BlockState state = world.getBlockState(pos);
+        if (state.isIn(BlockTags.LEAVES)) {
             return false;
         }
-        return world.getBlockState(pos).getCollisionShape(world, pos).isEmpty()
-                && world.getBlockState(pos.up()).getCollisionShape(world, pos.up()).isEmpty();
+        return state.isSolidBlock(world, pos) || state.isSideSolidFullSquare(world, pos, Direction.UP)
+                || state.isIn(BlockTags.SLABS) || state.isIn(BlockTags.STAIRS)
+                || state.isOf(Blocks.DIRT_PATH) || state.isOf(Blocks.FARMLAND)
+                || state.isOf(Blocks.SOUL_SAND) || state.isOf(Blocks.MUD);
+    }
+
+    /** A carpet or a thin layer of snow, lying on something solid: you stand on top of it. */
+    private static boolean isThinCover(World world, BlockPos pos, BlockState state) {
+        if (!state.isIn(BlockTags.WOOL_CARPETS) && !state.isOf(Blocks.MOSS_CARPET) && !state.isOf(Blocks.SNOW)) {
+            return false;
+        }
+        if (!state.getFluidState().isEmpty()) {
+            return false;
+        }
+        VoxelShape shape = state.getCollisionShape(world, pos);
+        return (shape.isEmpty() || shape.getMax(Direction.Axis.Y) <= 0.2) && isFloor(world, pos.down());
+    }
+
+    /** The height a body standing with its feet in this block actually stands at. */
+    public static double standingY(World world, BlockPos feet) {
+        VoxelShape shape = world.getBlockState(feet).getCollisionShape(world, feet);
+        return feet.getY() + (shape.isEmpty() ? 0.0 : Math.max(0.0, Math.min(1.0, shape.getMax(Direction.Axis.Y))));
     }
 
     /**

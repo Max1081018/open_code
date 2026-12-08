@@ -17,8 +17,9 @@ import org.jetbrains.annotations.Nullable;
  * away, look back, and it may not say the same thing any more.
  * <p>
  * It goes only where there is open floor you can see from where you stand, it
- * never replaces anything, and it takes itself away after three minutes (it is
- * recorded in {@link SmileTraces} like every other change they make).
+ * never replaces anything but a tuft of grass or a dusting of snow (which come
+ * back with it), and it takes itself away after three minutes (it is recorded in
+ * {@link SmileTraces} like every other change they make).
  */
 public final class SmileWelcome {
     /** How long after joining before it appears: long enough for the world around you to load. */

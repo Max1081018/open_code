@@ -270,6 +270,12 @@ public abstract class SmileBodyEntity extends PathAwareEntity {
     protected void pushAway(net.minecraft.entity.Entity entity) {
     }
 
+    /** It stays in the world it was put in: a portal it walks into does nothing. */
+    @Override
+    public boolean canUsePortals(boolean allowVehicles) {
+        return false;
+    }
+
     @Override
     public boolean cannotDespawn() {
         return true;

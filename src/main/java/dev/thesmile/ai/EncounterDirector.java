@@ -532,14 +532,14 @@ public final class EncounterDirector {
             BlockPos b = pos.offset(facing.getOpposite());
             BlockPos outside = a.getSquaredDistance(s.player().getBlockPos()) < b.getSquaredDistance(s.player().getBlockPos())
                     ? a : b;
-            if (standable(world, outside)) {
+            if (SmileSenses.isStandable(world, outside)) {
                 spot = outside.toImmutable();
                 break;
             }
         }
         if (spot == null) {
             BlockPos floor = SmileSenses.floorAt(world, home.getX(), home.getZ(), home.getY() + 2, false);
-            if (floor != null && standable(world, floor)) {
+            if (floor != null && SmileSenses.isStandable(world, floor)) {
                 spot = floor;
             }
         }
@@ -602,8 +602,8 @@ public final class EncounterDirector {
             Vec3d side = new Vec3d(-dir.z, 0.0, dir.x);
             for (int sign : random.nextBoolean() ? new int[]{1, -1} : new int[]{-1, 1}) {
                 BlockPos edge = BlockPos.ofFloored(Vec3d.ofBottomCenter(floor).add(side.multiply(sign)));
-                if (!SmileSenses.isStandable(world, edge.down()) && !world.getBlockState(edge).isAir()
-                        || !world.getBlockState(edge.up()).isAir()) {
+                // The side it leans out on has to be open at body and head height.
+                if (!SmileSenses.isOpen(world, edge) || !SmileSenses.isOpen(world, edge.up())) {
                     continue;
                 }
                 // Lean only as far as needed for the head to clear the edge.
@@ -618,11 +618,6 @@ public final class EncounterDirector {
             }
         }
         return null;
-    }
-
-    private static boolean standable(ServerWorld world, BlockPos feet) {
-        return world.getBlockState(feet).isAir() && world.getBlockState(feet.up()).isAir()
-                && world.getBlockState(feet.down()).isSolidBlock(world, feet.down());
     }
 
     private static boolean peek(Situation s) {
@@ -858,7 +853,7 @@ public final class EncounterDirector {
         BlockPos feet = SmileSenses.floorAt(s.world(), MathHelper.floor(back.x), MathHelper.floor(back.z),
                 s.player().getBlockY(), s.underground());
         if (feet == null || Math.abs(feet.getY() - s.player().getBlockY()) > 1
-                || !standable(s.world(), feet)) {
+                || !SmileSenses.isStandable(s.world(), feet)) {
             lastFailure = "BEHIND_YOU: no room behind them";
             return false;
         }
@@ -951,7 +946,8 @@ public final class EncounterDirector {
                 replacement = Blocks.REDSTONE_WALL_TORCH.getDefaultState()
                         .with(WallTorchBlock.FACING, state.get(WallTorchBlock.FACING));
             }
-            if (replacement != null && SmileTraces.place(world, pos.toImmutable(), replacement, duration)) {
+            if (replacement != null && redstoneQuiet(world, pos)
+                    && SmileTraces.place(world, pos.toImmutable(), replacement, duration)) {
                 changed++;
             }
         }
@@ -967,6 +963,43 @@ public final class EncounterDirector {
             lastFailure = "HOME_CHANGED: nothing at home that could change";
         }
         return changed > 0;
+    }
+
+    /**
+     * Would a lit redstone torch here set anything off? It powers the blocks
+     * next to it, the block above it, and through that the blocks around that
+     * one; pistons and dispensers also react to power one block above them.
+     * If anything there could react (a door, a piston, TNT, a lamp, dust, a
+     * rail, anything with a block entity), the torch is left as it is.
+     */
+    static boolean redstoneQuiet(ServerWorld world, BlockPos torch) {
+        BlockPos above = torch.up();
+        for (net.minecraft.util.math.Direction d : net.minecraft.util.math.Direction.values()) {
+            if (!inert(world, torch.offset(d)) || !inert(world, above.offset(d))
+                    || !inert(world, torch.offset(d).down())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean inert(ServerWorld world, BlockPos pos) {
+        BlockState state = world.getBlockState(pos);
+        if (state.isAir()) {
+            return true;
+        }
+        if (world.getBlockEntity(pos) != null || state.emitsRedstonePower()) {
+            return false;
+        }
+        net.minecraft.block.Block block = state.getBlock();
+        return !(block instanceof DoorBlock || block instanceof net.minecraft.block.TrapdoorBlock
+                || block instanceof net.minecraft.block.FenceGateBlock || block instanceof net.minecraft.block.PistonBlock
+                || block instanceof net.minecraft.block.PistonHeadBlock || block instanceof net.minecraft.block.TntBlock
+                || block instanceof net.minecraft.block.NoteBlock || block instanceof net.minecraft.block.RedstoneLampBlock
+                || block instanceof net.minecraft.block.AbstractRailBlock || block instanceof net.minecraft.block.BulbBlock
+                || block instanceof net.minecraft.block.RedstoneWireBlock
+                || block instanceof net.minecraft.block.AbstractRedstoneGateBlock
+                || block instanceof net.minecraft.block.BellBlock);
     }
 
     /**
@@ -1065,7 +1098,8 @@ public final class EncounterDirector {
         if (black == null) {
             return null;
         }
-        black.refreshPositionAndAngles(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0.0f, 0.0f);
+        black.refreshPositionAndAngles(spot.getX() + 0.5, SmileSenses.standingY(world, spot), spot.getZ() + 0.5,
+                0.0f, 0.0f);
         black.faceTowards(player.getPos());
         black.brain().setFocus(player);
         world.spawnEntity(black);
@@ -1095,7 +1129,8 @@ public final class EncounterDirector {
         if (white == null) {
             return null;
         }
-        white.refreshPositionAndAngles(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0.0f, 0.0f);
+        white.refreshPositionAndAngles(spot.getX() + 0.5, SmileSenses.standingY(world, spot), spot.getZ() + 0.5,
+                0.0f, 0.0f);
         white.faceTowards(player.getPos());
         white.setPhase(phase);
         // Faint at first; a little more solid every night it has been here.
