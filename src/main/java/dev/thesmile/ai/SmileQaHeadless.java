@@ -1288,6 +1288,28 @@ public final class SmileQaHeadless {
             SmileDirector.purge(player());
         });
 
+        step("saved while leaving", 0, world -> {
+            SmileEntity going = dev.thesmile.registry.ModEntities.SMILE.create(world);
+            SmileEntity loaded = dev.thesmile.registry.ModEntities.SMILE.create(world);
+            if (going == null || loaded == null) {
+                check(false, "could not make the bodies for the save test");
+                return;
+            }
+            going.refreshPositionAndAngles(center.getX() + 0.5, center.getY(), center.getZ() - 16.5, 0.0f, 0.0f);
+            going.vanish();
+            boolean leaving = going.isLeaving();
+            loaded.readNbt(going.writeNbt(new net.minecraft.nbt.NbtCompound()));
+            loaded.refreshPositionAndAngles(center.getX() + 0.5, center.getY(), center.getZ() - 16.5, 0.0f, 0.0f);
+            world.spawnEntity(loaded);
+            black = loaded;
+            check(leaving && loaded.isLeaving(), "a body saved while it was disappearing is still disappearing when "
+                    + "the world loads (before " + leaving + ", after " + loaded.isLeaving() + ")");
+        });
+        step("it is gone after loading", 5, world -> {
+            check(black != null && black.isRemoved(), "and it is gone a moment later instead of standing there for good");
+            SmileDirector.purge(player());
+        });
+
         step("where they can stand", 0, world -> {
             BlockPos base = center.add(-20, 0, -20);
             Object[][] cases = {

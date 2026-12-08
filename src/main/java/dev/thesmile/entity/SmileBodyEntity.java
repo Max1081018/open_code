@@ -311,6 +311,9 @@ public abstract class SmileBodyEntity extends PathAwareEntity {
             nbt.putUuid("Focus", this.focusId);
         }
         nbt.putInt("VanishIn", this.vanishIn);
+        if (this.leaving) {
+            nbt.putBoolean("Leaving", true);
+        }
     }
 
     @Override
@@ -322,5 +325,11 @@ public abstract class SmileBodyEntity extends PathAwareEntity {
         // A short-lived appearance that was saved mid-way leaves on load rather
         // than standing there forever.
         this.vanishIn = nbt.contains("VanishIn") ? nbt.getInt("VanishIn") : -1;
+        // Saved while it was disappearing (the world was saved, or the player quit,
+        // in that second): it is gone as soon as it loads.
+        if (nbt.getBoolean("Leaving")) {
+            this.leaving = true;
+            this.removeIn = 1;
+        }
     }
 }
