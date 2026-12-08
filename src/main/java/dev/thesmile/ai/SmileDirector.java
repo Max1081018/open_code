@@ -128,25 +128,15 @@ public final class SmileDirector {
 
         PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
             if (player instanceof ServerPlayerEntity serverPlayer && world instanceof ServerWorld serverWorld) {
-                places(serverPlayer).mine(pos);
+                if (mapsPlaces(serverWorld)) {
+                    places(serverPlayer).mine(pos);
+                }
                 PlayerModel.of(serverPlayer).noteMined(serverWorld.getTime(), state);
             }
         });
 
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
-            if (!world.isClient() && hand == Hand.MAIN_HAND && player instanceof ServerPlayerEntity serverPlayer) {
-                BlockPos used = hitResult.getBlockPos();
-                if (world.getBlockState(used).getBlock() instanceof net.minecraft.block.ChestBlock && !player.isSneaking()) {
-                    // The chest they keep things in. It is the one that opens by itself later.
-                    SmileStory story = story(serverPlayer);
-                    story.hasChest = true;
-                    story.chestX = used.getX();
-                    story.chestY = used.getY();
-                    story.chestZ = used.getZ();
-                } else if (player.getStackInHand(hand).getItem() instanceof BlockItem) {
-                    places(serverPlayer).build(used.offset(hitResult.getSide()));
-                }
-            }
+            Safe.run("use block", () -> noteUse(player, world, hand, hitResult));
             return ActionResult.PASS;
         });
 
@@ -167,6 +157,7 @@ public final class SmileDirector {
                 story.deathX = dead.getBlockX();
                 story.deathY = dead.getBlockY();
                 story.deathZ = dead.getBlockZ();
+                story.deathDim = dead.getEntityWorld().getRegistryKey().getValue().toString();
                 story.deathMarked = false;
                 return;
             }
@@ -179,11 +170,10 @@ public final class SmileDirector {
 
         // Late on, some nights, the bed says there are monsters nearby. There are none you can see.
         EntitySleepEvents.ALLOW_SLEEPING.register((sleeper, sleepingPos) -> {
-            if (sleeper instanceof ServerPlayerEntity player && player.getEntityWorld() instanceof ServerWorld world
-                    && refuseSleep(world, player, sleepingPos)) {
-                return net.minecraft.entity.player.PlayerEntity.SleepFailureReason.NOT_SAFE;
-            }
-            return null;
+            boolean[] refused = {false};
+            Safe.run("bed refusal", () -> refused[0] = sleeper instanceof ServerPlayerEntity player
+                    && player.getEntityWorld() instanceof ServerWorld world && refuseSleep(world, player, sleepingPos));
+            return refused[0] ? net.minecraft.entity.player.PlayerEntity.SleepFailureReason.NOT_SAFE : null;
         });
 
         EntitySleepEvents.STOP_SLEEPING.register((entity, bed) -> Safe.run("bed", () -> {
@@ -191,6 +181,26 @@ public final class SmileDirector {
                 woke(world, player, bed);
             }
         }));
+    }
+
+    /** A right click on a block: the chest they keep things in, or a block placed where they build. */
+    private static void noteUse(net.minecraft.entity.player.PlayerEntity player, net.minecraft.world.World world,
+                                Hand hand, net.minecraft.util.hit.BlockHitResult hitResult) {
+        if (hand != Hand.MAIN_HAND || !(player instanceof ServerPlayerEntity serverPlayer)
+                || !(world instanceof ServerWorld serverWorld) || !mapsPlaces(serverWorld)) {
+            return;
+        }
+        BlockPos used = hitResult.getBlockPos();
+        if (world.getBlockState(used).getBlock() instanceof net.minecraft.block.ChestBlock && !player.isSneaking()) {
+            // The chest they keep things in. It is the one that opens by itself later.
+            SmileStory story = story(serverPlayer);
+            story.hasChest = true;
+            story.chestX = used.getX();
+            story.chestY = used.getY();
+            story.chestZ = used.getZ();
+        } else if (player.getStackInHand(hand).getItem() instanceof BlockItem) {
+            places(serverPlayer).build(used.offset(hitResult.getSide()));
+        }
     }
 
     private static String killedName(EntityType<?> type) {
@@ -230,6 +240,13 @@ public final class SmileDirector {
         wasEnabled = SmileConfig.INSTANCE.enabled;
         for (ServerWorld world : minecraftServer.getWorlds()) {
             SmileTraces.tick(world, everything);
+            if (everything) {
+                // And whoever was standing out there goes too.
+                for (SmileBodyEntity body : world.getEntitiesByType(
+                        net.minecraft.util.TypeFilter.instanceOf(SmileBodyEntity.class), Entity::isAlive)) {
+                    body.vanish();
+                }
+            }
         }
     }
 
@@ -262,7 +279,9 @@ public final class SmileDirector {
             if (player.getBlockY() < story.deepest) {
                 story.deepest = player.getBlockY();
             }
-            places(player).visit(player.getBlockPos());
+            if (mapsPlaces(world)) {
+                places(player).visit(player.getBlockPos());
+            }
             if (active(world, player, session, now)) {
                 SmileWriting.tickReply(world, player, story);
                 if (RedNight.active(world, player, story)) {
@@ -289,11 +308,32 @@ public final class SmileDirector {
         }
 
         if (tickCounter % 5 == 0 && player.networkHandler != null && !TEST_PLAYERS.containsKey(player.getUuid())) {
-            float presence = computePresence(player, world, story);
-            session.presence = presence;
-            ServerPlayNetworking.send(player, new PresencePayload(presence, session.glitchTicks, presence > 0.42f,
-                    HorrorStage.of(story).level(), flags(world, player, story)));
+            ServerPlayNetworking.send(player, presencePayload(player, world, story, session));
         }
+    }
+
+    /**
+     * What the client is told four times a second. With the mod switched off it
+     * is told nothing is there and the story has not started, so the wind, the
+     * red sky and the dark edges all stop too, not only the encounters.
+     */
+    static PresencePayload presencePayload(ServerPlayerEntity player, ServerWorld world, SmileStory story,
+                                           Session session) {
+        // (The screenshot test switches the director off so nothing unscripted gets in the frame,
+        // but its shots need the screen effects.)
+        if (!SmileConfig.INSTANCE.enabled && !SmileQaClient.running()) {
+            session.presence = 0.0f;
+            return new PresencePayload(0.0f, 0, false, 0, PresencePayload.OFF);
+        }
+        float presence = computePresence(player, world, story);
+        session.presence = presence;
+        return new PresencePayload(presence, session.glitchTicks, presence > 0.42f, HorrorStage.of(story).level(),
+                flags(world, player, story));
+    }
+
+    /** The payload for a player, for the tests. */
+    public static PresencePayload presencePayloadForTest(ServerPlayerEntity player, ServerWorld world) {
+        return presencePayload(player, world, story(player), session(player));
     }
 
     /** Starts watching whether this encounter gets a reaction out of the player. */
@@ -493,13 +533,14 @@ public final class SmileDirector {
 
         // Its first time: far away, at night, standing still. Some night after the
         // fifth day, a few minutes into the dark (about four on average), never at dusk.
+        // Under the night sky: not in the Nether, where the clock still says night.
         if (stage.atLeast(HorrorStage.ARRIVAL) && !story.whiteArrived && night && timeOfDay > 14500
-                && world.getRandom().nextInt(240) == 0) {
+                && world.getDimension().hasSkyLight() && world.getRandom().nextInt(240) == 0) {
             arrive(world, player, story);
         }
 
         // Where you died, it leaves a mark for when you come back.
-        if (!story.deathMarked && stage.atLeast(HorrorStage.ENVIRONMENT)) {
+        if (!story.deathMarked && diedIn(story, world) && stage.atLeast(HorrorStage.ENVIRONMENT)) {
             BlockPos death = new BlockPos(story.deathX, story.deathY, story.deathZ);
             double d = Math.sqrt(death.getSquaredDistance(player.getBlockPos()));
             if (d > 10.0 && d < 40.0) {
@@ -544,6 +585,16 @@ public final class SmileDirector {
                 EncounterDirector.spawnWhite(world, player, spot, WhitePhase.HOSTILE);
             }
         }
+    }
+
+    /**
+     * Whether the last death was in this world. The same numbers in the Nether
+     * are somewhere else entirely. A death from an old save, kept without its
+     * dimension, counts as an overworld one. Public for the tests.
+     */
+    public static boolean diedIn(SmileStory story, ServerWorld world) {
+        return story.deathDim == null ? world.getRegistryKey() == net.minecraft.world.World.OVERWORLD
+                : story.deathDim.equals(world.getRegistryKey().getValue().toString());
     }
 
     /**
@@ -665,12 +716,24 @@ public final class SmileDirector {
         if (bed != null && player.getSpawnPointDimension() == player.getEntityWorld().getRegistryKey()) {
             return bed;
         }
+        if (!(player.getEntityWorld() instanceof ServerWorld world) || !mapsPlaces(world)) {
+            return null;
+        }
         SmileStory story = story(player);
         if (story.white.knowsHome) {
             return new BlockPos(story.white.homeX, story.white.homeY, story.white.homeZ);
         }
         BlockPos cell = places(player).home();
         return cell == null ? null : cell.add(8, 8, 8);
+    }
+
+    /**
+     * The places a player keeps going back to are only learned and used in the
+     * overworld: Nether coordinates are a different map, and a home learned there
+     * would put things in the wrong spot back here.
+     */
+    public static boolean mapsPlaces(ServerWorld world) {
+        return world.getRegistryKey() == net.minecraft.world.World.OVERWORLD;
     }
 
     @Nullable

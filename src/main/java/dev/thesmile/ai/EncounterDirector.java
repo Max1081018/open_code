@@ -149,7 +149,9 @@ public final class EncounterDirector {
         double homeDistance = home == null ? Double.MAX_VALUE : Math.sqrt(home.getSquaredDistance(pos));
         return new Situation(world, player, story, HorrorStage.of(story),
                 SmileSenses.isUnderground(world, pos), SmileSenses.isSheltered(world, pos),
-                SmileSenses.isDark(world, pos), !world.isDay(), SmileSenses.isAlone(world, player, 48.0),
+                // The game calls it never day in the Nether and the End; that is not night either.
+                SmileSenses.isDark(world, pos), world.getDimension().hasSkyLight() && !world.isDay(),
+                SmileSenses.isAlone(world, player, 48.0),
                 player.getHealth() / Math.max(1.0f, player.getMaxHealth()), home, homeDistance,
                 world.getTime(), world.getRandom());
     }
@@ -805,14 +807,11 @@ public final class EncounterDirector {
         SmileSigns.Voice voice = white ? SmileSigns.Voice.WHITE : SmileSigns.Voice.BLACK;
         String line = white ? SmileWriting.whiteLine(s.story(), s.player(), s.random())
                 : SmileWriting.blackLine(s.story(), s.player(), s.random(), s.underground());
-        SmilePlaces places = SmileDirector.places(s.player());
-        BlockPos place = places.predict();
-        if (place == null) {
-            place = s.home();
-        }
+        BlockPos cell = SmileDirector.mapsPlaces(s.world()) ? SmileDirector.places(s.player()).predict() : null;
+        // The middle of the area they keep going back to, or else their home itself.
+        BlockPos place = cell != null ? cell.add(8, 8, 8) : s.home();
         if (place != null && Math.sqrt(place.getSquaredDistance(s.player().getBlockPos())) > 24.0) {
-            BlockPos center = SmileSenses.floorAt(s.world(), place.getX() + 8, place.getZ() + 8, place.getY() + 2,
-                    true);
+            BlockPos center = SmileSenses.floorAt(s.world(), place.getX(), place.getZ(), place.getY(), true);
             if (center != null && SmileWriting.leaveAt(s.world(), center, Vec3d.ofCenter(center.south(3)),
                     s.story(), voice, line) != null) {
                 return true;

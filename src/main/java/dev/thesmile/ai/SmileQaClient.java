@@ -324,6 +324,11 @@ public final class SmileQaClient {
         step("finish", 60, SmileQaClient::finish);
     }
 
+    /** Whether the screenshot scenario is running in this game. */
+    public static boolean running() {
+        return enabled;
+    }
+
     public static void init() {
         String property = System.getProperty("thesmile.qa", "");
         enabled = property.equals("1") || property.equalsIgnoreCase("true")

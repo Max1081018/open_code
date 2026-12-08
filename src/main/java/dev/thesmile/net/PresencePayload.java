@@ -20,6 +20,8 @@ public record PresencePayload(float presence, int glitchTicks, boolean near, int
     public static final int BLACK_NEAR = 8;
     /** A red night: the moon is wrong and everything is closer. */
     public static final int RED_NIGHT = 32;
+    /** The mod is switched off on the server: no filter, no sounds, nothing. */
+    public static final int OFF = 64;
 
     public static final CustomPayload.Id<PresencePayload> ID =
             new CustomPayload.Id<>(TheSmile.id("presence"));

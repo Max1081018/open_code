@@ -50,10 +50,20 @@ public final class SmilePlaces {
 
     private static void bump(Map<BlockPos, Integer> map, BlockPos key, int by, int max) {
         Integer current = map.get(key);
-        map.put(key, current == null ? by : Math.min(8192, current + by));
-        while (map.size() > max) {
-            map.remove(map.keySet().iterator().next());
+        if (current == null && map.size() >= max) {
+            // Full: forget the place that matters least (the oldest of those), never the one
+            // they keep coming back to just because it was learned first.
+            BlockPos least = null;
+            int leastCount = Integer.MAX_VALUE;
+            for (Map.Entry<BlockPos, Integer> entry : map.entrySet()) {
+                if (entry.getValue() < leastCount) {
+                    leastCount = entry.getValue();
+                    least = entry.getKey();
+                }
+            }
+            map.remove(least);
         }
+        map.put(key, current == null ? by : Math.min(8192, current + by));
     }
 
     /** The place the player keeps returning to. */

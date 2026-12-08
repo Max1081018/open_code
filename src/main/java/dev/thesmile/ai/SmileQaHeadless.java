@@ -84,6 +84,7 @@ public final class SmileQaHeadless {
     @Nullable
     private static Entity threat;
     private static double lightDistance;
+    private static long timeBefore;
     @Nullable
     private static SmileEntity black;
     private static BlockPos pillar = BlockPos.ORIGIN;
@@ -800,16 +801,60 @@ public final class SmileQaHeadless {
             world.setBlockState(door.up(), Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
             world.setBlockState(door, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
         });
+        step("places", 0, world -> {
+            SmilePlaces places = new SmilePlaces();
+            BlockPos home = new BlockPos(100, 64, 100);
+            for (int i = 0; i < 30; i++) {
+                places.visit(home);
+            }
+            for (int i = 0; i < 200; i++) {
+                places.visit(new BlockPos(1000 + i * 16, 64, 0)); // a long walk, every spot new
+            }
+            check(home.getX() >> 4 << 4 == (places.home() == null ? -1 : places.home().getX()),
+                    "after a long walk, home is still the place they keep coming back to");
+            ServerWorld nether = world.getServer().getWorld(net.minecraft.world.World.NETHER);
+            check(SmileDirector.mapsPlaces(world) && (nether == null || !SmileDirector.mapsPlaces(nether)),
+                    "places are learned in the overworld, not in the Nether");
+            dev.thesmile.story.SmileStory died = new dev.thesmile.story.SmileStory();
+            died.deathDim = "minecraft:the_nether";
+            boolean netherDeathHere = SmileDirector.diedIn(died, world);
+            died.deathDim = null; // a save from before the dimension was kept
+            check(!netherDeathHere && SmileDirector.diedIn(died, world)
+                            && (nether == null || !SmileDirector.diedIn(died, nether)),
+                    "a death in the Nether is never marked in the overworld");
+            timeBefore = world.getTimeOfDay();
+            world.setTimeOfDay(18000L);
+        });
+        step("no night in the Nether", 5, world -> {
+            ServerWorld nether = world.getServer().getWorld(net.minecraft.world.World.NETHER);
+            boolean overworldNight = EncounterDirector.read(world, player(), story()).night();
+            boolean netherNight = nether != null && EncounterDirector.read(nether, player(), story()).night();
+            world.setTimeOfDay(timeBefore);
+            check(overworldNight && !netherNight, "midnight is night up here, but the Nether has no night");
+        });
         step("switched off", 5, world -> {
             BlockPos spot = center.add(4, 0, -3);
             world.setBlockState(spot, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
             SmileConfig.INSTANCE.enabled = true;
             SmileDirector.putThingsBack(world.getServer()); // the mod is on
+            int onFlags = SmileDirector.presencePayloadForTest(player(), world).flags();
+            BlockPos floor = SmileSenses.floorAt(world, center.getX() - 6, center.getZ() + 6, center.getY(), false);
+            SmileEntity standing = EncounterDirector.spawnBlack(world, player(),
+                    floor != null ? floor : center.add(-6, 0, 6));
             boolean placed = SmileTraces.place(world, spot, Blocks.COBBLESTONE.getDefaultState(), 20L * 60 * 30);
             SmileDirector.putThingsBack(world.getServer());
             boolean stays = world.getBlockState(spot).isOf(Blocks.COBBLESTONE);
             SmileConfig.INSTANCE.enabled = false; // switched off in the settings
             SmileDirector.putThingsBack(world.getServer());
+            dev.thesmile.net.PresencePayload off = SmileDirector.presencePayloadForTest(player(), world);
+            check((onFlags & dev.thesmile.net.PresencePayload.OFF) == 0
+                            && (off.flags() & dev.thesmile.net.PresencePayload.OFF) != 0
+                            && off.stage() == 0 && off.presence() == 0.0f,
+                    "switched off, the client is told so: no red sky, no wind, no filter");
+            check(standing != null && standing.isLeaving(), "and the one standing out there leaves at once");
+            if (standing != null) {
+                standing.removeQuietly();
+            }
             check(placed && stays, "a change due back in half an hour stays while the mod is on");
             check(world.getBlockState(spot).isAir() && !SmileTraces.isTraced(world, spot),
                     "switching the mod off puts it back at the next check");
@@ -1326,6 +1371,23 @@ public final class SmileQaHeadless {
             look(0.0f, 0.0f);
             SmileDirector.purge(player());
             white = EncounterDirector.spawnWhite(world, player(), center.add(2, 0, 2), WhitePhase.TURNING);
+        });
+        step("too far into the light", 5, world -> {
+            SmileDirector.purge(player());
+            teleport(center, 0.0f);
+            player().setStackInHand(Hand.MAIN_HAND, new ItemStack(Items.TORCH));
+            look(0.0f, 70.0f); // not watching it
+            white = EncounterDirector.spawnWhite(world, player(), center.add(0, 0, -4), WhitePhase.HOSTILE);
+        });
+        step("it backs out", 80, world -> {
+        });
+        step("backed out result", 5, world -> {
+            double d = white == null || white.isRemoved() ? -1 : white.distanceTo(player());
+            check(d >= 7.5, "four blocks from a torch, it backs out to the edge of the light ("
+                    + (d < 0 ? "gone" : round((float) d) + " blocks") + ")");
+            player().setStackInHand(Hand.MAIN_HAND, ItemStack.EMPTY);
+            look(0.0f, 0.0f);
+            SmileDirector.purge(player());
         });
         step("white turning", 5, world -> {
             look(0.0f, 0.0f);

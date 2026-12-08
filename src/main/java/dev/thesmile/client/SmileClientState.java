@@ -67,6 +67,11 @@ public final class SmileClientState {
         return flags;
     }
 
+    /** The server has the mod switched off: draw and play nothing of it. */
+    public static boolean off() {
+        return (flags & dev.thesmile.net.PresencePayload.OFF) != 0;
+    }
+
     public static void reset() {
         stage = 0;
         flags = 0;

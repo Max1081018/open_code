@@ -43,6 +43,8 @@ public final class SmileStory {
     public int deathX;
     public int deathY;
     public int deathZ;
+    /** The dimension of that death ("minecraft:the_nether"); null in saves from before it was kept. */
+    public String deathDim;
     /** Whether the death above has had its sign yet. */
     public boolean deathMarked = true;
     public int sleeps;

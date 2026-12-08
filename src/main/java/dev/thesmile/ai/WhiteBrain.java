@@ -267,8 +267,10 @@ public final class WhiteBrain {
 
         // Light keeps it out. It waits at the edge of it.
         if (PlayerModel.lit(world, player) && distance < 11.0) {
-            this.body.freeze();
-            if (distance < 9.0 && this.ticks % 10 == 0) {
+            if (distance >= 9.0) {
+                this.body.freeze(); // at the edge of the light: it waits there
+            } else if (this.ticks % 10 == 0) {
+                // Too far in: it backs out (stopping it every tick would leave it stuck where it is).
                 Vec3d away = this.body.getPos().subtract(player.getPos());
                 if (away.lengthSquared() > 1.0e-4) {
                     this.body.walkTo(player.getPos().add(away.normalize().multiply(10.0)), 1.1);

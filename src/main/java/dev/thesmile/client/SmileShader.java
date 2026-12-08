@@ -69,7 +69,7 @@ public final class SmileShader {
                     + "the grade stays off. Delete config/thesmile_shader_guard to try it again.");
         } else if (mobileLauncher() && !SmileConfig.INSTANCE.shaderOnMobile) {
             blocked = "phone launcher";
-            TheSmile.LOGGER.info("[THE SMILE] Phone launcher detected: the colour grade is off "
+            TheSmile.LOGGER.info("[THE SMILE] Phone launcher detected: the night filter is off "
                     + "(set shaderOnMobile in config/thesmile.json to try it).");
         }
         WorldRenderEvents.LAST.register(context -> render(context.tickCounter().getTickDelta(false)));
@@ -127,7 +127,7 @@ public final class SmileShader {
                     SmileConfig.INSTANCE.shaderStrength, failed);
         }
         if (failed || blocked != null || client.world == null || !SmileConfig.INSTANCE.shader
-                || SmileConfig.INSTANCE.shaderStrength <= 0.0f) {
+                || SmileConfig.INSTANCE.shaderStrength <= 0.0f || SmileClientState.off()) {
             return;
         }
         Framebuffer main = client.getFramebuffer();
@@ -136,7 +136,7 @@ public final class SmileShader {
                 String renderer = GlDebugInfo.getRenderer();
                 if (renderer != null && mobileRenderer(renderer) && !SmileConfig.INSTANCE.shaderOnMobile) {
                     blocked = "mobile GL driver (" + renderer + ")";
-                    TheSmile.LOGGER.info("[THE SMILE] Mobile GL driver {}: the colour grade is off "
+                    TheSmile.LOGGER.info("[THE SMILE] Mobile GL driver {}: the night filter is off "
                             + "(set shaderOnMobile in config/thesmile.json to try it).", renderer);
                     return;
                 }

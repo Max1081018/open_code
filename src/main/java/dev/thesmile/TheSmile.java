@@ -43,6 +43,6 @@ public class TheSmile implements ModInitializer {
         SmileQaHeadless.init();
         SmileQaClient.init();
 
-        LOGGER.info("[THE SMILE] Something in the world has noticed you.");
+        LOGGER.info("[THE SMILE] Loaded.");
     }
 }
