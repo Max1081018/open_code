@@ -1248,6 +1248,29 @@ public final class SmileQaHeadless {
             teleport(center, 0.0f);
         });
 
+        step("from a spawn egg", 0, world -> {
+            SmileDirector.purge(player());
+            teleport(center, 0.0f);
+            look(0.0f, 0.0f);
+            black = dev.thesmile.registry.ModEntities.SMILE.create(world);
+            if (black != null) {
+                // Behind the player and as far off as it usually stands, as a spawn egg or
+                // /summon would leave it: nobody to watch yet.
+                black.refreshPositionAndAngles(center.getX() + 0.5, center.getY(), center.getZ() - 16.5, 0.0f, 0.0f);
+                world.spawnEntity(black);
+            }
+        });
+        step("it stays and watches", 60, world -> {
+            check(black != null && black.isAlive() && !black.isLeaving()
+                            && player().getUuid().equals(black.focusId()),
+                    "one from a spawn egg stays and watches the nearest player instead of vanishing ("
+                            + (black == null ? "none" : "alive " + black.isAlive() + ", leaving " + black.isLeaving()
+                            + ", mode " + black.brain().mode() + ", watching "
+                            + (player().getUuid().equals(black.focusId()) ? "them" : String.valueOf(black.focusId())))
+                            + ")");
+            SmileDirector.purge(player());
+        });
+
         step("where they can stand", 0, world -> {
             BlockPos base = center.add(-20, 0, -20);
             Object[][] cases = {

@@ -84,7 +84,12 @@ public final class WhiteBrain {
         }
         UUID id = this.body.focusId();
         if (id == null) {
-            return null;
+            // Put there by hand (a spawn egg or /summon): it takes the nearest player.
+            ServerPlayerEntity nearest = SmileDirector.nearestPlayer(world, this.body, 48.0);
+            if (nearest != null) {
+                this.setFocus(nearest);
+            }
+            return nearest;
         }
         if (world.getPlayerByUuid(id) instanceof ServerPlayerEntity player) {
             this.focusCache = player;

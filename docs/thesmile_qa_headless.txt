@@ -41,7 +41,7 @@ PASS  no tension at all, but quiet for too long at night: something
 PASS  the gaps shrink as the days go by
 --- white arrives late
 PASS  on day 5, at night, it arrives
-PASS  far away, faint, standing still (29.34 blocks)
+PASS  far away, faint, standing still (30.48 blocks)
 PASS  barely there yet (0.45)
 --- it does not come closer
 --- it watches
@@ -54,11 +54,11 @@ PASS  and for now it only watches
 PASS  day 7: it starts coming closer
 PASS  day 9: it hunts
 --- chat is answered on signs
-      answered 82 of 200 with the gap cleared each time
-PASS  only sometimes (82/200)
+      answered 79 of 200 with the gap cleared each time
+PASS  only sometimes (79/200)
 PASS  thirty messages in a row get at most one answer (1)
 PASS  but it remembers what was said (16 lines)
-PASS  and never answers at once (in 112 s)
+PASS  and never answers at once (in 110 s)
 --- keyword answers
 PASS  hello -> DON'T ANSWER IT (black)
 PASS  hi -> hi steve (white)
@@ -67,14 +67,14 @@ PASS  help -> let me in
 PASS  anything else: its own words, back at you
 PASS  every answer fits on one sign
 --- the answer appears
-PASS  a sign, out of sight: "i heard you" at 9, 68, 10
+PASS  a sign, out of sight: "i heard you" at 5, 71, -8
 PASS  the white one writes on pale birch
 PASS  and the sign goes away again by itself later
 PASS  still nothing in chat (0 lines)
 PASS  and no other sign for a while (7 min)
 --- no voices
 PASS  no talking, whispering, humming or laughing sounds exist in the mod
-PASS  all 153 sounds in 23 events are Minecraft's own
+PASS  all 138 sounds in 22 events are Minecraft's own
 PASS  and every sound the mod registers has some
 PASS  the mod ships no sound files of its own
 --- bedside
@@ -115,7 +115,7 @@ PASS  VANISHING_FOLLOWER ran and was recorded
 PASS  VANISHING_FOLLOWER is now on cooldown
 PASS  recent history holds them in order
 --- no repeats
-PASS  the director picks something when every cooldown has passed (BEHIND_YOU)
+PASS  the director picks something when every cooldown has passed (BREATH_BEHIND)
 PASS  and never the one that just happened
 --- underground encounters
 PASS  TUNNEL_END works underground
@@ -146,7 +146,7 @@ PASS  something far off copies them
 --- walk at it 10
 --- walk at it 11
 --- mirror result
-PASS  walk towards it and it walks towards you (31.3 -> 16.7, you walked 9.6)
+PASS  walk towards it and it walks towards you (23.1 -> 8.2, you walked 9.6)
 --- red nights
 PASS  about one night in four is red, never two in a row (80 of 400)
 PASS  on night 3 the moon is wrong
@@ -217,7 +217,7 @@ PASS  coming back: welcome back, by name
 PASS  after the white one has come: welcome back... i waited
 PASS  every welcome fits on one sign
 PASS  and so does every way it can change
-PASS  on later visits it changes about one time in three (96/300)
+PASS  on later visits it changes about one time in three (106/300)
 PASS  it never writes on a sign that is not theirs
 PASS  and still nothing in chat
 --- echo steps
@@ -246,7 +246,7 @@ PASS  ECHO_STEPS ran
 PASS  a step behind them for each of theirs (10 blocks walked: 5 steps, one every 1.67 blocks like their own)
 PASS  the steps come from behind them
 PASS  on the ground they walk on, so it sounds like a person (minecraft:block.stone.step)
-PASS  a little closer with every step (8.8 -> 7.9 blocks)
+PASS  a little closer with every step (8.1 -> 7.2 blocks)
 --- they stop
 PASS  they stop walking; it takes one more step (5 -> 6)
 --- they turn round
@@ -292,6 +292,9 @@ PASS  AT_THE_DOOR ran
 PASS  one of them is standing at their door (1.00 blocks from it)
 PASS  on the outside, the side they are coming from
 --- door cleared
+--- from a spawn egg
+--- it stays and watches
+PASS  one from a spawn egg stays and watches the nearest player instead of vanishing (alive true, leaving false, mode WATCH, watching them)
 --- where they can stand
 PASS  it can stand on a dirt path
 PASS  it can stand on farmland
@@ -308,8 +311,8 @@ PASS  it does not stand in a cobweb
 PASS  it does not stand in water
 --- digging towards you
 PASS  DIGGING ran
-PASS  it digs through what they were digging (deepslate: 20 hits, 4 blocks broken; 24 sounds)
-PASS  and each block it breaks is nearer to them (9.5 -> 6.5 blocks)
+PASS  it digs through what they were digging (deepslate: 16 hits, 3 blocks broken; 19 sounds)
+PASS  and each block it breaks is nearer to them (11.7 -> 9.7 blocks)
 --- no rest tonight
 PASS  day 4: the bed always lets them sleep
 PASS  day 8, the white one here: some nights it does not
@@ -362,11 +365,11 @@ PASS  four blocks from a torch, it backs out to the edge of the light (8.92 bloc
 PASS  every time you look away, it is closer (3.20 blocks)
 --- director timing
 --- timing result
-      director: 0.028 ms per tick over 401 ticks, 1 encounters ran by themselves
+      director: 0.030 ms per tick over 401 ticks, 1 encounters ran by themselves
       paused: ""
-      tension 0.51, stage ARRIVAL, last failure SILHOUETTE_TREES: one of them is already here, recent [SIGN_AT_PLACE]
+      tension 0.51, stage ARRIVAL, last failure ANIMALS_STARE: not two animals near, one of them in sight, recent [SIGN_AT_PLACE]
 PASS  the director costs under a millisecond per tick
-      whole server: 0.43 ms per tick on average, 0.79 ms at worst (a tick may take 50)
+      whole server: 0.52 ms per tick on average, 0.89 ms at worst (a tick may take 50)
 PASS  with both of them out, the server never falls behind
 PASS  and, left alone, it started something by itself
 PASS  but not a flood of things (1 in 20 s)
@@ -378,4 +381,4 @@ PASS  no desktop-only Java (java.awt / ImageIO) in the client code: phone Java r
 PASS  once a world is unloaded, nothing of it is held on to (0 worlds still held)
 PASS  over the whole run, neither of them wrote a single line in chat ([])
 
-SUMMARY: 239/239 checks passed, 0 failed
+SUMMARY: 240/240 checks passed, 0 failed

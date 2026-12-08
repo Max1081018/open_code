@@ -749,6 +749,26 @@ public final class SmileDirector {
         return TEST_PLAYERS.get(id);
     }
 
+    /**
+     * The nearest living, non-spectator player within range of an entity (the
+     * tests' offline player counts too). Null if there is none.
+     */
+    @Nullable
+    public static ServerPlayerEntity nearestPlayer(ServerWorld world, Entity entity, double range) {
+        if (world.getClosestPlayer(entity, range) instanceof ServerPlayerEntity nearest) {
+            return nearest;
+        }
+        ServerPlayerEntity best = null;
+        for (ServerPlayerEntity test : TEST_PLAYERS.values()) {
+            if (test.getEntityWorld() == world && test.isAlive() && !test.isSpectator()
+                    && test.squaredDistanceTo(entity) <= range * range
+                    && (best == null || test.squaredDistanceTo(entity) < best.squaredDistanceTo(entity))) {
+                best = test;
+            }
+        }
+        return best;
+    }
+
     public static void registerTestPlayer(ServerPlayerEntity player) {
         TEST_PLAYERS.put(player.getUuid(), player);
         session(player).joinedAt = player.getEntityWorld().getTime() - 20L * 3600L;
